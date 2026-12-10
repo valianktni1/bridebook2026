@@ -1,0 +1,24 @@
+# Tested production dependencies · Python 3.12 · December 2026
+annotated-doc==0.0.7
+annotated-types==0.8.0
+anyio==4.16.0
+cffi==2.1.1
+charset-normalizer==3.5.3
+click==8.5.1
+cryptography==50.0.0
+fastapi==0.141.1
+h11==0.16.0
+idna==3.21
+jinja2==3.1.6
+markupsafe==3.0.4
+pillow==13.0.0
+pycparser==3.12
+pydantic==2.14.4
+pydantic-core==2.50.5
+python-multipart==0.0.32
+reportlab==4.4.9
+starlette==1.10.0
+typing-extensions==4.16.0
+typing-inspection==0.4.5
+tzdata==2026.6
+uvicorn==0.52.1

@@ -1,0 +1,16 @@
+.git
+__pycache__
+*.pyc
+.pytest_cache
+data
+.venv
+tests
+*.zip
+*.sqlite3*
+.env
+.env.*
+*.key
+*.pem
+bootstrap-token.txt
+uploads
+backups

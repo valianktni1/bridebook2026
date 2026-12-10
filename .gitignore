@@ -1,0 +1,14 @@
+.venv/
+data/
+__pycache__/
+.pytest_cache/
+*.pyc
+*.sqlite3*
+*.key
+.env
+uploads/
+backups/
+bootstrap-token.txt
+*.pem
+*.p12
+.env.*
