@@ -21,6 +21,11 @@ def workspace(request):
   staff=request.query_params.get('staff','all');status=request.query_params.get('status','all');room=request.query_params.get('room','all');kind=request.query_params.get('type','all');q=text(request.query_params.get('q'),100)
   if status not in ('all',*STATUS):status='all'
   team=[dict(r) for r in c.execute("SELECT * FROM users WHERE shop_id=? AND role IN ('owner','staff') ORDER BY active DESC,name",(sid,))]
+  schedules={r['user_id']:json.loads(r['hours']) for r in c.execute('SELECT * FROM staff_schedules WHERE shop_id=?',(sid,))}
+  time_off=[dict(r) for r in c.execute('SELECT o.*,u.name FROM staff_time_off o JOIN users u ON u.id=o.user_id WHERE o.shop_id=? AND o.to_date>=? ORDER BY o.from_date,o.from_time',(sid,today().isoformat()))]
+  for member in team:
+   member['working']=schedules.get(member['id'],json.loads(shop['hours']));member['inherits_hours']=member['id'] not in schedules
+   member['time_off']=[o for o in time_off if o['user_id']==member['id']]
   types=[dict(r) for r in c.execute('SELECT * FROM types WHERE shop_id=? ORDER BY name',(sid,))]
   dresses=[dict(r) for r in c.execute('SELECT * FROM dresses WHERE shop_id=? ORDER BY active DESC,name',(sid,))]
   brides=[dict(r) for r in c.execute("SELECT * FROM users WHERE shop_id=? AND role='bride' ORDER BY name",(sid,))]
@@ -177,19 +182,63 @@ def calendar_file(request:Request,ident:str):
  return Response('\r\n'.join(folded),media_type='text/calendar',headers={'Content-Disposition':'attachment; filename="bridal-appointment.ics"'})
 
 def export(request:Request,kind:str):
+ from .exports import csv_text,bride_rows,visit_rows,wait_rows
  if kind not in ('appointments','brides','waitlist'):raise HTTPException(404,'Export not found.')
  with connect() as c:
   shop=core.shop_for(request,c)
-  if kind=='appointments':rows=c.execute('SELECT a.date,a.time,b.name,b.email,b.phone,t.name AS visit,u.name AS stylist,a.room,a.guests,a.status,a.notes,a.staff_notes FROM appointments a JOIN users b ON b.id=a.bride_id JOIN users u ON u.id=a.staff_id JOIN types t ON t.id=a.type_id WHERE a.shop_id=? ORDER BY a.date,a.time',(shop['id'],)).fetchall()
-  elif kind=='brides':rows=c.execute("SELECT name,email,phone,wedding,notes FROM users WHERE shop_id=? AND role='bride' ORDER BY name",(shop['id'],)).fetchall()
-  else:rows=c.execute('SELECT u.name,u.email,u.phone,w.preferred,w.from_date,w.to_date,w.guests,w.status,w.notes FROM waitlist w JOIN users u ON u.id=w.user_id WHERE w.shop_id=?',(shop['id'],)).fetchall()
- out=io.StringIO();writer=csv.writer(out)
- def safe(v):
-  value=str(v or '');return "'"+value if value.lstrip().startswith(('=','+','-','@')) else value
- if rows:writer.writerow(rows[0].keys());writer.writerows([[safe(v) for v in row] for row in rows])
- return Response(out.getvalue(),media_type='text/csv',headers={'Content-Disposition':f'attachment; filename="{shop["slug"]}-{kind}.csv"'})
+  headers,rows={'appointments':visit_rows,'brides':bride_rows,'waitlist':wait_rows}[kind](c,shop['id'])
+ return Response(csv_text(headers,rows),media_type='text/csv',headers={'Content-Disposition':f'attachment; filename="{shop["slug"]}-{kind}.csv"'})
 
 for prefix in ('/shop/{slug}','/admin/shops/{slug}'):
  for suffix,endpoint in [('profile',profile_save),('appointment-edit',appointment_edit),('preparation',preparation_save),('waitlist-add',waitlist_add),('waitlist-invite',waitlist_invite),('compose',compose),('message-action',message_action)]:router.add_api_route(prefix+'/'+suffix,endpoint,methods=['POST'])
  for suffix,endpoint in [('availability',availability),('appointment/{ident}/brief',visit_brief),('appointment/{ident}/calendar',calendar_file),('export/{kind}',export)]:router.add_api_route(prefix+'/'+suffix,endpoint,methods=['GET'])
 router.add_api_route('/book/{slug}/availability',public_availability,methods=['GET'])
+
+async def staff_schedule(request:Request):
+ core.owner_only(request);d=await core.form(request)
+ from .working import read_schedule,validate_schedule_change
+ with transaction() as c:
+  shop=core.shop_for(request,c);u=c.execute("SELECT * FROM users WHERE id=? AND shop_id=? AND role IN ('owner','staff')",(d.get('id'),shop['id'])).fetchone()
+  if not u:raise HTTPException(404,'Team member not found.')
+  hours=None if d.get('inherit')=='on' else read_schedule(d)
+  off=c.execute('SELECT * FROM staff_time_off WHERE user_id=? AND shop_id=?',(u['id'],shop['id'])).fetchall()
+  validate_schedule_change(c,shop,u['id'],hours,off)
+  if hours is None:c.execute('DELETE FROM staff_schedules WHERE user_id=?',(u['id'],))
+  else:c.execute('INSERT INTO staff_schedules VALUES(?,?,?) ON CONFLICT(user_id) DO UPDATE SET hours=excluded.hours',(u['id'],shop['id'],json.dumps(hours)))
+  audit(c,core.current(request),'Updated stylist working hours',shop['id'])
+ return core.redirect(core.shop_url(request,shop,'settings','Stylist working hours saved'))
+
+async def staff_off(request:Request):
+ core.owner_only(request);d=await core.form(request)
+ from .working import validate_schedule_change
+ with transaction() as c:
+  shop=core.shop_for(request,c)
+  if d.get('remove'):
+   row=c.execute('SELECT * FROM staff_time_off WHERE id=? AND shop_id=?',(d['remove'],shop['id'])).fetchone()
+   if not row:raise HTTPException(404,'Time-off entry not found.')
+   c.execute('DELETE FROM staff_time_off WHERE id=?',(row['id'],))
+  else:
+   u=c.execute("SELECT * FROM users WHERE id=? AND shop_id=? AND role IN ('owner','staff')",(d.get('id'),shop['id'])).fetchone()
+   if not u:raise HTTPException(404,'Team member not found.')
+   first=date.fromisoformat(d.get('from_date',''));last=date.fromisoformat(d.get('to_date',''))
+   if not 0<=(last-first).days<=366:raise ValueError('Choose a date range of up to 367 days, ending on or after the first date.')
+   all_day=d.get('all_day')=='on';lo=d.get('from_time') or '09:00';hi=d.get('to_time') or '17:00'
+   if not all_day and minute(lo)>=minute(hi):raise ValueError('Time off must finish after it starts.')
+   block={'id':uid(),'shop_id':shop['id'],'user_id':u['id'],'from_date':first.isoformat(),'to_date':last.isoformat(),'from_time':lo,'to_time':hi,'all_day':int(all_day),'reason':text(d.get('reason'))}
+   row=c.execute('SELECT hours FROM staff_schedules WHERE user_id=?',(u['id'],)).fetchone();hours=json.loads(row['hours']) if row else None
+   off=list(c.execute('SELECT * FROM staff_time_off WHERE user_id=? AND shop_id=?',(u['id'],shop['id'])).fetchall())+[block]
+   validate_schedule_change(c,shop,u['id'],hours,off)
+   c.execute('INSERT INTO staff_time_off VALUES(:id,:shop_id,:user_id,:from_date,:to_date,:from_time,:to_time,:all_day,:reason)',block)
+  audit(c,core.current(request),'Updated stylist time off',shop['id'])
+ return core.redirect(core.shop_url(request,shop,'settings','Stylist time off saved'))
+
+async def reassign_visits(request:Request):
+ core.owner_only(request);d=await core.form(request)
+ if d.get('confirm')!='on':raise ValueError('Confirm the move after choosing the replacement stylist.')
+ from .working import reassign
+ with transaction() as c:
+  shop=core.shop_for(request,c);count=reassign(c,shop,d.get('source_id'),d.get('target_id'),core.current(request))
+ return core.redirect(core.shop_url(request,shop,'settings',f'{count} upcoming visits reassigned. The brides have been queued an email.'))
+
+for prefix in ('/shop/{slug}','/admin/shops/{slug}'):
+ for name,endpoint in [('staff-schedule',staff_schedule),('staff-off',staff_off),('reassign',reassign_visits)]:router.add_api_route(prefix+'/'+name,endpoint,methods=['POST'])

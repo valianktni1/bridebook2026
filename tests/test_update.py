@@ -3,7 +3,7 @@ import os,subprocess,sqlite3,zipfile
 from pathlib import Path
 import pytest
 ROOT=Path(__file__).resolve().parents[1]
-@pytest.mark.parametrize('mode,success',[('ok',True),('build',False),('backup',False),('config',False),('dirty',False)])
+@pytest.mark.parametrize('mode,success',[('ok',True),('build',False),('backup',False),('config',False),('dirty',False),('recovery',False)])
 def test_upgrade_stops_before_recreate_on_failure(tmp_path,mode,success):
  app=tmp_path/'app';app.mkdir();(app/'compose.yaml').write_text('name: bridebook2026\n')
  data=tmp_path/'clientdata';data.mkdir();(data/'keep').write_text('must stay unchanged')
@@ -24,7 +24,9 @@ elif name=='docker':
  elif a[:2]==['exec','-i']:
   sys.stdin.read()
   if mode=='backup':sys.exit(1)
- elif a[0]=='exec':print('Healthy: Ivory Bridal 1.1.0')
+ elif a[0]=='exec':
+  if 'app.backups' in a and mode=='recovery':sys.exit(1)
+  print('Healthy: Ivory Bridal 1.2.0')
 '''
  for name in ('id','git','docker'):
   file=bins/name;file.write_text(fake);file.chmod(0o755)
@@ -32,7 +34,8 @@ elif name=='docker':
  result=subprocess.run(['bash',str(ROOT/'scripts/update-truenas.sh')],env=env,capture_output=True,text=True)
  assert (result.returncode==0)==success,result.stderr
  commands=log.read_text();recreated="'--force-recreate'" in commands
- assert recreated==success
+ assert recreated==(success or mode=='recovery')
+ if mode=='recovery':assert 'healthy' in result.stderr and 'Live data' in result.stderr
  if success:assert commands.index("'build'")<commands.index("'exec', '-i'")<commands.index("'--force-recreate'")
  assert (data/'keep').read_text()=='must stay unchanged'
 

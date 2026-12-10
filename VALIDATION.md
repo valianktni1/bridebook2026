@@ -1,8 +1,8 @@
-# Validation — Bridebook 2026 studio 1.1.0
+# Validation — Bridebook 2026 studio 1.2.0
 
 Checked 10 December 2026 in an isolated Python 3.12 environment with the pinned production dependencies. No live TrueNAS database, account or SMTP provider was used for these tests.
 
-## Automated service and upgrade checks — 40 passed
+## Automated service and upgrade checks — 56 passed
 
 Run `python -m pytest -q` after installing requirements-dev.txt. Checks cover:
 
@@ -35,6 +35,20 @@ Screenshots are disposable QA artifacts and contain only invented test customers
 
 ## Deployment checks still performed on the NAS
 
-Docker is unavailable in this build environment. The update script therefore builds on TrueNAS, verifies a full backup before restart and requires the actual app health endpoint to return version 1.1.0. The Docker orchestration tests above use a simulated CLI; they do not prove a real Docker image build or host/proxy setup. After updating, check the domain, Marks Boutique sign-in, one booking, and an email delivered to your own inbox. Real SMTP delivery had already been confirmed by Mark on the previous deployment; this release's transport changes were tested with a mock.
+Docker is unavailable in this build environment. The update script therefore builds on TrueNAS, verifies a full backup before restart and requires the actual app health endpoint to return version 1.2.0. The Docker orchestration tests above use a simulated CLI; they do not prove a real Docker image build or host/proxy setup. After updating, check the domain, Marks Boutique sign-in, one booking, and an email delivered to your own inbox. Real SMTP delivery had already been confirmed by Mark on the previous deployment; this release's transport changes were tested with a mock.
 
 The Android preview APK remains offline and unchanged. SMS, payments, two-way calendar sync and app-store submission have not been tested or implemented by this release.
+
+## Operations completion checks added in 1.2.0
+
+- Shift boundaries, lunch breaks, holidays and partial absences affect both staff-selected and public availability. Conflicting existing visits prevent schedule changes.
+- Admin controls preserve the last active owner and require a booked stylist’s visits to be reassigned before disabling them.
+- Multi-visit reassignment is all-or-nothing; a later conflict rolls back earlier moves and queued notifications. Successful handover sends a notice while preserving visit times/rooms/durations.
+- Cross-shop/staff permissions apply to the new availability controls. CSV fields include profiles and prep, keep zero values, escape spreadsheet formulas and have stable empty-export headers.
+- Daily backups catch up once per UK date, prune only old scheduled archives after verification, preserve manual copies, and retain failure status without removing the last good archive.
+- Recovery verification detects bad encryption keys, missing referenced images, malformed archives and traversal paths. It leaves live booking records unchanged.
+- A complete isolated restore starts through the real FastAPI lifespan; admin and named-shop sign-in, bride preferences and stored SMTP credential decryption are verified.
+- Browser checks now save individual hours and a break, show unavailable day-diary shading, add a holiday, run the admin recovery check and download a full-profile CSV.
+- Update-script simulation includes a failed post-start recovery check: the app remains healthy and no automatic data rollback is attempted.
+
+Actual Docker builds, the user’s real SMTP provider, TrueNAS snapshots and an actual NAS disaster restore remain outside this workspace. The updater now performs isolated recovery verification on the NAS itself when Mark applies the release. No live NAS dataset has been replaced during development.

@@ -11,7 +11,7 @@ from starlette.background import BackgroundTask
 from jinja2 import Environment,FileSystemLoader,select_autoescape
 from .store import *
 from .booking import *
-from . import mail
+from . import mail,backups
 ROOT=Path(__file__).parent
 COOKIE_SECURE=os.environ.get('COOKIE_SECURE','true').lower()=='true'
 HOSTS=set(os.environ.get('ALLOWED_HOSTS','bridebook.ivorydigital.uk,localhost,127.0.0.1,testserver').split(','))
@@ -24,11 +24,13 @@ env.filters['human_activity']=lambda v:re.sub(r'\b[a-f0-9]{32}\b','',str(v)).str
 env.filters['stamp']=lambda v:datetime.fromtimestamp(v,TZ).strftime('%d %b %Y · %H:%M') if v else '—'
 @asynccontextmanager
 async def lifespan(app):
- init();stop=threading.Event();worker=None
+ init();stop=threading.Event();worker=None;backup_worker=None
  if os.environ.get('MAIL_WORKER','true')=='true':worker=threading.Thread(target=mail.run,args=(stop,),daemon=True);worker.start()
+ if os.environ.get('BACKUP_WORKER','true')=='true':backup_worker=threading.Thread(target=backups.run,args=(stop,),daemon=True);backup_worker.start()
  yield
  stop.set()
  if worker:worker.join(timeout=25)
+ if backup_worker:backup_worker.join(timeout=25)
 app=FastAPI(lifespan=lifespan,docs_url=None,redoc_url=None,openapi_url=None)
 app.mount('/static',StaticFiles(directory=ROOT/'static'),name='static')
 def public_token(purpose):
@@ -56,7 +58,7 @@ def render(request,template,**context):
  scoped=getattr(request.state,'portal_shop',None)
  if scoped and 'shop' not in context:context['shop']=scoped
  shop=context.get('shop');root=workspace_root(request,shop) if shop else '/shop'
- return HTMLResponse(env.get_template(template).render(request=request,user=u,csrf=token,base=BASE,version='1.1.0',public_layout=template in ('auth.html','book.html'),shop_root=root,shop_workspace=template in ('shop.html','studio.html','brief.html'),account_url=root+'/account' if u and u['role'] in ('owner','staff') else '/account',logout_url=root+'/logout' if u and u['role'] in ('owner','staff') else '/logout',**context))
+ return HTMLResponse(env.get_template(template).render(request=request,user=u,csrf=token,base=BASE,version='1.2.0',public_layout=template in ('auth.html','book.html'),shop_root=root,shop_workspace=template in ('shop.html','studio.html','brief.html'),account_url=root+'/account' if u and u['role'] in ('owner','staff') else '/account',logout_url=root+'/logout' if u and u['role'] in ('owner','staff') else '/logout',**context))
 def require_admin(request):
  if not current(request) or current(request)['role']!='admin':raise HTTPException(403,'Administrator access is required.')
 def shop_for(request,c,ident=None):
@@ -142,7 +144,7 @@ async def http_error(request,exc):
 @app.get('/health')
 def health():
  with connect() as c:c.execute('SELECT 1').fetchone()
- return {'status':'ok','version':'1.1.0'}
+ return {'status':'ok','version':'1.2.0'}
 @app.get('/')
 def index(request:Request):
  with connect() as c:ready=c.execute("SELECT 1 FROM users WHERE role='admin'").fetchone()
@@ -237,7 +239,7 @@ def admin_page(request:Request):
   smtp=settings(c,'smtp',{});smtp={k:v for k,v in smtp.items() if k!='password'};smtp['has_password']=bool(settings(c,'smtp',{}).get('password'));billing=settings(c,'billing',{})
   stats={'shops':sum(s['active'] for s in shops),'brides':sum(u['role']=='bride' for u in users),'appointments':c.execute('SELECT count(*) FROM appointments').fetchone()[0],'awaiting':c.execute("SELECT count(*) FROM appointments WHERE status='requested'").fetchone()[0],'unpaid':sum(i['amount'] for i in invoices if i['status']=='issued'),'mail':c.execute("SELECT count(*) FROM outbox WHERE status IN ('queued','failed','sending')").fetchone()[0]}
   db_size=(DATA/'bridebook.sqlite3').stat().st_size
- return render(request,'admin.html',tab=tab,shops=shops,users=users,appointments=apps,invoices=invoices,outbox=outbox,logs=logs,smtp=smtp,billing=billing,stats=stats,db_size=db_size,notice=request.query_params.get('notice',''))
+ return render(request,'admin.html',tab=tab,shops=shops,users=users,appointments=apps,invoices=invoices,outbox=outbox,logs=logs,smtp=smtp,billing=billing,backup_config={**backups.DEFAULT,**settings_for_backup('backup_schedule')},backup_health=settings_for_backup('backup_health'),stats=stats,db_size=db_size,notice=request.query_params.get('notice',''))
 @app.post('/admin/shop')
 async def admin_shop(request:Request):
  d=await form(request);name=text(d.get('name'));slug=text(d.get('slug')).lower();address=email(d.get('email',''))
@@ -260,12 +262,16 @@ async def admin_user(request:Request):
   if not target:raise HTTPException(404,'Account not found.')
   if target['role']=='admin':raise ValueError('Use My account to change the administrator password. The administrator cannot be disabled here.')
   action=d.get('action')
+  from .working import account_guard
   if action=='edit':
    new_role=d.get('role',target['role'])
    if new_role not in (('bride',) if target['role']=='bride' else ('owner','staff')):raise ValueError('Choose a valid role for this account.')
+   account_guard(c,target,role=new_role)
    if not text(d.get('name')):raise ValueError('Add the account holder’s name.')
    c.execute('UPDATE users SET name=?,email=?,phone=?,wedding=?,role=? WHERE id=?',(text(d.get('name')),email(d.get('email','')),text(d.get('phone'),50),text(d.get('wedding'),10),new_role,target['id']));c.execute('DELETE FROM sessions WHERE user_id=?',(target['id'],));c.execute('DELETE FROM tokens WHERE user_id=?',(target['id'],))
-  elif action=='toggle':c.execute('UPDATE users SET active=1-active WHERE id=?',(target['id'],));c.execute('DELETE FROM sessions WHERE user_id=?',(target['id'],))
+  elif action=='toggle':
+   account_guard(c,target,active=not target['active'])
+   c.execute('UPDATE users SET active=1-active WHERE id=?',(target['id'],));c.execute('DELETE FROM sessions WHERE user_id=?',(target['id'],))
   elif action=='revoke':c.execute('DELETE FROM sessions WHERE user_id=?',(target['id'],))
   elif action=='reset':queue(c,target['email'],'Choose your Bridebook password',f"Choose your password using this one-use link:\n{invite(c,target)}",target['shop_id'],target['id'])
   elif action=='anonymise':
@@ -364,18 +370,34 @@ async def billing_save(request:Request):
  d=await form(request)
  with transaction() as c:put(c,'billing',{'payment':text(d.get('payment'),2000)});audit(c,current(request),'Updated invoice payment instructions')
  return redirect('/admin?tab=invoices&notice=Payment+instructions+saved')
+def settings_for_backup(key):
+ with connect() as c:return settings(c,key,{})
 @app.post('/admin/backup')
 async def backup(request:Request):
- await form(request);work=Path(tempfile.mkdtemp(prefix='bridebook-backup-',dir=DATA/'backups'))
- with transaction() as c:audit(c,current(request),'Downloaded full backup')
- source=connect();dest=sqlite3.connect(work/'bridebook.sqlite3');source.backup(dest);source.close();dest.close()
- out=work/'backup.zip'
- with zipfile.ZipFile(out,'w',zipfile.ZIP_DEFLATED) as z:
-  z.write(work/'bridebook.sqlite3','bridebook.sqlite3');z.write(DATA/'secret.key','secret.key')
-  for p in (DATA/'uploads').rglob('*'):
-   if p.is_file():z.write(p,Path('uploads')/p.relative_to(DATA/'uploads'))
- import shutil
- return FileResponse(out,filename='bridebook2026-backup-'+today().isoformat()+'.zip',background=BackgroundTask(shutil.rmtree,work))
+ await form(request)
+ with transaction() as c:audit(c,current(request),'Downloaded verified full backup')
+ from starlette.concurrency import run_in_threadpool
+ archive,result=await run_in_threadpool(backups.create_backup);backups.record_result(result,'download',archive)
+ return FileResponse(archive,filename='bridebook2026-backup-'+today().isoformat()+'.zip',background=BackgroundTask(archive.unlink,missing_ok=True))
+@app.post('/admin/backup-check')
+async def backup_check(request:Request):
+ await form(request)
+ from starlette.concurrency import run_in_threadpool
+ try:await run_in_threadpool(backups.recovery_check)
+ except Exception as exc:
+  if isinstance(exc,ValueError) and 'Another backup' in str(exc):raise
+  import logging
+  logging.getLogger('bridebook').error('Recovery verification failed (%s)',type(exc).__name__)
+  backups.record_result({'status':'failed'},'recovery check')
+  raise ValueError('Recovery verification failed. Live data was left untouched. Check available disk space, permissions and the server logs before relying on this backup.')
+ with transaction() as c:audit(c,current(request),'Verified isolated backup recovery')
+ return redirect('/admin?tab=system&notice=Backup+restored+and+verified+in+isolation.+Live+data+was+left+untouched.')
+@app.post('/admin/backup-settings')
+async def backup_settings(request:Request):
+ d=await form(request);clock_=d.get('time','03:00');minute(clock_);keep=int(d.get('keep',14))
+ if not 1<=keep<=90:raise ValueError('Keep between 1 and 90 scheduled backups.')
+ with transaction() as c:put(c,'backup_schedule',{'enabled':d.get('enabled')=='on','time':clock_,'keep':keep});audit(c,current(request),'Updated scheduled backup settings')
+ return redirect('/admin?tab=system&notice=Daily+backup+settings+saved')
 @app.get('/shop')
 def shop_page(request:Request):
  if request.url.path=='/shop':
@@ -446,7 +468,8 @@ async def team_save(request:Request):
     c.execute('UPDATE users SET name=?,job_title=? WHERE id=?',(name,title,target['id']));audit(c,current(request),'Updated team profile',shop['id'])
     return redirect(shop_url(request,shop,'settings','Team profile saved'))
    if target['role']!='staff':raise ValueError('The boutique owner cannot be disabled here.')
-   if target['active'] and c.execute("SELECT 1 FROM appointments WHERE staff_id=? AND date>=? AND status IN ('requested','confirmed')",(target['id'],today().isoformat())).fetchone():raise ValueError('Reassign this stylist’s upcoming appointments before disabling their account.')
+   from .working import account_guard
+   account_guard(c,target,active=not target['active'])
    c.execute('UPDATE users SET active=1-active WHERE id=?',(target['id'],));c.execute('DELETE FROM sessions WHERE user_id=?',(target['id'],))
   else:
    name=text(d.get('name'));address=email(d.get('email',''))
@@ -612,17 +635,18 @@ def api_appointments(request:Request):
  return [dict(r) for r in rows]
 @app.get('/admin/export')
 def admin_export(request:Request):
- import csv
+ from .exports import csv_text,bride_rows,visit_rows,wait_rows
  kind=request.query_params.get('kind','')
- queries={'users':'SELECT id,email,name,role,shop_id,active,phone,wedding,notes,created FROM users','shops':'SELECT * FROM shops','appointments':'SELECT * FROM appointments','invoices':'SELECT * FROM invoices','audit':'SELECT * FROM audit'}
- if kind not in queries:raise HTTPException(400,'Choose a supported export.')
- with connect() as c:rows=c.execute(queries[kind]).fetchall()
- output=io.StringIO();writer=csv.writer(output)
- def cell(v):
-  v='' if v is None else str(v)
-  return "'"+v if v.lstrip().startswith(('=','+','-','@')) else v
- if rows:writer.writerow(rows[0].keys());writer.writerows([[cell(v) for v in r] for r in rows])
- return Response(output.getvalue(),media_type='text/csv',headers={'Content-Disposition':f'attachment; filename="bridebook-{kind}.csv"'})
+ queries={'shops':'SELECT * FROM shops','invoices':'SELECT * FROM invoices','audit':'SELECT * FROM audit','staff-time-off':'SELECT * FROM staff_time_off'}
+ with connect() as c:
+  if kind=='users':headers,rows=bride_rows(c,all_accounts=True)
+  elif kind=='brides':headers,rows=bride_rows(c)
+  elif kind=='appointments':headers,rows=visit_rows(c)
+  elif kind=='waitlist':headers,rows=wait_rows(c)
+  elif kind in queries:
+   cursor=c.execute(queries[kind]);headers=[col[0] for col in cursor.description];rows=[dict(r) for r in cursor]
+  else:raise HTTPException(400,'Choose a supported export.')
+ return Response(csv_text(headers,rows),media_type='text/csv',headers={'Content-Disposition':f'attachment; filename="bridebook-{kind}.csv"'})
 @app.get('/bride/export')
 def bride_export(request:Request):
  u=current(request)
@@ -681,3 +705,14 @@ for suffix,endpoint,methods in [('logout',logout,['POST']),('account',account_pa
 
 from .studio import router as studio_router
 app.include_router(studio_router)
+
+@app.post('/admin/reassign')
+async def admin_reassign(request:Request):
+ d=await form(request)
+ if d.get('confirm')!='on':raise ValueError('Confirm the move after choosing the replacement stylist.')
+ from .working import reassign
+ with transaction() as c:
+  source=c.execute("SELECT * FROM users WHERE id=? AND role IN ('owner','staff')",(d.get('source_id'),)).fetchone()
+  if not source:raise HTTPException(404,'Team member not found.')
+  shop=c.execute('SELECT * FROM shops WHERE id=?',(source['shop_id'],)).fetchone();count=reassign(c,shop,source['id'],d.get('target_id'),current(request))
+ return redirect('/admin?tab=accounts&notice='+quote(f'{count} upcoming visits reassigned. Brides have been queued an email.'))

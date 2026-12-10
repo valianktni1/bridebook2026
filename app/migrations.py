@@ -2,7 +2,7 @@
 import os,sqlite3,time
 from pathlib import Path
 
-def migrate(connect,data):
+def migrate_v2(connect,data):
  with connect() as c:
   version=c.execute('PRAGMA user_version').fetchone()[0]
   if version>=2:return
@@ -36,3 +36,23 @@ def migrate(connect,data):
   c.execute('PRAGMA user_version=2');c.commit()
  except:c.rollback();raise
  finally:c.close()
+
+
+def migrate(connect,data):
+ migrate_v2(connect,data)
+ with connect() as c:
+  version=c.execute('PRAGMA user_version').fetchone()[0]
+  if version>=3:return
+  used=c.execute('SELECT count(*) FROM users').fetchone()[0]>0
+ if used:
+  target=data/'backups'/f'schema-v{version}-before-v3-{time.time_ns()}.sqlite3'
+  fd=os.open(target,os.O_CREAT|os.O_EXCL|os.O_WRONLY,0o600);os.close(fd)
+  source=connect();dest=sqlite3.connect(target)
+  try:source.backup(dest)
+  finally:source.close();dest.close()
+ with connect() as c:
+  c.execute('BEGIN IMMEDIATE')
+  c.execute("CREATE TABLE IF NOT EXISTS staff_schedules(user_id TEXT PRIMARY KEY REFERENCES users(id),shop_id TEXT NOT NULL REFERENCES shops(id),hours TEXT NOT NULL)")
+  c.execute("CREATE TABLE IF NOT EXISTS staff_time_off(id TEXT PRIMARY KEY,shop_id TEXT NOT NULL REFERENCES shops(id),user_id TEXT NOT NULL REFERENCES users(id),from_date TEXT NOT NULL,to_date TEXT NOT NULL,from_time TEXT NOT NULL,to_time TEXT NOT NULL,all_day INTEGER NOT NULL DEFAULT 1,reason TEXT NOT NULL DEFAULT '')")
+  c.execute('CREATE INDEX IF NOT EXISTS staff_off_dates ON staff_time_off(shop_id,user_id,from_date,to_date)')
+  c.execute('PRAGMA user_version=3')

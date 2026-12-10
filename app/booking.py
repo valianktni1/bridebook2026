@@ -23,19 +23,22 @@ def local_visit(day,time_):
  return dt
 def guest_limit(t,day):return t['guests']+(t['sunday_extra'] if date.fromisoformat(day).weekday()==6 else 0)
 def exclusive_visit(shop,t,day):return bool(t['exclusive'] or date.fromisoformat(day).weekday() in json.loads(shop['exclusive_days']))
-def available(c,shop,type_id,day,time_,staff_id='any',exclude=''):
+def available(c,shop,type_id,day,time_,staff_id='any',exclude='',duration=None):
  t=c.execute('SELECT * FROM types WHERE id=? AND shop_id=?',(type_id,shop['id'])).fetchone()
+ length=duration if duration is not None else t['duration'] if t else 0
  if not t or not shop['active'] or not t['active'] and not exclude:return []
  try:d=date.fromisoformat(day);start=minute(time_);dt=local_visit(day,time_)
  except ValueError:return []
  if d<today() or d>today()+timedelta(days=365) or dt<=datetime.now(TZ):return []
  hours=json.loads(shop['hours'])[d.weekday()]
- if d.weekday() not in json.loads(t['days']) or not hours['open'] or start<minute(hours['from']) or start+t['duration']>minute(hours['to']) or start%15:return []
+ if d.weekday() not in json.loads(t['days']) or not hours['open'] or start<minute(hours['from']) or start+length>minute(hours['to']) or start%15:return []
  if c.execute('SELECT 1 FROM closures WHERE shop_id=? AND date=?',(shop['id'],day)).fetchone():return []
  staff=c.execute("SELECT id FROM users WHERE shop_id=? AND active=1 AND role IN ('owner','staff')",(shop['id'],)).fetchall()
  apps=c.execute("SELECT * FROM appointments WHERE shop_id=? AND date=? AND status IN ('requested','confirmed') AND id!=?",(shop['id'],day,exclude)).fetchall()
- overlap=[a for a in apps if start<minute(a['time'])+a['duration']+shop['buffer'] and start+t['duration']+shop['buffer']>minute(a['time'])]
+ overlap=[a for a in apps if start<minute(a['time'])+a['duration']+shop['buffer'] and start+length+shop['buffer']>minute(a['time'])]
  if overlap and (exclusive_visit(shop,t,day) or any(a['exclusive'] for a in overlap)):return []
+ from .working import staff_intervals,fits
+ staff=[s for s in staff if fits(staff_intervals(c,shop,s['id'],day),start,length)]
  return [(s['id'],room) for s in staff if staff_id=='any' or s['id']==staff_id for room in range(1,shop['rooms']+1) if not any(a['staff_id']==s['id'] or a['room']==room for a in overlap)]
 def slots(c,shop,type_id,day,staff_id='any',exclude=''):return [clock(h) for h in range(0,24*60,15) if available(c,shop,type_id,day,clock(h),staff_id,exclude)]
 def booking_values(c,shop,d,exclude='',bride_id=None):

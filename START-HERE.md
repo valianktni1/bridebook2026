@@ -1,4 +1,4 @@
-# Bridebook 2026 — studio release 1.1.0
+# Bridebook 2026 — studio release 1.2.0
 
 This package is the working shared web service for Mark’s Ivory Digital bridal appointments product. It starts empty, without demo customers or a default password. The Android APK supplied earlier is still the offline preview; it does not yet connect to this service. Deploy and check this service first, then build the connected Android client against the real domain.
 
@@ -55,7 +55,7 @@ git pull --ff-only origin main &&
 bash scripts/update-truenas.sh
 ```
 
-The script first checks the existing container and data mount, retains the old image, builds the new one, creates and verifies a complete private backup, recreates the app and checks version **1.1.0**. The first upgraded start adds new fields/tables and makes an additional consistent pre-migration database snapshot. Existing shop/customer records, password hashes, sessions, uploads and SMTP configuration remain in the same data dataset. No default password or demo records are inserted. The image tag stays `1.0.0` to match the supplied Dockge YAML.
+The script first checks the existing container and data mount, retains the old image, builds the new one, creates and verifies a complete private backup, recreates the app and checks version **1.2.0**. The first upgraded start adds new fields/tables and makes an additional consistent pre-migration database snapshot. Existing shop/customer records, password hashes, sessions, uploads and SMTP configuration remain in the same data dataset. No default password or demo records are inserted. The image tag stays `1.0.0` to match the supplied Dockge YAML.
 
 If you have customised your Dockge Compose settings, pass the host path of that Compose file as the script's first argument. The script otherwise uses the supplied repository file. It stops on local source changes, a failed build or a failed backup. A failed health check prints a log command; it does not blindly restore a database over newer customer writes.
 
@@ -117,13 +117,13 @@ Brides receive a private account link by email. Their area shows only their own 
 - Activity history, full CSV exports, service health/version and complete on-demand backup download.
 - Your own password change requires your current password and signs out all devices. “Forgot password” requires working email; if SMTP cannot be used, use the local recovery utility below.
 
-Bride privacy requests are handled through the shop or administrator in this release. Automatic self-service account deletion, threaded two-way conversations, SMS delivery, push notifications, card payments, recurring invoices and connected Android sign-in are not included. Shop-to-bride email composition and whole-boutique appointments are included in 1.1.0. See FEATURE-COVERAGE.md for the studio workflows. Staff and bride private views are implemented; this is no longer the local demo. A broader privacy policy, billing terms and an external security review should be completed before a general public launch.
+Bride privacy requests are handled through the shop or administrator in this release. Automatic self-service account deletion, threaded two-way conversations, SMS delivery, push notifications, card payments, recurring invoices and connected Android sign-in are not included. Shop-to-bride email composition and whole-boutique appointments are included in 1.2.0. See FEATURE-COVERAGE.md for the studio workflows. Staff and bride private views are implemented; this is no longer the local demo. A broader privacy policy, billing terms and an external security review should be completed before a general public launch.
 
 ## Backups and restore
 
-**System & backups → Download full backup** creates a consistent SQLite snapshot with uploaded images and `secret.key`, then removes its temporary server copy after download. Interrupted downloads can leave a temporary `bridebook-backup-*` directory under the data dataset’s `backups` folder; remove those only after confirming no download is in progress. On-demand downloads are not a scheduled backup. Enable regular TrueNAS snapshots of the complete client data dataset and keep another private copy off the server.
+**System & backups → Download full backup** creates and verifies a consistent SQLite snapshot with uploaded images and the matching encryption key. The temporary download archive is removed after delivery. Daily verified backups are now enabled by default at **03:00 UK time**, keeping **14 scheduled copies**, with settings in the same admin section. Pre-upgrade snapshots and downloads are separate from scheduled retention.
 
-To restore, stop the Dockge stack first. Keep a safety copy/snapshot of the current data directory. Extract a trusted backup into a separate review folder. Copy `bridebook.sqlite3`, `secret.key` and `uploads` into the client data dataset while the service is stopped; do not merge an old database with newer WAL files. Move the old database and its `-wal`/`-shm` files into the safety folder before restoring the snapshot. Restore file ownership/access for UID 568 and start the stack. Check the shop records and email settings before re-enabling outgoing email. Never upload a backup ZIP into a live endpoint or replace the database while the service is running.
+Use **Verify backup recovery now** to restore a fresh copy into a private temporary directory and check its integrity, references, uploaded images, file hashes and stored email credential decryption. It does not replace live data. The update script runs this check on the actual NAS after the upgraded app starts. The full restore procedure, CLI tools and limitations are in [RECOVERY.md](RECOVERY.md). Retain TrueNAS snapshots and an off-server copy; the app does not configure NAS snapshot tasks remotely.
 
 ## Local administrator recovery
 
@@ -149,3 +149,9 @@ python -m pytest -q
 Browser tests use Playwright (`npm install --no-save playwright` and `npx playwright install chromium`). Run `python tests/run_browser.py`; it starts a disposable local test instance, creates its QA account, runs the browser checks and removes the test data. Do not use browser-test credentials on a real deployment. See `VALIDATION.md` for the exact checks run for this release.
 
 No TrueNAS, DNS, proxy or email account has been changed by building this package. Docker is unavailable in the build environment, so the container image must be built and checked in Dockge on your server. Real SMTP delivery requires your own settings and a test to your inbox. The previously supplied Android APK stays offline until a new connected client is built and signed after this domain is operational.
+
+## Staff availability in 1.2.0
+
+In Boutique settings, open **Working hours, breaks & time off**. Every owner/stylist initially follows the boutique hours to preserve existing behaviour. Uncheck that option to set an individual working week, shift and optional break. Add whole-day holidays or partial-day blocks separately. Existing conflicting visits prevent the change until they are moved/reassigned. The day diary shades unavailable staff periods, and the public form uses the same booking rules.
+
+**Move upcoming visits** checks the replacement’s availability for all active future visits inside one transaction. It keeps original dates, durations, fitting areas and statuses. If any move conflicts, none are saved. Successful changes queue notices to the brides. The administrator must keep at least one active owner per boutique and must resolve future staff bookings before disabling the assigned account.

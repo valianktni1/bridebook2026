@@ -14,6 +14,7 @@
   });
   document.addEventListener('keydown',event=>{if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='k'){const search=one('.workspace-search input');if(search){event.preventDefault();search.focus();}}});
   all('[data-bride-picker]').forEach(select=>{const group=one('[data-new-bride-group]',select.closest('form'));const sync=()=>{if(!group)return;group.hidden=Boolean(select.value);all('input,select,textarea',group).forEach(field=>{field.disabled=Boolean(select.value);if(['name','email','phone'].includes(field.name))field.required=!select.value;});};select.addEventListener('change',sync);sync();});
+  all('form[data-staff-schedule]').forEach(form=>{const inherit=one('[name=inherit]',form);const sync=()=>all('.staff-week fieldset',form).forEach(group=>group.disabled=inherit.checked);inherit.addEventListener('change',sync);sync();});
   all('form[data-availability]').forEach(form=>{
     let generation=0;const slots=one('[data-slots]',form),hint=one('[data-availability-hint]',form);
     async function refresh(){const sequence=++generation,date=form.elements.namedItem('date')?.value,type=form.elements.namedItem('type_id')?.value;if(!slots||!date||!type)return;const current=slots.value;const args=new URLSearchParams({date,type_id:type,staff_id:form.elements.namedItem('staff_id')?.value||'any',room:form.elements.namedItem('room')?.value||'any',exclude:form.elements.namedItem('exclude')?.value||''});slots.setAttribute('aria-busy','true');if(hint)hint.textContent='Checking the boutique diary…';

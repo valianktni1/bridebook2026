@@ -1,4 +1,4 @@
-# Ivory Bridal studio release — 1.1.0
+# Ivory Bridal studio release — 1.2.0
 
 The existing public demonstration at https://websites.ivorydigital.uk/appointmentdemo/ is unchanged. This release improves the separate, database-backed service at bridebook.ivorydigital.uk; it does not replace that demonstration or change its Facebook link.
 
@@ -15,13 +15,14 @@ The existing public demonstration at https://websites.ivorydigital.uk/appointmen
 | Booking rules | Transactional staff/room conflicts, buffers, opening hours, closures, guest limits, per-type weekdays and public visibility |
 | Exclusive visits | Whole boutique per visit type or selected weekdays, including conflict checks across all stylists and rooms |
 | Boutique preferences | Reminder timing/off, optional auto-confirmation, Sunday guest allowance, type colours/descriptions and welcome tagline |
-| Team | Owner/staff accounts, invitations, enabled/disabled staff, editable names and job titles; owners control settings |
+| Staff availability | Individual weekly shifts, days off, optional breaks, whole-day holidays and partial-day absences; day-diary shading and shared public/private booking checks |
+| Team | Owner/staff accounts, invitations, enabled/disabled staff, editable names and job titles; owners control settings; booked staff and last-owner safeguards; atomic handover of upcoming visits |
 | Emails | Real configured SMTP, shop-branded sender and Reply-To, requests/changes/reminders, compose to a bride, delivery queue/history/retry/cancel |
 | Website integration | Copyable shop-specific iframe and direct booking link, usable on another provider's website |
-| Exports | Own-shop appointment/bride/waitlist CSV and per-visit ICS; platform exports and bride data export remain available |
+| Exports | Complete profile/preferences/preparation/shortlist fields in own-shop appointment/bride/waitlist CSV and per-visit ICS; platform exports and bride data export remain available |
 | Platform admin | Existing shops, people/access, all visits, manual invoices/PDFs/payment records, SMTP, notices, audit, backup and recovery controls retained |
 | Privacy boundaries | Independent named shop sign-in, scoped records/files/exports, CSRF, private preparation notes, redacted activation links in shop message history |
-| Safe upgrade | Additive schema changes, consistent pre-migration snapshot, full private pre-update backup and retained previous image |
+| Safe upgrade | Additive schema changes, consistent pre-migration snapshot, full private pre-update backup, retained previous image, daily verified copies and isolated recovery verification |
 
 ## Explicit boundaries
 

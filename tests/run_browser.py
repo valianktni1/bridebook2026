@@ -3,7 +3,7 @@ import os,sys,tempfile,subprocess,time,urllib.request
 from pathlib import Path
 root=Path(__file__).resolve().parents[1]
 with tempfile.TemporaryDirectory(prefix='bridebook-browser-data-') as data:
- env=os.environ.copy();env.update(DATA_DIR=data,COOKIE_SECURE='false',MAIL_WORKER='false',PUBLIC_URL='http://127.0.0.1:18768',ALLOWED_HOSTS='127.0.0.1,localhost,testserver',BROWSER_BASE='http://127.0.0.1:18768')
+ env=os.environ.copy();env.update(DATA_DIR=data,COOKIE_SECURE='false',MAIL_WORKER='false',BACKUP_WORKER='false',PUBLIC_URL='http://127.0.0.1:18768',ALLOWED_HOSTS='127.0.0.1,localhost,testserver',BROWSER_BASE='http://127.0.0.1:18768')
  server=subprocess.Popen([sys.executable,'-m','uvicorn','app.main:app','--host','127.0.0.1','--port','18768','--no-access-log'],cwd=root,env=env,stdout=subprocess.DEVNULL)
  try:
   for _ in range(60):

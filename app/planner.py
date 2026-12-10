@@ -36,7 +36,16 @@ def planning(shop,appointments,team,selected,view='week',staff='all',status='all
  if view=='day':
   members=[s for s in team if (staff=='all' or s['id']==staff) and (s['active'] or any(a['staff_id']==s['id'] for a in visible))]
   for s in members:
-   h=hours[day.weekday()];columns.append({'key':s['id'],'date':selected,'title':s['name'],'subtitle':'Stylist','closed':not h['open'] or selected in closed_dates,'from':h['from'],'to':h['to'],'events':place_events([a for a in visible if a['staff_id']==s['id']],start)})
+   h=hours[day.weekday()]
+   from .working import work_intervals
+   intervals=work_intervals(shop,None if s.get('inherits_hours',True) else s.get('working'),s.get('time_off',[]),selected) if s['active'] else []
+   blocks=[];cursor=minute(h['from'])
+   for lo,hi in intervals:
+    if cursor<lo:blocks.append({'start':cursor,'end':lo})
+    cursor=max(cursor,hi)
+   if cursor<minute(h['to']):blocks.append({'start':cursor,'end':minute(h['to'])})
+   for block in blocks:block.update(top=max(0,(block['start']-start)*1.4),height=(block['end']-block['start'])*1.4)
+   columns.append({'key':s['id'],'date':selected,'title':s['name'],'subtitle':s.get('job_title') or 'Stylist','blocks':blocks,'closed':not h['open'] or selected in closed_dates or not intervals,'closed_label':'Not working' if h['open'] and selected not in closed_dates else 'Boutique closed','from':h['from'],'to':h['to'],'events':place_events([a for a in visible if a['staff_id']==s['id']],start)})
  else:
   for d in days:
    h=hours[d.weekday()];columns.append({'key':d.isoformat(),'date':d.isoformat(),'title':d.strftime('%a'),'subtitle':str(d.day),'closed':not h['open'] or d.isoformat() in closed_dates,'from':h['from'],'to':h['to'],'events':place_events([a for a in visible if a['date']==d.isoformat()],start)})
