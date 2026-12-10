@@ -1,8 +1,24 @@
 # Ivory Bridal · Bridebook 2026
 
-Self-hosted bridal appointments service for Ivory Digital. Current app version: **1.0.1**.
+Self-hosted bridal appointments service for Ivory Digital. Current app version: **1.1.0**.
 
 Read [START-HERE.md](START-HERE.md) for the complete TrueNAS/Dockge installation.
+
+## Update your existing installation
+
+From the TrueNAS root shell (the app source is already installed):
+
+```sh
+cd /mnt/apps/Bridalbookingapp &&
+git pull --ff-only origin main &&
+bash scripts/update-truenas.sh
+```
+
+This builds the image while the old app stays online, keeps the previous image, takes a consistent full private backup, recreates the app and checks that `/health` reports **1.1.0**. It preserves the client dataset, passwords and encrypted SMTP configuration. Existing Dockge YAML/image tag `bridebook2026:1.0.0` stays compatible. No new setup password or dataset is required.
+
+The command uses the supplied `compose.yaml`. If you customised your Dockge settings, pass your actual host Compose file as the script's first argument instead: `bash scripts/update-truenas.sh /absolute/path/to/compose.yaml`. Local source changes stop the update for review. Keep private backups private.
+
+See [FEATURE-COVERAGE.md](FEATURE-COVERAGE.md) for what is included and its boundaries. Existing public demo links are unchanged.
 
 ## Direct installation
 

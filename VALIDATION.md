@@ -1,55 +1,40 @@
-# Validation — Bridebook 2026 v1.0.0
+# Validation — Bridebook 2026 studio 1.1.0
 
-Checked on 10 December 2026, using a fresh Python 3.12 virtual environment installed from this package’s dependencies. Production dependencies are pinned in requirements.lock.txt.
+Checked 10 December 2026 in an isolated Python 3.12 environment with the pinned production dependencies. No live TrueNAS database, account or SMTP provider was used for these tests.
 
-## Service checks — 14 passing
+## Automated service and upgrade checks — 40 passed
 
-- First-time administrator setup requires the local one-use key; an incorrect key cannot create an administrator.
-- Setup closes after success and does not reopen after restart; password hashes are stored, not plaintext passwords.
-- Every platform admin tab and every shop workspace tab renders successfully.
-- POST forms enforce CSRF protection; forged forms, a foreign origin and malformed tokens are rejected.
-- Legitimate browser navigation with Origin: null still requires a valid CSRF token.
-- Chunked or ordinary request bodies are bounded to 6 MB; dress images are limited separately to 5 MB and 20 megapixels.
-- A shop owner cannot open platform administration or select another shop’s workspace.
-- A bride can only access her own bookings, cannot cancel another bride’s visit, and never receives private staff notes.
-- Two simultaneous contenders for one stylist/room slot produce exactly one booking.
-- A public booking cannot overwrite an existing bride’s personal details.
-- SMTP passwords are encrypted and are not echoed into admin HTML.
-- Manual invoices calculate exact pence; PDF output is generated; issuing twice is rejected; issued invoices can be marked paid.
-- A mocked mail transport processes the invoice queue without contacting any real recipient or SMTP provider.
-- Cancelling an appointment cancels its unsent booking emails, retaining only the new cancellation message.
-- A downloaded full backup opens as a valid SQLite snapshot and includes the encryption key; account CSV exports omit password hashes.
-- An owner cannot read another shop’s PDF invoice; suspending a shop blocks private sign-in and its public form.
+Run `python -m pytest -q` after installing requirements-dev.txt. Checks cover:
 
-Several test functions cover multiple related checks, hence 14 passing tests for the scenarios above.
+- Forced one-use administrator setup, closed setup after restart, password hashing and encrypted SMTP credentials.
+- All admin and boutique sections render; independent shop/admin sessions, password activation and account selection.
+- CSRF/origin/request-size boundaries; shop and bride record access, scoped invoices and exports.
+- Transactional booking races, individual bride overlaps, availability, cancellation email handling and suspended shops.
+- A real legacy schema upgrades additively; records/password hashes remain, consistent snapshots are created once, and integrity checks pass.
+- Whole-boutique exclusion across rooms/stylists, weekday restrictions, Sunday guest limits, auto-confirmation and hidden public visit types.
+- Rich profiles, manual waitlist-to-appointment conversion, saved visit preparation, private print briefs and ICS exports.
+- Cross-shop identifiers rejected by new view/edit/preparation/profile/export-related routes; unverified public requests cannot overwrite profiles or global favourites.
+- Failed edits roll back; CSV formula prefixes are escaped; shop email previews redact password links and exclude account/billing messages.
+- Admin and boutique SMTP messages contain complete recipient/subject/body fields; boutique Reply-To and sender naming are verified with a fake transport.
+- Reminder timing and idempotence; original invoice/PDF/export/full-backup functionality.
+- Upgrade shell command ordering with simulated Docker failures: build/config/backup/local-source failures prevent recreation. The actual inline backup code is run against disposable SQLite/key/upload fixtures and its ZIP is verified.
 
-## Browser checks — passing
+## Real browser checks
 
-A disposable local service was launched with an empty data directory, with outgoing mail disabled. Playwright/Chromium completed:
+`python tests/run_browser.py` starts a disposable local instance with email delivery off. Playwright Chromium exercises:
 
-1. Mandatory first-opening setup, local setup key and creation of the administrator password.
-2. Administrator sign-in and desktop overview at 1440 pixels wide.
-3. Creation of a shop and invitation queued to a reserved example.com address.
-4. Opening that shop’s diary from platform administration.
-5. Email settings with no saved password exposed.
-6. Mobile email administration at 412 pixels wide, with no horizontal page overflow.
-7. Public booking form, including when the viewer is signed in as administrator, displaying the public layout without admin controls.
-8. No browser JavaScript page errors.
+- First-time setup, administrator sign-in, shop creation and managing its workspace.
+- Two simultaneous different-stylist/room visits, week/day/agenda layouts, rich profile editing, waitlist addition and settings.
+- Opening a visit, saving/reloading preparation checks/private notes, printing brief response, calendar export and editing a visit time.
+- The full four-step mobile customer journey, including dress selection and a real saved booking/thank-you page.
+- Rejected form submissions retain typed details in the open dialog.
+- Desktop and 412px mobile screenshots; no document overflow on overview, diary, brides, settings, website code or messages. The diary itself scrolls horizontally on narrow screens.
+- Owner invitation, independent named-shop sign-in/logout while an administrator stays signed in; no uncaught browser script errors.
 
-Desktop and mobile screenshots were inspected during development. They are QA output, not customer data. Browser fixtures are created only in a disposable temporary directory; no sample accounts or passwords ship in the deployment database.
+Screenshots are disposable QA artifacts and contain only invented test customers. The public demonstration was not changed.
 
-## Deployment configuration checks
+## Deployment checks still performed on the NAS
 
-The Compose YAML was parsed and checked for stack name bridebook2026, absolute app build context, exact client data bind mount, domain and 30068:8000 port mapping. The application uses one container, a local SQLite database, one application worker and one email worker thread. The container configuration uses non-root UID/GID 568, a read-only application filesystem, no extra Linux capabilities and a health check.
+Docker is unavailable in this build environment. The update script therefore builds on TrueNAS, verifies a full backup before restart and requires the actual app health endpoint to return version 1.1.0. The Docker orchestration tests above use a simulated CLI; they do not prove a real Docker image build or host/proxy setup. After updating, check the domain, Marks Boutique sign-in, one booking, and an email delivered to your own inbox. Real SMTP delivery had already been confirmed by Mark on the previous deployment; this release's transport changes were tested with a mock.
 
-Docker/TrueNAS are not available in this build environment, so a Docker image build, actual TrueNAS permissions, proxy/DNS/certificate operation and server backup restoration have not been executed here. SMTP configuration and real delivery require the owner’s provider settings and a test to their own inbox. This is not an external penetration test or an App Store/Google Play approval.
-
-The earlier Android APK is still an offline preview. This package delivers the shared web service; a connected Android client remains the next release after the service is deployed.
-
-## v1.0.1 — named, independent shop portals
-
-21 service tests pass. Added coverage verifies that `/shop/slug` shows a branded shop sign-in while an administrator is already authenticated; a shop login/logout does not replace or clear the admin session; platform credentials cannot log into a shop; cookies cannot be reused for another shop; owner password setup returns to that shop; shop password recovery cannot target the administrator; old admin shortcuts redirect to named admin management paths; and an admin and shop owner sharing the same email/password still enter the correct portal. Existing booking, invoicing, backup, CSRF and isolation checks continue passing.
-
-The browser suite completes first setup, admin sign-in and shop creation, then follows the owner invitation in that same browser. It checks the named shop login on mobile, signs in as the owner, opens and saves shop settings, signs out of the shop and confirms the admin session remains available. No JavaScript page errors or mobile horizontal overflow were observed. The public customer form still renders separately.
-
-The database schema is unchanged. Deployment on the user's NAS still requires pulling, rebuilding and recreating the app. No live server was modified from this build environment.
+The Android preview APK remains offline and unchanged. SMS, payments, two-way calendar sync and app-store submission have not been tested or implemented by this release.

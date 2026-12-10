@@ -228,7 +228,7 @@ def test_owner_activation_redirects_to_shop_with_admin_signed_in(service):
 def test_admin_shortcuts_and_nested_actions_use_named_paths(service):
  c,path=service;u=owner('willow')
  response=c.get('/shop?shop='+u['shop_id'],follow_redirects=False)
- assert response.headers['location']=='/admin/shops/willow?tab=diary'
+ assert response.headers['location']=='/admin/shops/willow?tab=overview'
  page=c.get('/admin/shops/willow');assert 'Admin managing Willow Bridal' in page.text
  assert 'href="/admin/shops/willow?tab=settings"' in page.text
  response=send(c,'/admin/shops/willow/type',{'name':'Accessories','duration':'60','guests':'2'},'/admin/shops/willow?tab=settings')
@@ -251,3 +251,142 @@ def test_same_email_admin_and_owner_select_the_correct_portal(service):
   assert named_login(both,'willow',store.ADMIN).headers['location']=='/shop/willow'
   assert both.get('/api/v1/me').json()['role']=='admin'
   assert both.get('/shop/willow/api/me').json()['role']=='owner'
+
+# Studio release: persistent data, booking rules and tenant boundaries.
+def shop_type(db,code='willow'):
+ s=db.execute('SELECT * FROM shops WHERE slug=?',(code,)).fetchone()
+ return s,db.execute('SELECT * FROM types WHERE shop_id=? ORDER BY duration DESC',(s['id'],)).fetchone()
+
+def test_upgrade_preserves_legacy_data_and_takes_one_snapshot(service):
+ c,path=service;ident=make_booking()
+ with store.transaction() as db:
+  db.execute('PRAGMA user_version=1');before=dict(db.execute('SELECT * FROM appointments WHERE id=?',(ident,)).fetchone());admin_hash=db.execute("SELECT password FROM users WHERE role='admin'").fetchone()[0]
+ from app.migrations import migrate
+ key=(path/'secret.key').read_bytes();migrate(store.connect,path);migrate(store.connect,path)
+ backups=list((path/'backups').glob('schema-*-before-v2-*.sqlite3'));assert len(backups)==1
+ with sqlite3.connect(backups[0]) as old:assert old.execute('SELECT id FROM appointments').fetchone()[0]==ident
+ with store.connect() as db:
+  assert dict(db.execute('SELECT * FROM appointments WHERE id=?',(ident,)).fetchone())==before
+  assert db.execute("SELECT password FROM users WHERE role='admin'").fetchone()[0]==admin_hash
+  assert db.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
+ assert key==(path/'secret.key').read_bytes()
+
+def test_exclusive_booking_blocks_other_staff_and_rooms(service):
+ c,path=service
+ with store.transaction() as db:
+  s,t=shop_type(db);db.execute("INSERT INTO users(id,email,name,role,shop_id,created) VALUES('extra','extra@example.com','Extra stylist','staff',?,?)",(s['id'],store.now()));db.execute('UPDATE types SET exclusive=1 WHERE id=?',(t['id'],));s,t=shop_type(db);d=free_day()
+  ident=booking.create_booking(db,s,{'type_id':t['id'],'date':d,'time':'09:00','name':'Exclusive Bride','email':'exclusive@example.com','phone':'07700900111'})
+  assert db.execute('SELECT exclusive FROM appointments WHERE id=?',(ident,)).fetchone()[0]==1
+  assert booking.available(db,s,t['id'],d,'09:00','extra')==[]
+  assert booking.available(db,s,t['id'],d,'12:00','extra')
+
+def test_weekday_rules_sunday_guests_and_auto_confirmation(service):
+ c,path=service
+ with store.transaction() as db:
+  s,t=shop_type(db);day=booking.today()+timedelta(days=1)
+  while day.weekday()!=6:day+=timedelta(days=1)
+  d=day.isoformat();db.execute('UPDATE types SET days=?,sunday_extra=2,guests=1 WHERE id=?',('[6]',t['id']));db.execute('UPDATE shops SET auto_confirm=1 WHERE id=?',(s['id'],));s,t=shop_type(db)
+  ident=booking.create_booking(db,s,{'type_id':t['id'],'date':d,'time':'09:00','name':'Sunday Bride','email':'sunday@example.com','phone':'07700900111','guests':'3'})
+  assert db.execute('SELECT status FROM appointments WHERE id=?',(ident,)).fetchone()[0]=='confirmed'
+  assert booking.guest_limit(t,d)==3
+  assert booking.slots(db,s,t['id'],(day+timedelta(days=2)).isoformat())==[]
+ assert c.get('/book/willow/thanks').status_code==200
+ assert 'Your visit is confirmed.' in c.get('/book/willow/thanks').text
+
+def test_rich_profile_manual_waitlist_and_preparation(service):
+ c,path=service;root='/admin/shops/willow'
+ r=send(c,root+'/profile',{'name':'=Test bride','email':'rich@example.com','phone':'07700900111','budget':'£1800','size':'14','style':'A line','journey':'Shortlisting','comfort':'Step-free access','private_notes':'Private profile note'},root+'?tab=brides');assert r.status_code==303,r.text
+ with store.connect() as db:b=db.execute("SELECT * FROM users WHERE email='rich@example.com'").fetchone();s,t=shop_type(db)
+ r=send(c,root+'/waitlist-add',{'bride_id':b['id'],'type_id':t['id'],'from_date':free_day(),'to_date':free_day(),'guests':'1','preferred':'Morning'},root+'?tab=waitlist');assert r.status_code==303,r.text
+ with store.connect() as db:w=db.execute('SELECT * FROM waitlist').fetchone()
+ r=send(c,root+'/appointment',{'bride_id':b['id'],'type_id':t['id'],'date':free_day(),'time':'09:00','wait_id':w['id'],'guests':'1','status':'confirmed'},root);assert r.status_code==303,r.text
+ with store.connect() as db:a=db.execute('SELECT * FROM appointments WHERE bride_id=?',(b['id'],)).fetchone();assert db.execute('SELECT status FROM waitlist').fetchone()[0]=='booked'
+ r=send(c,root+'/preparation',{'id':a['id'],'notes_read':'on','gowns_ready':'on','staff_notes':'Private visit note'},root+'?visit='+a['id']);assert r.status_code==303,r.text
+ detail=c.get(root+'?visit='+a['id']);assert '£1800' in detail.text and 'Private visit note' in detail.text
+ assert c.get(root+'/appointment/'+a['id']+'/brief').status_code==200
+ ics=c.get(root+'/appointment/'+a['id']+'/calendar');assert 'BEGIN:VEVENT' in ics.text;assert 'Private visit note' not in ics.text;assert b['email'] not in ics.text
+ assert "'=Test bride" in c.get(root+'/export/brides').text
+
+def test_new_endpoints_reject_cross_shop_identifiers(service):
+ c,path=service;a=make_booking('rose');b=make_booking('willow');root='/admin/shops/willow'
+ with store.connect() as db:foreign=dict(db.execute('SELECT * FROM appointments WHERE id=?',(a,)).fetchone());sid=db.execute("SELECT id FROM shops WHERE slug='rose'").fetchone()[0]
+ for url in ['?visit='+a,'?edit='+a,'?bride='+foreign['bride_id'],'/appointment/'+a+'/brief','/appointment/'+a+'/calendar','/availability?exclude='+a]:assert c.get(root+url).status_code==404,url
+ for action,data in [('preparation',{'id':a}),('appointment-edit',{'id':a}),('profile',{'id':foreign['bride_id']}),('message-action',{'id':'foreign'}),('waitlist-invite',{'id':'foreign'})]:assert send(c,root+'/'+action,data,root).status_code==404,action
+ assert send(c,root+'/compose',{'bride_id':foreign['bride_id'],'subject':'Hello','body':'Private'},root).status_code==400
+
+
+def test_unverified_request_keeps_profile_and_global_favourites(service):
+ c,path=service
+ with store.transaction() as db:
+  s,t=shop_type(db);db.execute("INSERT INTO dresses(id,shop_id,name,designer,price,size,description,image,active) VALUES('gown',?,'Willow','Test',100000,'12','','',1)",(s['id'],));d={'type_id':t['id'],'date':free_day(),'time':'09:00','name':'Original','email':'profile@example.com','phone':'07700900111','budget':'1800','dress_ids':['gown']};ident=booking.create_booking(db,s,d)
+  d.update(time='14:00',name='Unverified',budget='5',dress_ids=[]);booking.create_booking(db,s,d)
+  b=db.execute('SELECT bride_id FROM appointments WHERE id=?',(ident,)).fetchone()[0]
+  from app.profiles import profile
+  assert profile(db,b)['budget']=='1800';assert db.execute('SELECT count(*) FROM favourites WHERE user_id=?',(b,)).fetchone()[0]==1
+
+
+def test_failed_edit_rolls_back_and_keeps_original_slot(service):
+ c,path=service;ident=make_booking();root='/admin/shops/willow'
+ with store.connect() as db:a=dict(db.execute('SELECT * FROM appointments WHERE id=?',(ident,)).fetchone())
+ r=c.post(root+'/appointment-edit',data={'csrf':csrf(c.get(root)),'id':ident,'date':a['date'],'time':'03:00','type_id':a['type_id'],'guests':'1'},headers={'Accept':'application/json'});assert r.status_code==400;assert 'error' in r.json()
+ with store.connect() as db:assert dict(db.execute('SELECT * FROM appointments WHERE id=?',(ident,)).fetchone())==a
+
+
+def test_email_history_hides_account_links_and_billing(service):
+ c,path=service;make_booking();root='/admin/shops/willow'
+ with store.transaction() as db:s,t=shop_type(db);store.queue(db,'bride@example.com','Account secret','Open /activate?token=hidden',s['id'],category='account');store.queue(db,'owner@example.com','Billing secret','Private amount',s['id'],category='billing')
+ page=c.get(root+'?tab=messages');assert 'Account secret' not in page.text;assert 'Billing secret' not in page.text;assert 'token=' not in page.text;assert '[Private account link sent to the recipient]' in page.text
+
+
+def test_overlapping_layout_keeps_both_visits_clickable():
+ from app.planner import place_events
+ visits=[{'id':'a','time':'09:00','duration':120},{'id':'b','time':'09:30','duration':60},{'id':'c','time':'12:00','duration':60}]
+ rows={r['id']:r for r in place_events(visits,8*60)}
+ assert rows['a']['left']!=rows['b']['left'];assert rows['a']['width']==50;assert rows['c']['width']==100
+
+
+def test_public_availability_rejects_private_types(service):
+ c,path=service
+ with store.transaction() as db:s,t=shop_type(db);db.execute('UPDATE types SET public=0 WHERE id=?',(t['id'],))
+ assert c.get('/book/willow/availability',params={'type_id':t['id'],'date':free_day()}).json()['times']==[]
+ with store.transaction() as db:
+  s,t=shop_type(db)
+  with pytest.raises(ValueError):booking.create_booking(db,s,{'type_id':t['id'],'date':free_day(),'time':'09:00','name':'Private','email':'private@example.com','phone':'07700900111'})
+
+
+def test_actual_v1_schema_migrates_without_losing_records(tmp_path,monkeypatch):
+ monkeypatch.setattr(store,'DATA',tmp_path);tmp_path.mkdir(exist_ok=True)
+ with store.connect() as db:
+  db.executescript(store.SCHEMA);db.execute("INSERT INTO users(id,email,name,password,role,created) VALUES('legacy-admin','admin@ivorydigital.uk','Mark','unchanged-hash','admin',1)");db.execute('PRAGMA user_version=1');db.commit()
+ store.init()
+ with store.connect() as db:
+  assert db.execute('SELECT password FROM users').fetchone()[0]=='unchanged-hash'
+  assert db.execute('SELECT job_title FROM users').fetchone()[0]=='Bridal stylist'
+  assert db.execute('PRAGMA user_version').fetchone()[0]==2
+ assert len(list((tmp_path/'backups').glob('schema-*-before-v2-*.sqlite3')))==1
+
+
+def test_smtp_builds_complete_admin_and_boutique_messages(service,monkeypatch):
+ c,path=service;sent=[]
+ class SMTP:
+  def __init__(self,*args,**kwargs):pass
+  def ehlo(self):pass
+  def starttls(self,**kwargs):pass
+  def send_message(self,msg):sent.append(msg)
+  def quit(self):pass
+ monkeypatch.setattr(mail.smtplib,'SMTP',SMTP)
+ with store.transaction() as db:
+  s,t=shop_type(db);store.queue(db,'admin@example.com','Admin test','Test body');store.queue(db,'bride@example.com','Boutique test','Bride body',s['id']);rows=db.execute("SELECT * FROM outbox WHERE subject IN ('Admin test','Boutique test') ORDER BY subject").fetchall()
+ for row in rows:mail.deliver(row,{'from_email':'admin@ivorydigital.uk','security':'starttls','host':'smtp.test','port':587})
+ assert len(sent)==2
+ assert sent[0]['To']=='admin@example.com';assert sent[0]['Subject']=='Admin test';assert 'Test body' in sent[0].get_content()
+ assert sent[1]['Reply-To']=='willow@example.com';assert sent[1]['To']=='bride@example.com';assert 'Willow Bridal' in sent[1]['From']
+
+
+def test_reminders_use_shop_timing_and_queue_only_once(service,monkeypatch):
+ c,path=service;ident=make_booking()
+ with store.transaction() as db:
+  db.execute("UPDATE appointments SET status='confirmed' WHERE id=?",(ident,));a=db.execute('SELECT * FROM appointments WHERE id=?',(ident,)).fetchone();db.execute('UPDATE shops SET reminder_hours=48 WHERE id=?',(a['shop_id'],))
+ at=int(booking.local_visit(a['date'],a['time']).timestamp())-36*3600;monkeypatch.setattr(mail,'now',lambda:at)
+ mail.tick();mail.tick()
+ with store.connect() as db:assert db.execute("SELECT count(*) FROM outbox WHERE appointment_id=? AND category='reminder'",(ident,)).fetchone()[0]==1

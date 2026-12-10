@@ -1,9 +1,10 @@
 import json,re
-from datetime import datetime,date,timedelta
+from datetime import datetime,date,timedelta,timezone
 from zoneinfo import ZoneInfo
 from .store import *
 TZ=ZoneInfo('Europe/London')
 DEFAULT_HOURS=[{'open':i!=0,'from':'09:00','to':'17:00'} for i in range(7)]
+COLOURS=('rose','gold','sage','lilac','plum')
 def today():return datetime.now(TZ).date()
 def email(value):
  v=value.strip().lower()
@@ -15,32 +16,53 @@ def minute(s):
  h,m=map(int,s.split(':'))
  if h>23 or m>59:raise ValueError('Choose a valid appointment time.')
  return h*60+m
+def clock(n):return f'{n//60:02}:{n%60:02}'
+def local_visit(day,time_):
+ dt=datetime.combine(date.fromisoformat(day),datetime.strptime(time_,'%H:%M').time(),TZ)
+ if dt.astimezone(timezone.utc).astimezone(TZ).replace(tzinfo=None)!=dt.replace(tzinfo=None):raise ValueError('Choose another time; the clocks change at that time.')
+ return dt
+def guest_limit(t,day):return t['guests']+(t['sunday_extra'] if date.fromisoformat(day).weekday()==6 else 0)
+def exclusive_visit(shop,t,day):return bool(t['exclusive'] or date.fromisoformat(day).weekday() in json.loads(shop['exclusive_days']))
 def available(c,shop,type_id,day,time_,staff_id='any',exclude=''):
- t=c.execute('SELECT * FROM types WHERE id=? AND shop_id=? AND active=1',(type_id,shop['id'])).fetchone()
- if not t or not shop['active']:return []
- try:d=date.fromisoformat(day);start=minute(time_)
+ t=c.execute('SELECT * FROM types WHERE id=? AND shop_id=?',(type_id,shop['id'])).fetchone()
+ if not t or not shop['active'] or not t['active'] and not exclude:return []
+ try:d=date.fromisoformat(day);start=minute(time_);dt=local_visit(day,time_)
  except ValueError:return []
- if d<today() or d>today()+timedelta(days=180):return []
- if datetime.combine(d,datetime.strptime(time_,'%H:%M').time(),TZ)<=datetime.now(TZ):return []
+ if d<today() or d>today()+timedelta(days=365) or dt<=datetime.now(TZ):return []
  hours=json.loads(shop['hours'])[d.weekday()]
- if not hours['open'] or start<minute(hours['from']) or start+t['duration']>minute(hours['to']) or start%15:return []
+ if d.weekday() not in json.loads(t['days']) or not hours['open'] or start<minute(hours['from']) or start+t['duration']>minute(hours['to']) or start%15:return []
  if c.execute('SELECT 1 FROM closures WHERE shop_id=? AND date=?',(shop['id'],day)).fetchone():return []
  staff=c.execute("SELECT id FROM users WHERE shop_id=? AND active=1 AND role IN ('owner','staff')",(shop['id'],)).fetchall()
  apps=c.execute("SELECT * FROM appointments WHERE shop_id=? AND date=? AND status IN ('requested','confirmed') AND id!=?",(shop['id'],day,exclude)).fetchall()
  overlap=[a for a in apps if start<minute(a['time'])+a['duration']+shop['buffer'] and start+t['duration']+shop['buffer']>minute(a['time'])]
+ if overlap and (exclusive_visit(shop,t,day) or any(a['exclusive'] for a in overlap)):return []
  return [(s['id'],room) for s in staff if staff_id=='any' or s['id']==staff_id for room in range(1,shop['rooms']+1) if not any(a['staff_id']==s['id'] or a['room']==room for a in overlap)]
-def slots(c,shop,type_id,day):return [f'{h//60:02}:{h%60:02}' for h in range(0,24*60,15) if available(c,shop,type_id,day,f'{h//60:02}:{h%60:02}')]
-def create_booking(c,shop,d,bride=None):
- choices=available(c,shop,d.get('type_id',''),d.get('date',''),d.get('time',''),d.get('staff_id','any'))
- if not choices:raise ValueError('That time is no longer available. Please choose another time.')
- t=c.execute('SELECT * FROM types WHERE id=?',(d['type_id'],)).fetchone()
+def slots(c,shop,type_id,day,staff_id='any',exclude=''):return [clock(h) for h in range(0,24*60,15) if available(c,shop,type_id,day,clock(h),staff_id,exclude)]
+def booking_values(c,shop,d,exclude='',bride_id=None):
+ t=c.execute('SELECT * FROM types WHERE id=? AND shop_id=?',(d.get('type_id'),shop['id'])).fetchone()
+ choices=available(c,shop,d.get('type_id',''),d.get('date',''),d.get('time',''),d.get('staff_id') or 'any',exclude)
+ if d.get('room') not in (None,'','any'):
+  try:room=int(d['room'])
+  except ValueError:raise ValueError('Choose a valid fitting room.')
+  choices=[x for x in choices if x[1]==room]
+ if not t or not choices:raise ValueError('That time, stylist or fitting area is no longer available. Please choose another slot.')
  try:g=int(d.get('guests',0))
  except ValueError:raise ValueError('Choose a valid number of guests.')
- if not 0<=g<=t['guests']:raise ValueError(f"This visit allows up to {t['guests']} guests.")
+ if not 0<=g<=guest_limit(t,d['date']):raise ValueError(f"This visit allows up to {guest_limit(t,d['date'])} guests.")
+ if bride_id:
+  existing=c.execute("SELECT * FROM appointments WHERE bride_id=? AND date=? AND status IN ('requested','confirmed') AND id!=?",(bride_id,d['date'],exclude)).fetchall()
+  if any(minute(d['time'])<minute(a['time'])+a['duration'] and minute(d['time'])+t['duration']>minute(a['time']) for a in existing):raise ValueError('There is already a visit for this bride around that time. Open the existing appointment to move it.')
+ sid,room=choices[0];return t,sid,room,g
+
+def create_booking(c,shop,d,bride=None,actor=None):
+ from .profiles import save_profile,checked_dresses
+ t,sid,room,g=booking_values(c,shop,d)
+ if actor is None and not t['public']:raise ValueError('Please contact the boutique to request this visit type.')
+ new_bride=False
  if bride is None:
   name=text(d.get('name'));address=email(d.get('email',''));phone=text(d.get('phone'),50)
   if not name or len(phone)<5:raise ValueError('Add your name and a contact phone number.')
-  bride=c.execute("SELECT * FROM users WHERE email=? AND shop_id=?",(address,shop['id'])).fetchone()
+  bride=c.execute('SELECT * FROM users WHERE email=? AND shop_id=?',(address,shop['id'])).fetchone()
   if bride and (bride['role']!='bride' or not bride['active']):raise ValueError('Please contact the boutique to arrange this visit.')
   if not bride:
    wedding=text(d.get('wedding'),10)
@@ -48,13 +70,34 @@ def create_booking(c,shop,d,bride=None):
     try:
      if date.fromisoformat(wedding)<date.fromisoformat(d['date']):raise ValueError()
     except ValueError:raise ValueError('Your wedding date must be on or after the visit.')
-   ident=uid();c.execute("INSERT INTO users(id,email,name,role,shop_id,phone,wedding,created) VALUES(?,?,?,'bride',?,?,?,?)",(ident,address,name,shop['id'],phone,wedding,now()));bride=c.execute('SELECT * FROM users WHERE id=?',(ident,)).fetchone()
-  # Never overwrite an existing customer's personal details from a public form.
- existing=c.execute("SELECT * FROM appointments WHERE bride_id=? AND date=? AND status IN ('requested','confirmed')",(bride['id'],d['date'])).fetchall()
- if any(minute(d['time'])<minute(a['time'])+a['duration'] and minute(d['time'])+t['duration']>minute(a['time']) for a in existing):raise ValueError('There is already a visit for this bride around that time. Please contact the boutique if you need to change it.')
- staff_id,room=choices[0];ident=uid()
- c.execute("INSERT INTO appointments(id,shop_id,bride_id,staff_id,type_id,date,time,duration,room,guests,status,notes,created) VALUES(?,?,?,?,?,?,?,?,?,?,'requested',?,?)",(ident,shop['id'],bride['id'],staff_id,t['id'],d['date'],d['time'],t['duration'],room,g,text(d.get('notes'),2000),now()))
+   ident=uid();c.execute("INSERT INTO users(id,email,name,role,shop_id,phone,wedding,created) VALUES(?,?,?,'bride',?,?,?,?)",(ident,address,name,shop['id'],phone,wedding,now()));bride=c.execute('SELECT * FROM users WHERE id=?',(ident,)).fetchone();new_bride=True
+ t,sid,room,g=booking_values(c,shop,d,bride_id=bride['id'])
+ ident=uid();status=('confirmed' if d.get('status')=='confirmed' else 'requested') if actor else ('confirmed' if shop['auto_confirm'] else 'requested')
+ c.execute('INSERT INTO appointments(id,shop_id,bride_id,staff_id,type_id,date,time,duration,room,guests,status,notes,created,exclusive,updated) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',(ident,shop['id'],bride['id'],sid,t['id'],d['date'],d['time'],t['duration'],room,g,status,text(d.get('notes'),2000),now(),int(exclusive_visit(shop,t,d['date'])),now()))
+ dresses=checked_dresses(c,shop['id'],d.get('dress_ids',[]));c.executemany('INSERT INTO visit_favourites VALUES(?,?)',[(ident,x) for x in dresses])
+ # Unverified requests never overwrite an existing customer's profile or global favourites.
+ if new_bride:
+  save_profile(c,bride['id'],shop['id'],d);c.executemany('INSERT OR IGNORE INTO favourites VALUES(?,?)',[(bride['id'],x) for x in dresses])
+ if actor and d.get('wait_id'):
+  wait=c.execute('SELECT * FROM waitlist WHERE id=? AND shop_id=? AND user_id=?',(d['wait_id'],shop['id'],bride['id'])).fetchone()
+  if not wait:raise ValueError('Choose a waitlist entry for this bride and boutique.')
+  c.execute("UPDATE waitlist SET status='booked' WHERE id=?",(wait['id'],))
  link=invite(c,bride) if not bride['password'] else BASE+'/login'
- queue(c,bride['email'],f"Your appointment request · {shop['name']}",f"Thank you. Your request for {t['name']} on {d['date']} at {d['time']} (UK time) has been received by {shop['name']}. It is awaiting the shop's confirmation.\n\nYour private booking area: {link}\n\nPlease contact {shop['email']} if you need help.",shop['id'],bride['id'],appointment=ident)
- queue(c,shop['email'],'New bridal appointment request',f"A new request is waiting in your diary for {d['date']} at {d['time']}. Sign in at {BASE}/shop/{shop['slug']} to review it.",shop['id'],appointment=ident)
- audit(c,bride,'Appointment requested '+ident,shop['id']);return ident
+ wording='Your visit is confirmed.' if status=='confirmed' else "Your request is reserved while the boutique reviews it. It is not confirmed yet."
+ queue(c,bride['email'],f"Bridal appointment {'confirmed' if status=='confirmed' else 'request received'} · {shop['name']}",f"Thank you. {t['name']} on {d['date']} at {d['time']} (UK time). {wording}\n\nYour private booking area: {link}\n\nContact {shop['email']} if you need help.",shop['id'],bride['id'],appointment=ident)
+ queue(c,shop['email'],'New bridal appointment '+status,f"A visit has been {status} in your diary for {d['date']} at {d['time']}. Open {BASE}/shop/{shop['slug']} to review it.",shop['id'],appointment=ident)
+ audit(c,actor or bride,'Created appointment '+ident,shop['id']);return ident
+
+def edit_booking(c,shop,row,d,actor):
+ from .profiles import checked_dresses
+ if row['status'] not in ('requested','confirmed'):raise ValueError('Only an active visit can be changed. Create another visit instead.')
+ values={**dict(row),**d};t,sid,room,g=booking_values(c,shop,values,row['id'],row['bride_id'])
+ status=d.get('status',row['status'])
+ if status not in ('requested','confirmed'):raise ValueError('Choose requested or confirmed for this visit.')
+ c.execute('UPDATE appointments SET date=?,time=?,type_id=?,duration=?,staff_id=?,room=?,guests=?,notes=?,exclusive=?,status=?,updated=?,revision=revision+1,reminded=0 WHERE id=?',(values['date'],values['time'],t['id'],t['duration'],sid,room,g,text(values.get('notes'),2000),int(exclusive_visit(shop,t,values['date'])),status,now(),row['id']))
+ if 'favourites_present' in d:
+  ids=checked_dresses(c,shop['id'],d.get('dress_ids',[]));c.execute('DELETE FROM visit_favourites WHERE appointment_id=?',(row['id'],));c.executemany('INSERT INTO visit_favourites VALUES(?,?)',[(row['id'],x) for x in ids])
+ c.execute("UPDATE outbox SET status='cancelled' WHERE appointment_id=? AND status='queued'",(row['id'],))
+ bride=c.execute('SELECT * FROM users WHERE id=?',(row['bride_id'],)).fetchone()
+ queue(c,bride['email'],'Your bridal appointment has been updated',f"Your {t['name']} is now on {values['date']} at {values['time']} (UK time), with status {status}.\n\nYour boutique: {shop['name']} · {shop['email']}\nYour private area: {BASE}/login",shop['id'],bride['id'],appointment=row['id'])
+ audit(c,actor,'Updated appointment '+row['id'],shop['id'])

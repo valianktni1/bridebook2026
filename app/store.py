@@ -22,7 +22,7 @@ CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY,value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS outbox(id TEXT PRIMARY KEY,shop_id TEXT REFERENCES shops(id),user_id TEXT REFERENCES users(id),recipient TEXT NOT NULL,subject TEXT NOT NULL,body TEXT NOT NULL,invoice_id TEXT REFERENCES invoices(id),appointment_id TEXT REFERENCES appointments(id),status TEXT DEFAULT 'queued',attempts INTEGER DEFAULT 0,next_attempt INTEGER NOT NULL,error TEXT DEFAULT '',created INTEGER NOT NULL,sent INTEGER);
 CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY AUTOINCREMENT,actor TEXT,shop_id TEXT,action TEXT NOT NULL,created INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS limits(key TEXT PRIMARY KEY,count INTEGER NOT NULL,reset INTEGER NOT NULL);
-PRAGMA user_version=1;
+
 '''
 def now():return int(time.time())
 def uid():return secrets.token_hex(16)
@@ -50,6 +50,8 @@ def init():
    with os.fdopen(fd,'wb') as f:f.write(value)
   except FileExistsError:pass
  with connect() as c:c.executescript(SCHEMA);c.execute('PRAGMA journal_mode=WAL')
+ from .migrations import migrate
+ migrate(connect,DATA)
  os.chmod(DATA/'bridebook.sqlite3',0o600)
  with connect() as c:ready=c.execute("SELECT 1 FROM users WHERE role='admin'").fetchone()
  if ready:(DATA/'bootstrap-token.txt').unlink(missing_ok=True)
@@ -66,8 +68,9 @@ def password_ok(p,encoded):
  try:
   salt,value=encoded.split(':');return hmac.compare_digest(hashlib.scrypt(p.encode(),salt=bytes.fromhex(salt),n=16384,r=8,p=1).hex(),value)
  except ValueError:return False
-def queue(c,to,subject,body,shop=None,user=None,invoice=None,appointment=None):
- c.execute('INSERT INTO outbox(id,shop_id,user_id,recipient,subject,body,invoice_id,appointment_id,next_attempt,created) VALUES(?,?,?,?,?,?,?,?,?,?)',(uid(),shop,user,to,subject,body,invoice,appointment,now(),now()))
+def queue(c,to,subject,body,shop=None,user=None,invoice=None,appointment=None,category=None):
+ if not category:category='billing' if invoice or subject.startswith('Payment recorded') else 'booking' if appointment else 'account' if '/activate?token=' in body else 'general'
+ c.execute('INSERT INTO outbox(id,shop_id,user_id,recipient,subject,body,invoice_id,appointment_id,next_attempt,created,category) VALUES(?,?,?,?,?,?,?,?,?,?,?)',(uid(),shop,user,to,subject,body,invoice,appointment,now(),now(),category))
 def invite(c,u):
  raw=secrets.token_urlsafe(32);c.execute('DELETE FROM tokens WHERE user_id=?',(u['id'],));c.execute('INSERT INTO tokens VALUES(?,?,?)',(digest(raw),u['id'],now()+7*86400));return BASE+'/activate?token='+raw
 def limited(c,key,max_count=10,period=900):

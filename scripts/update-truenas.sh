@@ -1,0 +1,61 @@
+#!/bin/bash
+# Apply a checked-out release. This never removes or replaces the client data dataset.
+set -euo pipefail
+APP_DIR=${BRIDEBOOK_APP_DIR:-/mnt/apps/Bridalbookingapp}
+DATA_DIR=${BRIDEBOOK_DATA_DIR:-/mnt/photographers_data/Bridalbookingclientdata}
+CONTAINER=bridebook2026-app
+IMAGE=bridebook2026:1.0.0
+COMPOSE_FILE=${1:-$APP_DIR/compose.yaml}
+[ "$(id -u)" = 0 ] || { echo 'Run this in the TrueNAS root shell.' >&2; exit 1; }
+for tool in git docker; do command -v "$tool" >/dev/null || { echo "Missing $tool" >&2; exit 1; }; done
+cd "$APP_DIR"
+[ -f "$COMPOSE_FILE" ] || { echo 'Compose file not found. Pass the full path of your custom Dockge compose file.' >&2; exit 1; }
+[ -z "$(git status --porcelain --untracked-files=normal)" ] || { echo 'Local source changes found. They have been left untouched; review them before updating.' >&2; exit 1; }
+[ "$(docker inspect -f '{{.State.Running}}' "$CONTAINER")" = true ] || { echo 'The existing app must be running so a complete consistent backup can be taken.' >&2; exit 1; }
+[ "$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project"}}' "$CONTAINER")" = bridebook2026 ] || { echo 'Unexpected Compose project; nothing has been changed.' >&2; exit 1; }
+actual_mount=$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/data"}}{{.Source}}{{end}}{{end}}' "$CONTAINER")
+[ "$actual_mount" = "$DATA_DIR" ] || { echo 'Unexpected client-data mount. Nothing has been changed.' >&2; exit 1; }
+docker compose -p bridebook2026 -f "$COMPOSE_FILE" config --quiet
+old_image=$(docker inspect -f '{{.Image}}' "$CONTAINER")
+safety_tag="bridebook2026:before-studio-$(date -u +%Y%m%d-%H%M%S)"
+docker image tag "$old_image" "$safety_tag"
+echo "Previous image retained as $safety_tag"
+echo 'Building the new image while your current app stays online…'
+docker build -t "$IMAGE" .
+echo 'Taking a complete private backup, including the database, encryption key and uploaded dresses…'
+docker exec -i "$CONTAINER" python - <<'PY'
+import os,sqlite3,tempfile,time,zipfile
+from pathlib import Path
+root=Path('/data');backups=root/'backups';backups.mkdir(exist_ok=True,mode=0o700)
+archive=backups/('before-studio-'+str(time.time_ns())+'.zip')
+with tempfile.TemporaryDirectory(dir=backups,prefix='studio-snapshot-') as tmp:
+ snapshot=Path(tmp)/'bridebook.sqlite3';source=sqlite3.connect(root/'bridebook.sqlite3');dest=sqlite3.connect(snapshot)
+ try:source.backup(dest)
+ finally:source.close();dest.close()
+ with sqlite3.connect(snapshot) as db:
+  if db.execute('PRAGMA integrity_check').fetchone()[0]!='ok':raise RuntimeError('Database integrity check failed; upgrade stopped.')
+ # Create privately from the start, even if a host has a permissive umask.
+ with open(os.open(archive,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600),'wb') as output:
+  with zipfile.ZipFile(output,'w',zipfile.ZIP_DEFLATED) as z:
+   z.write(snapshot,'bridebook.sqlite3');z.write(root/'secret.key','secret.key')
+   for file in (root/'uploads').rglob('*'):
+    if file.is_file() and not file.is_symlink():z.write(file,str(file.relative_to(root)))
+ with zipfile.ZipFile(archive) as z:
+  if z.testzip() is not None:raise RuntimeError('Backup archive verification failed; upgrade stopped.')
+print('Private backup saved: '+str(archive))
+PY
+echo 'Starting the updated app. Existing accounts, SMTP settings and shop data are kept.'
+docker compose -p bridebook2026 -f "$COMPOSE_FILE" up -d --no-deps --force-recreate app
+for attempt in $(seq 1 30); do
+ if docker exec "$CONTAINER" python -c "import json,urllib.request; d=json.load(urllib.request.urlopen('http://127.0.0.1:8000/health',timeout=3)); assert d['status']=='ok' and d['version']=='1.1.0'; print('Healthy: Ivory Bridal '+d['version'])" 2>/dev/null; then
+  echo 'Update complete. Refresh https://bridebook.ivorydigital.uk'
+  echo 'Shop sign-in: https://bridebook.ivorydigital.uk/shop/marks-boutique'
+  echo 'If an older design is cached, reload the page.'
+  exit 0
+ fi
+ sleep 2
+done
+echo 'The updated app did not pass its health check. Keep the backup; do not restore or delete your data automatically.' >&2
+echo "Previous image: $safety_tag" >&2
+echo 'Check: docker logs --tail 60 bridebook2026-app' >&2
+exit 1

@@ -1,4 +1,4 @@
-# Bridebook 2026 — first self-hosted release
+# Bridebook 2026 — studio release 1.1.0
 
 This package is the working shared web service for Mark’s Ivory Digital bridal appointments product. It starts empty, without demo customers or a default password. The Android APK supplied earlier is still the offline preview; it does not yet connect to this service. Deploy and check this service first, then build the connected Android client against the real domain.
 
@@ -47,16 +47,17 @@ Every shop now has a branded staff sign-in and workspace at `/shop/SHOP-CODE`, f
 
 Owners and staff stay at the named shop path for diary tabs, settings, password changes and logout. Owner invitation/password links return to that shop's sign-in after the password is saved. The public customer form remains `/book/SHOP-CODE`. An administrator manages a shop through `/admin/shops/SHOP-CODE`; the old ID-based shortcut redirects there.
 
-To apply this update to the existing installation from your TrueNAS root shell:
+To apply the studio update to an existing installation from your TrueNAS root shell:
 
 ```sh
 cd /mnt/apps/Bridalbookingapp &&
-git pull --ff-only &&
-docker build -t bridebook2026:1.0.0 . &&
-docker compose -p bridebook2026 -f compose.yaml up -d --force-recreate app
+git pull --ff-only origin main &&
+bash scripts/update-truenas.sh
 ```
 
-This recreates the app using the supplied Compose settings and retains the existing client data bind mount. No database migration or password reset is needed. The image tag stays `1.0.0` for compatibility with the first Dockge YAML; the app and health endpoint report **1.0.1**. Existing shops can use their current passwords. If you have customised the Compose settings, rebuild the image and recreate using your customised Dockge configuration instead.
+The script first checks the existing container and data mount, retains the old image, builds the new one, creates and verifies a complete private backup, recreates the app and checks version **1.1.0**. The first upgraded start adds new fields/tables and makes an additional consistent pre-migration database snapshot. Existing shop/customer records, password hashes, sessions, uploads and SMTP configuration remain in the same data dataset. No default password or demo records are inserted. The image tag stays `1.0.0` to match the supplied Dockge YAML.
+
+If you have customised your Dockge Compose settings, pass the host path of that Compose file as the script's first argument. The script otherwise uses the supplied repository file. It stops on local source changes, a failed build or a failed backup. A failed health check prints a log command; it does not blindly restore a database over newer customer writes.
 
 ### 4. Set up the Nginx proxy
 
@@ -100,7 +101,7 @@ Open **Manage shop** from your admin panel, or have the owner use the shop-speci
 
 In **Your website form**, copy the shop-specific iframe into an HTML block in WordPress, Elementor or another builder. You can also share the direct `/book/shop-code` link. This is a real server-backed form: requests appear in that shop’s diary. Third-party cookies are not required for making a public request.
 
-Requests reserve a stylist/room slot and await manual shop confirmation. The service checks opening hours, closures, staff, rooms, visit length and buffers inside a database write transaction. A bride cannot overlap their own existing visit. The diary allows confirming, marking visited/no-show, cancelling and moving appointments. Email notices are queued for requests, confirmation, cancellation and rescheduling. Confirmed visits get a reminder during the 24 hours before the visit. Times use Europe/London.
+Requests reserve a stylist/room slot and await manual shop confirmation by default. Owners can enable immediate confirmation in Boutique settings. The service checks opening hours, closures, staff, rooms, visit length and buffers inside a database write transaction. A bride cannot overlap their own existing visit. The diary allows confirming, marking visited/no-show, cancelling and moving appointments. Email notices are queued for requests, confirmation, cancellation and rescheduling. Confirmed visits get one reminder within the shop’s selected 12/24/48/72-hour window; owners can switch reminders off. Times use Europe/London.
 
 Brides receive a private account link by email. Their area shows only their own visits, lets them cancel, save dress favourites and join the cancellation list. They contact the boutique to reschedule. There are no shared demo logins. A bride can request at several shops; if the same email/password matches several shops, the sign-in form asks for the shop code. Bride account details are not overwritten by unverified public forms.
 
@@ -116,7 +117,7 @@ Brides receive a private account link by email. Their area shows only their own 
 - Activity history, full CSV exports, service health/version and complete on-demand backup download.
 - Your own password change requires your current password and signs out all devices. “Forgot password” requires working email; if SMTP cannot be used, use the local recovery utility below.
 
-Bride privacy requests are handled through the shop or administrator in this release. Automatic self-service account deletion, dedicated shop-to-bride conversation threads, SMS, push notifications, payments, exclusive boutique sessions, recurring invoices and connected Android sign-in are not included. Staff and bride private views are implemented; this is no longer the local demo. A broader privacy policy, billing terms and an external security review should be completed before a general public launch.
+Bride privacy requests are handled through the shop or administrator in this release. Automatic self-service account deletion, threaded two-way conversations, SMS delivery, push notifications, card payments, recurring invoices and connected Android sign-in are not included. Shop-to-bride email composition and whole-boutique appointments are included in 1.1.0. See FEATURE-COVERAGE.md for the studio workflows. Staff and bride private views are implemented; this is no longer the local demo. A broader privacy policy, billing terms and an external security review should be completed before a general public launch.
 
 ## Backups and restore
 

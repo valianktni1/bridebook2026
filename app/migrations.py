@@ -1,0 +1,38 @@
+"""Additive schema upgrades. A pre-upgrade snapshot is kept before changing a used database."""
+import os,sqlite3,time
+from pathlib import Path
+
+def migrate(connect,data):
+ with connect() as c:
+  version=c.execute('PRAGMA user_version').fetchone()[0]
+  if version>=2:return
+  used=c.execute('SELECT count(*) FROM users').fetchone()[0]>0
+ if used:
+  target=data/'backups'/f'schema-v{version or 1}-before-v2-{time.time_ns()}.sqlite3'
+  source=connect();dest=sqlite3.connect(target)
+  try:source.backup(dest)
+  finally:source.close();dest.close()
+  os.chmod(target,0o600)
+ additions={
+ 'users':{'job_title':"TEXT NOT NULL DEFAULT 'Bridal stylist'"},
+ 'shops':{'reminder_hours':'INTEGER NOT NULL DEFAULT 24','auto_confirm':'INTEGER NOT NULL DEFAULT 0','exclusive_days':"TEXT NOT NULL DEFAULT '[]'",'tagline':"TEXT NOT NULL DEFAULT 'A beautiful beginning.'"},
+ 'types':{'colour':"TEXT NOT NULL DEFAULT 'rose'",'exclusive':'INTEGER NOT NULL DEFAULT 0','days':"TEXT NOT NULL DEFAULT '[0,1,2,3,4,5,6]'",'public':'INTEGER NOT NULL DEFAULT 1','description':"TEXT NOT NULL DEFAULT ''",'sunday_extra':'INTEGER NOT NULL DEFAULT 0'},
+ 'appointments':{'exclusive':'INTEGER NOT NULL DEFAULT 0','prep':"TEXT NOT NULL DEFAULT '{}'",'updated':'INTEGER NOT NULL DEFAULT 0','revision':'INTEGER NOT NULL DEFAULT 0'},
+ 'waitlist':{'type_id':'TEXT REFERENCES types(id)','from_date':"TEXT NOT NULL DEFAULT ''",'to_date':"TEXT NOT NULL DEFAULT ''",'guests':'INTEGER NOT NULL DEFAULT 0'},
+ 'outbox':{'category':"TEXT NOT NULL DEFAULT 'general'"}}
+ c=connect()
+ try:
+  c.execute('BEGIN IMMEDIATE')
+  for table,columns in additions.items():
+   existing={r[1] for r in c.execute('PRAGMA table_info('+table+')')}
+   for name,declaration in columns.items():
+    if name not in existing:c.execute(f'ALTER TABLE {table} ADD COLUMN {name} {declaration}')
+  c.execute('CREATE TABLE IF NOT EXISTS bride_profiles(user_id TEXT PRIMARY KEY REFERENCES users(id),shop_id TEXT NOT NULL REFERENCES shops(id),data TEXT NOT NULL DEFAULT \'{}\')')
+  c.execute('CREATE TABLE IF NOT EXISTS visit_favourites(appointment_id TEXT REFERENCES appointments(id),dress_id TEXT REFERENCES dresses(id),PRIMARY KEY(appointment_id,dress_id))')
+  c.execute('CREATE INDEX IF NOT EXISTS appointment_shop_day ON appointments(shop_id,date,time)')
+  c.execute('CREATE INDEX IF NOT EXISTS user_shop_role ON users(shop_id,role,name)')
+  c.execute("UPDATE types SET colour=CASE WHEN lower(name) LIKE '%fitting%' THEN 'sage' WHEN lower(name) LIKE '%second%' OR lower(name) LIKE '%accessor%' THEN 'gold' WHEN lower(name) LIKE '%exclusive%' THEN 'lilac' ELSE 'rose' END")
+  c.execute("UPDATE outbox SET category=CASE WHEN invoice_id IS NOT NULL OR subject LIKE 'Payment recorded%' THEN 'billing' WHEN appointment_id IS NOT NULL THEN 'booking' WHEN body LIKE '%/activate?token=%' THEN 'account' ELSE 'general' END")
+  c.execute('PRAGMA user_version=2');c.commit()
+ except:c.rollback();raise
+ finally:c.close()

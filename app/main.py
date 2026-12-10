@@ -17,6 +17,10 @@ COOKIE_SECURE=os.environ.get('COOKIE_SECURE','true').lower()=='true'
 HOSTS=set(os.environ.get('ALLOWED_HOSTS','bridebook.ivorydigital.uk,localhost,127.0.0.1,testserver').split(','))
 env=Environment(loader=FileSystemLoader(ROOT/'templates'),autoescape=select_autoescape(['html']))
 env.filters['pounds']=lambda v:f'£{v/100:,.2f}'
+env.filters['from_json']=json.loads
+env.filters['pretty_day']=lambda v: (v if isinstance(v,date) else date.fromisoformat(v)).strftime('%a %-d %b %Y')
+env.filters['initials']=lambda v: ''.join(x[0] for x in str(v).split()[:2]).upper()
+env.filters['human_activity']=lambda v:re.sub(r'\b[a-f0-9]{32}\b','',str(v)).strip().replace('Created appointment','Appointment added').replace('Updated appointment','Appointment updated')
 env.filters['stamp']=lambda v:datetime.fromtimestamp(v,TZ).strftime('%d %b %Y · %H:%M') if v else '—'
 @asynccontextmanager
 async def lifespan(app):
@@ -52,7 +56,7 @@ def render(request,template,**context):
  scoped=getattr(request.state,'portal_shop',None)
  if scoped and 'shop' not in context:context['shop']=scoped
  shop=context.get('shop');root=workspace_root(request,shop) if shop else '/shop'
- return HTMLResponse(env.get_template(template).render(request=request,user=u,csrf=token,base=BASE,version='1.0.1',public_layout=template in ('auth.html','book.html'),shop_root=root,shop_workspace=template=='shop.html',account_url=root+'/account' if u and u['role'] in ('owner','staff') else '/account',logout_url=root+'/logout' if u and u['role'] in ('owner','staff') else '/logout',**context))
+ return HTMLResponse(env.get_template(template).render(request=request,user=u,csrf=token,base=BASE,version='1.1.0',public_layout=template in ('auth.html','book.html'),shop_root=root,shop_workspace=template in ('shop.html','studio.html','brief.html'),account_url=root+'/account' if u and u['role'] in ('owner','staff') else '/account',logout_url=root+'/logout' if u and u['role'] in ('owner','staff') else '/logout',**context))
 def require_admin(request):
  if not current(request) or current(request)['role']!='admin':raise HTTPException(403,'Administrator access is required.')
 def shop_for(request,c,ident=None):
@@ -65,13 +69,14 @@ def shop_for(request,c,ident=None):
  if not s:raise HTTPException(404,'Shop not found.')
  return s
 async def form(request):
- d=dict(await request.form());u=current(request);value=d.get('csrf','')
+ raw=await request.form();d=dict(raw);d['dress_ids']=raw.getlist('dress_ids');d['days']=raw.getlist('days');d['exclusive_days']=raw.getlist('exclusive_days');u=current(request);value=d.get('csrf','')
  if u:
   if not hmac.compare_digest(str(value).encode(),request.state.session['csrf'].encode()):raise HTTPException(403,'This form expired. Reload the page and try again.')
  elif not valid_token(value,request.url.path):raise HTTPException(403,'This form expired. Reload the page and try again.')
  origin=request.headers.get('origin')
  # Browsers can send Origin: null on navigation with no-referrer; the verified CSRF token remains mandatory.
  if origin and origin!='null' and origin!=BASE and origin!=str(request.base_url).rstrip('/'):raise HTTPException(403,'This form must be submitted from Bridebook.')
+ request.state.return_query={k:text(d.get('return_'+k),100) for k in ('date','view','staff','status','room','type') if d.get('return_'+k)}
  return d
 @app.middleware('http')
 async def guard(request,call_next):
@@ -124,17 +129,20 @@ async def guard(request,call_next):
  return response
 @app.exception_handler(ValueError)
 async def invalid(request,exc):
+ if 'application/json' in request.headers.get('accept',''):return JSONResponse({'error':str(exc)},status_code=400)
  r=render(request,'error.html',error=str(exc));r.status_code=400;return r
 @app.exception_handler(sqlite3.IntegrityError)
 async def duplicate(request,exc):
+ if 'application/json' in request.headers.get('accept',''):return JSONResponse({'error':'That account or shop code already exists, or the item is still in use.'},status_code=409)
  r=render(request,'error.html',error='That account or shop code already exists, or the item is still in use.');r.status_code=409;return r
 @app.exception_handler(HTTPException)
 async def http_error(request,exc):
+ if 'application/json' in request.headers.get('accept',''):return JSONResponse({'error':str(exc.detail)},status_code=exc.status_code)
  r=render(request,'error.html',error=exc.detail);r.status_code=exc.status_code;return r
 @app.get('/health')
 def health():
  with connect() as c:c.execute('SELECT 1').fetchone()
- return {'status':'ok','version':'1.0.1'}
+ return {'status':'ok','version':'1.1.0'}
 @app.get('/')
 def index(request:Request):
  with connect() as c:ready=c.execute("SELECT 1 FROM users WHERE role='admin'").fetchone()
@@ -241,7 +249,7 @@ async def admin_shop(request:Request):
    c.execute('UPDATE shops SET name=?,slug=?,email=?,phone=?,address=?,active=? WHERE id=?',(name,slug,address,text(d.get('phone'),50),text(d.get('address'),500),int(d.get('active')=='on'),ident));audit(c,current(request),'Updated shop '+ident,ident)
   else:
    ident=uid();c.execute('INSERT INTO shops(id,name,slug,email,hours,created) VALUES(?,?,?,?,?,?)',(ident,name,slug,address,json.dumps(DEFAULT_HOURS),now()))
-   for title,duration in [('Bridal appointment',120),('Second appointment',90),('Dress fitting',60)]:c.execute('INSERT INTO types(id,shop_id,name,duration) VALUES(?,?,?,?)',(uid(),ident,title,duration))
+   for title,duration,colour in [('Bridal appointment',120,'rose'),('Second appointment',90,'gold'),('Dress fitting',60,'sage')]:c.execute('INSERT INTO types(id,shop_id,name,duration,colour) VALUES(?,?,?,?,?)',(uid(),ident,title,duration,colour))
    owner_mail=email(d.get('owner_email') or address);owner=uid();c.execute("INSERT INTO users(id,email,name,role,shop_id,created) VALUES(?,?,?,'owner',?,?)",(owner,owner_mail,text(d.get('owner_name')) or 'Boutique owner',ident,now()));u=c.execute('SELECT * FROM users WHERE id=?',(owner,)).fetchone();queue(c,owner_mail,'Your bridal workspace is ready',f"Your boutique workspace is ready. Choose your password using this one-use link:\n{invite(c,u)}\n\nShop code: {slug}",ident,owner);audit(c,current(request),'Created shop '+ident,ident)
  return redirect('/admin?tab=shops&notice=Shop+saved')
 @app.post('/admin/user')
@@ -262,6 +270,7 @@ async def admin_user(request:Request):
   elif action=='reset':queue(c,target['email'],'Choose your Bridebook password',f"Choose your password using this one-use link:\n{invite(c,target)}",target['shop_id'],target['id'])
   elif action=='anonymise':
    if target['role']!='bride':raise ValueError('Only bride accounts can be anonymised here.')
+   c.execute('DELETE FROM bride_profiles WHERE user_id=?',(target['id'],));c.execute('DELETE FROM visit_favourites WHERE appointment_id IN (SELECT id FROM appointments WHERE bride_id=?)',(target['id'],))
    c.execute("UPDATE users SET name='Removed customer',email=?,phone='',wedding='',notes='',password=NULL,active=0 WHERE id=?",(uid()+'@removed.invalid',target['id']));c.execute("UPDATE appointments SET notes='',staff_notes='' WHERE bride_id=?",(target['id'],));c.execute('DELETE FROM outbox WHERE user_id=?',(target['id'],));c.execute('DELETE FROM waitlist WHERE user_id=?',(target['id'],));c.execute('DELETE FROM favourites WHERE user_id=?',(target['id'],));c.execute('DELETE FROM sessions WHERE user_id=?',(target['id'],));c.execute('DELETE FROM tokens WHERE user_id=?',(target['id'],))
   else:raise ValueError('Choose an account action.')
   audit(c,u,action+' account '+target['id'],target['shop_id'])
@@ -371,17 +380,18 @@ async def backup(request:Request):
 def shop_page(request:Request):
  if request.url.path=='/shop':
   with connect() as c:shop=shop_for(request,c)
-  return redirect(workspace_root(request,shop)+'?tab='+quote(request.query_params.get('tab','diary')))
- with connect() as c:
-  shop=shop_for(request,c);sid=shop['id'];tab=request.query_params.get('tab','diary');selected=request.query_params.get('date',today().isoformat())
-  apps=c.execute('SELECT a.*,u.name AS bride_name,u.email,u.phone,u.wedding,t.name AS type_name,st.name AS stylist FROM appointments a JOIN users u ON u.id=a.bride_id JOIN users st ON st.id=a.staff_id JOIN types t ON t.id=a.type_id WHERE a.shop_id=? ORDER BY a.date DESC,a.time LIMIT 1000',(sid,)).fetchall()
-  brides=c.execute("SELECT * FROM users WHERE shop_id=? AND role='bride' ORDER BY name",(sid,)).fetchall();team=c.execute("SELECT * FROM users WHERE shop_id=? AND role IN ('owner','staff') ORDER BY name",(sid,)).fetchall();types=c.execute('SELECT * FROM types WHERE shop_id=? ORDER BY name',(sid,)).fetchall();dresses=c.execute('SELECT * FROM dresses WHERE shop_id=? ORDER BY name',(sid,)).fetchall()
-  waitlist=c.execute('SELECT w.*,u.name,u.email FROM waitlist w JOIN users u ON u.id=w.user_id WHERE w.shop_id=? ORDER BY created DESC',(sid,)).fetchall();closures=c.execute('SELECT * FROM closures WHERE shop_id=? ORDER BY date',(sid,)).fetchall()
-  invoices=c.execute('SELECT * FROM invoices WHERE shop_id=? ORDER BY created DESC',(sid,)).fetchall() if current(request)['role'] in ('admin','owner') else []
-  messages=c.execute('SELECT recipient,subject,status,error,created FROM outbox WHERE shop_id=? ORDER BY created DESC LIMIT 100',(sid,)).fetchall()
-  prefs=c.execute('SELECT f.user_id,d.name FROM favourites f JOIN dresses d ON d.id=f.dress_id WHERE d.shop_id=?',(sid,)).fetchall()
- return render(request,'shop.html',shop=shop,tab=tab,appointments=apps,selected=selected,brides=brides,team=team,types=types,dresses=dresses,waitlist=waitlist,closures=closures,hours=json.loads(shop['hours']),invoices=invoices,messages=messages,prefs=prefs,notice=request.query_params.get('notice',''))
-def shop_url(request,shop,tab='diary',notice='Saved'):return workspace_root(request,shop)+'?tab='+tab+'&notice='+quote(notice)
+  return redirect(workspace_root(request,shop)+'?tab='+quote(request.query_params.get('tab','overview')))
+ from .studio import workspace
+ return workspace(request)
+def shop_url(request,shop,tab='diary',notice='Saved'):
+ url=workspace_root(request,shop)+'?tab='+tab+'&notice='+quote(notice)
+ for key,value in getattr(request.state,'return_query',{}).items():
+  if key=='date':
+   try:date.fromisoformat(value)
+   except ValueError:continue
+  if key=='view' and value not in ('week','day','agenda'):continue
+  url+='&'+key+'='+quote(value)
+ return url
 def owner_only(request):
  if current(request)['role'] not in ('owner','admin'):raise HTTPException(403,'Only the shop owner can change settings or staff access.')
 @app.post('/shop/settings')
@@ -398,7 +408,13 @@ async def shop_settings(request:Request):
  with transaction() as c:
   shop=shop_for(request,c,d.get('shop_id'));largest=c.execute("SELECT max(room) FROM appointments WHERE shop_id=? AND date>=? AND status IN ('requested','confirmed')",(shop['id'],today().isoformat())).fetchone()[0] or 1
   if rooms<largest:raise ValueError('Move upcoming appointments out of the rooms you want to remove first.')
+  if not text(d.get('name')):raise ValueError('Add your boutique name.')
   c.execute('UPDATE shops SET name=?,email=?,phone=?,address=?,rooms=?,buffer=?,hours=? WHERE id=?',(text(d.get('name')),email(d.get('email','')),text(d.get('phone'),50),text(d.get('address'),500),rooms,buffer,json.dumps(hours),shop['id']));audit(c,current(request),'Updated boutique hours and details')
+  if d.get('advanced_settings'):
+   reminder=int(d.get('reminder_hours',24));exclusive_days=[int(x) for x in d['exclusive_days']]
+   if reminder not in (0,12,24,48,72) or any(x not in range(7) for x in exclusive_days):raise ValueError('Choose valid reminder timing and exclusive days.')
+   c.execute('UPDATE shops SET reminder_hours=?,auto_confirm=?,exclusive_days=?,tagline=? WHERE id=?',(reminder,int(d.get('auto_confirm')=='on'),json.dumps(exclusive_days),text(d.get('tagline')),shop['id']))
+   if reminder==0:c.execute("UPDATE outbox SET status='cancelled' WHERE shop_id=? AND category='reminder' AND status='queued'",(shop['id'],))
  return redirect(shop_url(request,shop,'settings','Boutique settings saved. Existing appointments are unchanged.'))
 @app.post('/shop/type')
 async def type_save(request:Request):
@@ -407,7 +423,13 @@ async def type_save(request:Request):
  with transaction() as c:
   shop=shop_for(request,c,d.get('shop_id'))
   if d.get('id'):c.execute('UPDATE types SET name=?,duration=?,guests=?,active=? WHERE id=? AND shop_id=?',(name,duration,guests,int(d.get('active')=='on'),d['id'],shop['id']))
-  else:c.execute('INSERT INTO types(id,shop_id,name,duration,guests) VALUES(?,?,?,?,?)',(uid(),shop['id'],name,duration,guests))
+  else:
+   new_id=uid();c.execute('INSERT INTO types(id,shop_id,name,duration,guests) VALUES(?,?,?,?,?)',(new_id,shop['id'],name,duration,guests))
+  ident=d.get('id') or new_id
+  if d.get('advanced_type'):
+   colour=d.get('colour','rose');days=[int(x) for x in d['days']];extra=int(d.get('sunday_extra',0))
+   if colour not in COLOURS or not days or any(x not in range(7) for x in days) or not 0<=extra<=10:raise ValueError('Choose a colour, at least one weekday and a valid Sunday guest allowance.')
+   c.execute('UPDATE types SET colour=?,exclusive=?,days=?,public=?,description=?,sunday_extra=? WHERE id=? AND shop_id=?',(colour,int(d.get('exclusive')=='on'),json.dumps(days),int(d.get('public')=='on'),text(d.get('description'),1000),extra,ident,shop['id']))
   audit(c,current(request),'Updated appointment types')
  return redirect(shop_url(request,shop,'settings'))
 @app.post('/shop/team')
@@ -416,14 +438,20 @@ async def team_save(request:Request):
  with transaction() as c:
   shop=shop_for(request,c,d.get('shop_id'))
   if d.get('id'):
-   target=c.execute("SELECT * FROM users WHERE id=? AND shop_id=? AND role='staff'",(d['id'],shop['id'])).fetchone()
-   if not target:raise ValueError('Only a staff account can be changed here.')
+   target=c.execute("SELECT * FROM users WHERE id=? AND shop_id=? AND role IN ('owner','staff')",(d['id'],shop['id'])).fetchone()
+   if not target:raise ValueError('Choose a team member from this boutique.')
+   if d.get('action')=='profile':
+    name=text(d.get('name'));title=text(d.get('job_title'))
+    if not name or not title:raise ValueError('Add the team member’s name and job title.')
+    c.execute('UPDATE users SET name=?,job_title=? WHERE id=?',(name,title,target['id']));audit(c,current(request),'Updated team profile',shop['id'])
+    return redirect(shop_url(request,shop,'settings','Team profile saved'))
+   if target['role']!='staff':raise ValueError('The boutique owner cannot be disabled here.')
    if target['active'] and c.execute("SELECT 1 FROM appointments WHERE staff_id=? AND date>=? AND status IN ('requested','confirmed')",(target['id'],today().isoformat())).fetchone():raise ValueError('Reassign this stylist’s upcoming appointments before disabling their account.')
    c.execute('UPDATE users SET active=1-active WHERE id=?',(target['id'],));c.execute('DELETE FROM sessions WHERE user_id=?',(target['id'],))
   else:
    name=text(d.get('name'));address=email(d.get('email',''))
    if not name:raise ValueError('Add the staff member’s name.')
-   ident=uid();c.execute("INSERT INTO users(id,email,name,role,shop_id,created) VALUES(?,?,?,'staff',?,?)",(ident,address,name,shop['id'],now()));u=c.execute('SELECT * FROM users WHERE id=?',(ident,)).fetchone();queue(c,address,'Your bridal shop staff account',f"Choose your password: {invite(c,u)}\nShop code: {shop['slug']}",shop['id'],ident)
+   ident=uid();c.execute("INSERT INTO users(id,email,name,role,shop_id,created) VALUES(?,?,?,'staff',?,?)",(ident,address,name,shop['id'],now()));c.execute('UPDATE users SET job_title=? WHERE id=?',(text(d.get('job_title') or 'Bridal stylist'),ident));u=c.execute('SELECT * FROM users WHERE id=?',(ident,)).fetchone();queue(c,address,'Your bridal shop staff account',f"Choose your password: {invite(c,u)}\nShop code: {shop['slug']}",shop['id'],ident)
   audit(c,current(request),'Updated staff access')
  return redirect(shop_url(request,shop,'settings'))
 @app.post('/shop/closure')
@@ -441,7 +469,7 @@ async def appointment_add(request:Request):
  with transaction() as c:
   shop=shop_for(request,c,d.get('shop_id'));bride=c.execute("SELECT * FROM users WHERE id=? AND shop_id=? AND role='bride' AND active=1",(d.get('bride_id'),shop['id'])).fetchone() if d.get('bride_id') else None
   if d.get('bride_id') and not bride:raise ValueError('Choose a bride from this boutique.')
-  create_booking(c,shop,d,bride);audit(c,current(request),'Staff added an appointment')
+  create_booking(c,shop,d,bride,current(request));audit(c,current(request),'Staff added an appointment')
  return redirect(shop_url(request,shop,'diary','Appointment request added'))
 @app.post('/shop/appointment-action')
 async def appointment_action(request:Request):
@@ -452,13 +480,10 @@ async def appointment_action(request:Request):
   bride=c.execute('SELECT * FROM users WHERE id=?',(row['bride_id'],)).fetchone()
   if action=='reschedule' and row['status'] not in ('requested','confirmed'):raise ValueError('Only an active visit can be moved. Create a new appointment instead.')
   if action=='notes':c.execute('UPDATE appointments SET staff_notes=? WHERE id=?',(text(d.get('staff_notes'),5000),row['id']))
-  elif action=='reschedule':
-   choices=available(c,shop,row['type_id'],d.get('date',''),d.get('time',''),d.get('staff_id','any'),row['id'])
-   if not choices:raise ValueError('That new time is unavailable. Choose another date, time or stylist.')
-   sid,room=choices[0];c.execute("UPDATE appointments SET date=?,time=?,staff_id=?,room=?,status='requested',reminded=0 WHERE id=?",(d['date'],d['time'],sid,room,row['id']));c.execute("UPDATE outbox SET status='cancelled' WHERE appointment_id=? AND status='queued'",(row['id'],));queue(c,bride['email'],'Your bridal visit has been moved',f"Your visit has been moved to {d['date']} at {d['time']} UK time. The boutique will confirm the updated visit. Sign in: {BASE}/login",shop['id'],bride['id'],appointment=row['id'])
+  elif action=='reschedule':edit_booking(c,shop,row,{**d,'type_id':row['type_id'],'guests':row['guests'],'notes':row['notes'],'status':'requested'},current(request))
   elif action in ('confirmed','attended','cancelled','no-show'):
    if row['status'] not in ('requested','confirmed'):raise ValueError('This appointment has already been completed or cancelled. Create a new visit if needed.')
-   c.execute('UPDATE appointments SET status=? WHERE id=?',(action,row['id']))
+   c.execute('UPDATE appointments SET status=?,updated=?,revision=revision+1 WHERE id=?',(action,now(),row['id']))
    if action in ('cancelled','attended','no-show'):c.execute("UPDATE outbox SET status='cancelled' WHERE appointment_id=? AND status='queued'",(row['id'],))
    if action in ('confirmed','cancelled'):queue(c,bride['email'],f'Bridal appointment {action}',f"Your visit on {row['date']} at {row['time']} UK time is {action}.\n\nYour boutique: {shop['name']} · {shop['email']}\nYour account: {BASE}/login",shop['id'],bride['id'],appointment=row['id'])
   else:raise ValueError('Choose an appointment action.')
@@ -524,19 +549,26 @@ def public_booking(request:Request,slug:str):
  with connect() as c:
   shop=c.execute('SELECT * FROM shops WHERE slug=? AND active=1',(slug,)).fetchone()
   if not shop:raise HTTPException(404,'This boutique is not currently taking online requests.')
-  types=c.execute('SELECT * FROM types WHERE shop_id=? AND active=1 ORDER BY duration DESC',(shop['id'],)).fetchall();type_id=request.query_params.get('type_id',types[0]['id'] if types else '');day=request.query_params.get('date',(today()+timedelta(days=1)).isoformat());times=slots(c,shop,type_id,day);dresses=c.execute('SELECT * FROM dresses WHERE shop_id=? AND active=1 ORDER BY name',(shop['id'],)).fetchall()
- return render(request,'book.html',shop=shop,types=types,type_id=type_id,day=day,times=times,dresses=dresses,today=today().isoformat(),maxdate=(today()+timedelta(days=180)).isoformat(),success=False)
+  types=c.execute('SELECT * FROM types WHERE shop_id=? AND active=1 AND public=1 ORDER BY duration DESC',(shop['id'],)).fetchall();type_id=request.query_params.get('type_id',types[0]['id'] if types else '');day=request.query_params.get('date',(today()+timedelta(days=1)).isoformat());times=slots(c,shop,type_id,day);dresses=c.execute('SELECT * FROM dresses WHERE shop_id=? AND active=1 ORDER BY name',(shop['id'],)).fetchall()
+ with connect() as c:team=c.execute("SELECT id,name FROM users WHERE shop_id=? AND role IN ('owner','staff') AND active=1 ORDER BY name",(shop['id'],)).fetchall()
+ from .profiles import SOURCES
+ return render(request,'book.html',team=team,sources=SOURCES,shop=shop,types=types,type_id=type_id,day=day,times=times,dresses=dresses,today=today().isoformat(),maxdate=(today()+timedelta(days=365)).isoformat(),success=False)
 @app.post('/book/{slug}')
 async def public_submit(request:Request,slug:str):
  d=await form(request)
  with transaction() as c:blocked=limited(c,'book:'+request.client.host,60,3600)
  if blocked:raise HTTPException(429,'Too many requests. Please contact the boutique directly.')
- if d.get('company'):return render(request,'book.html',success=True,shop={'name':'Your boutique'})
+ if d.get('company'):return redirect('/book/'+slug+'/thanks')
  if d.get('privacy')!='on':raise ValueError('Please agree to use your details to arrange this appointment.')
  with transaction() as c:
   shop=c.execute('SELECT * FROM shops WHERE slug=? AND active=1',(slug,)).fetchone()
   if not shop:raise HTTPException(404,'Boutique not found.')
   create_booking(c,shop,d)
+ return redirect('/book/'+slug+'/thanks')
+@app.get('/book/{slug}/thanks')
+def booking_thanks(request:Request,slug:str):
+ with connect() as c:shop=c.execute('SELECT * FROM shops WHERE slug=? AND active=1',(slug,)).fetchone()
+ if not shop:raise HTTPException(404,'Boutique not found.')
  return render(request,'book.html',success=True,shop=shop)
 @app.get('/bride')
 def bride_page(request:Request):
@@ -559,7 +591,7 @@ async def bride_cancel(request:Request):
  with transaction() as c:
   row=c.execute("SELECT * FROM appointments WHERE id=? AND bride_id=? AND status IN ('requested','confirmed')",(d.get('id'),u['id'])).fetchone()
   if not row:raise HTTPException(404,'Active appointment not found.')
-  c.execute("UPDATE appointments SET status='cancelled' WHERE id=?",(row['id'],));c.execute("UPDATE outbox SET status='cancelled' WHERE appointment_id=? AND status='queued'",(row['id'],));s=c.execute('SELECT * FROM shops WHERE id=?',(u['shop_id'],)).fetchone();queue(c,s['email'],'A bride has cancelled a visit',f"A visit on {row['date']} at {row['time']} has been cancelled. Check your shop diary: {BASE}/shop/{s['slug']}",s['id'],appointment=row['id']);audit(c,u,'Bride cancelled appointment '+row['id'])
+  c.execute("UPDATE appointments SET status='cancelled',updated=?,revision=revision+1 WHERE id=?",(now(),row['id']));c.execute("UPDATE outbox SET status='cancelled' WHERE appointment_id=? AND status='queued'",(row['id'],));s=c.execute('SELECT * FROM shops WHERE id=?',(u['shop_id'],)).fetchone();queue(c,s['email'],'A bride has cancelled a visit',f"A visit on {row['date']} at {row['time']} has been cancelled. Check your shop diary: {BASE}/shop/{s['slug']}",s['id'],appointment=row['id']);audit(c,u,'Bride cancelled appointment '+row['id'])
  return redirect('/bride?notice=Your+appointment+has+been+cancelled')
 @app.post('/bride/waitlist')
 async def bride_waitlist(request:Request):
@@ -596,7 +628,9 @@ def bride_export(request:Request):
  u=current(request)
  with connect() as c:
   visits=[dict(r) for r in c.execute('SELECT id,date,time,duration,status,guests,notes FROM appointments WHERE bride_id=?',(u['id'],))];favs=[dict(r) for r in c.execute('SELECT d.name,d.designer FROM favourites f JOIN dresses d ON d.id=f.dress_id WHERE f.user_id=?',(u['id'],))]
- body={'profile':{k:u[k] for k in ('name','email','phone','wedding','created')},'appointments':visits,'favourites':favs}
+ from .profiles import profile
+ with connect() as c:preferences=profile(c,u['id'])
+ body={'preferences':preferences,'profile':{k:u[k] for k in ('name','email','phone','wedding','created')},'appointments':visits,'favourites':favs}
  return Response(json.dumps(body,indent=2),media_type='application/json',headers={'Content-Disposition':'attachment; filename="my-bridal-details.json"'})
 
 class BodyLimit:
@@ -644,3 +678,6 @@ for prefix in ('/shop/{slug}', '/admin/shops/{slug}'):
  app.add_api_route(prefix+'/image/{ident}',image_file,methods=['GET'])
 for suffix,endpoint,methods in [('logout',logout,['POST']),('account',account_page,['GET']),('account',account_save,['POST']),('forgot',forgot,['POST']),('api/me',api_me,['GET']),('api/appointments',api_appointments,['GET'])]:
  app.add_api_route('/shop/{slug}/'+suffix,endpoint,methods=methods)
+
+from .studio import router as studio_router
+app.include_router(studio_router)

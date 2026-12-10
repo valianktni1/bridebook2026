@@ -1,5 +1,6 @@
 import smtplib,ssl,threading,time
 from email.message import EmailMessage
+from email.utils import formataddr
 from datetime import datetime,timedelta
 from .store import *
 from .booking import TZ
@@ -17,7 +18,13 @@ def invoice_pdf(row):
  for line in simpleSplit('Payment details: '+payment,'Helvetica',11,470):pdf.drawString(60,y,line);y-=20
  pdf.save();return b.getvalue()
 def deliver(row,config):
- msg=EmailMessage();msg['From']=f"Ivory Digital <{config['from_email']}>";msg['To']=row['recipient'];msg['Subject']=row['subject'].replace('\r',' ').replace('\n',' ');msg['Message-ID']=f"<{row['id']}@ivorydigital.uk>";msg.set_content(row['body'])
+ msg=EmailMessage();sender='Ivory Digital';reply=None
+ if row['shop_id'] and row['category'] not in ('billing','account'):
+  with connect() as c:shop=c.execute('SELECT name,email FROM shops WHERE id=?',(row['shop_id'],)).fetchone()
+  if shop:sender=shop['name'].replace('\r',' ').replace('\n',' ')+' via Ivory Digital';reply=shop['email']
+ msg['From']=formataddr((sender,config['from_email']))
+ if reply:msg['Reply-To']=reply
+ msg['To']=row['recipient'];msg['Subject']=row['subject'].replace('\r',' ').replace('\n',' ');msg['Message-ID']=f"<{row['id']}@ivorydigital.uk>";msg.set_content(row['body'])
  if row['invoice_id']:
   with connect() as c:inv=c.execute('SELECT * FROM invoices WHERE id=?',(row['invoice_id'],)).fetchone()
   if inv:msg.add_attachment(invoice_pdf(inv),maintype='application',subtype='pdf',filename=inv['number']+'.pdf')
@@ -36,12 +43,12 @@ def tick():
  with transaction() as c:
   c.execute("UPDATE outbox SET status='failed',error='Delivery uncertain after interruption. Check sent mail before retrying.',next_attempt=? WHERE status='sending' AND next_attempt<?",(now()+300,now()-600))
   # Reminder creation is transactional and idempotent.
-  apps=c.execute("SELECT a.*,u.email FROM appointments a JOIN users u ON u.id=a.bride_id JOIN shops s ON s.id=a.shop_id WHERE a.status='confirmed' AND a.reminded=0 AND s.active=1 AND u.active=1").fetchall()
+  apps=c.execute("SELECT a.*,u.email,s.reminder_hours FROM appointments a JOIN users u ON u.id=a.bride_id JOIN shops s ON s.id=a.shop_id WHERE a.status='confirmed' AND a.reminded=0 AND s.active=1 AND u.active=1").fetchall()
   for a in apps:
    dt=datetime.fromisoformat(a['date']+'T'+a['time']).replace(tzinfo=TZ)
    remaining=dt.timestamp()-now()
-   if 0<remaining<=86400:
-    queue(c,a['email'],'Your bridal visit is coming up',f"A reminder of your confirmed visit on {a['date']} at {a['time']} (UK time). Your details: {BASE}/login",a['shop_id'],a['bride_id'],appointment=a['id']);c.execute('UPDATE appointments SET reminded=1 WHERE id=?',(a['id'],))
+   if 0<remaining<=a['reminder_hours']*3600:
+    queue(c,a['email'],'Your bridal visit is coming up',f"A reminder of your confirmed visit on {a['date']} at {a['time']} (UK time). Your details: {BASE}/login",a['shop_id'],a['bride_id'],appointment=a['id'],category='reminder');c.execute('UPDATE appointments SET reminded=1 WHERE id=?',(a['id'],))
   conf=settings(c,'smtp',{})
   if not conf.get('enabled'):return
   row=c.execute("SELECT * FROM outbox WHERE status='queued' AND next_attempt<=? ORDER BY created LIMIT 1",(now(),)).fetchone()
