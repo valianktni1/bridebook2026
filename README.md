@@ -1,6 +1,6 @@
 # Ivory Bridal · Bridebook 2026
 
-Self-hosted bridal appointments service for Ivory Digital.
+Self-hosted bridal appointments service for Ivory Digital. Current app version: **1.0.1**.
 
 Read [START-HERE.md](START-HERE.md) for the complete TrueNAS/Dockge installation.
 
@@ -21,3 +21,12 @@ The earlier Android APK remains an offline preview; a connected Android client i
 Runtime database, uploads and credentials stay outside Git in `/mnt/photographers_data/Bridalbookingclientdata`. Do not commit them. Test-only account passwords in `tests/` are for disposable local instances, never deployment accounts.
 
 See [VALIDATION.md](VALIDATION.md) for checks and deployment limitations.
+
+## Shop portals
+
+- Staff sign-in and diary: `/shop/SHOP-CODE`
+- Customer booking form: `/book/SHOP-CODE`
+- Platform administration: `/admin`
+- Admin management of a boutique: `/admin/shops/SHOP-CODE`
+
+Shop sign-in never reuses the platform administrator session. Each shop keeps an independent session; admin and shop logins can coexist in one browser. The original Dockge image tag is retained for deployment compatibility. See START-HERE.md for the update command.

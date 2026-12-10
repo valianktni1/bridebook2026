@@ -45,3 +45,11 @@ The Compose YAML was parsed and checked for stack name bridebook2026, absolute a
 Docker/TrueNAS are not available in this build environment, so a Docker image build, actual TrueNAS permissions, proxy/DNS/certificate operation and server backup restoration have not been executed here. SMTP configuration and real delivery require the owner’s provider settings and a test to their own inbox. This is not an external penetration test or an App Store/Google Play approval.
 
 The earlier Android APK is still an offline preview. This package delivers the shared web service; a connected Android client remains the next release after the service is deployed.
+
+## v1.0.1 — named, independent shop portals
+
+21 service tests pass. Added coverage verifies that `/shop/slug` shows a branded shop sign-in while an administrator is already authenticated; a shop login/logout does not replace or clear the admin session; platform credentials cannot log into a shop; cookies cannot be reused for another shop; owner password setup returns to that shop; shop password recovery cannot target the administrator; old admin shortcuts redirect to named admin management paths; and an admin and shop owner sharing the same email/password still enter the correct portal. Existing booking, invoicing, backup, CSRF and isolation checks continue passing.
+
+The browser suite completes first setup, admin sign-in and shop creation, then follows the owner invitation in that same browser. It checks the named shop login on mobile, signs in as the owner, opens and saves shop settings, signs out of the shop and confirms the admin session remains available. No JavaScript page errors or mobile horizontal overflow were observed. The public customer form still renders separately.
+
+The database schema is unchanged. Deployment on the user's NAS still requires pulling, rebuilding and recreating the app. No live server was modified from this build environment.

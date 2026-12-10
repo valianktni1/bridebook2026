@@ -56,5 +56,5 @@ def create_booking(c,shop,d,bride=None):
  c.execute("INSERT INTO appointments(id,shop_id,bride_id,staff_id,type_id,date,time,duration,room,guests,status,notes,created) VALUES(?,?,?,?,?,?,?,?,?,?,'requested',?,?)",(ident,shop['id'],bride['id'],staff_id,t['id'],d['date'],d['time'],t['duration'],room,g,text(d.get('notes'),2000),now()))
  link=invite(c,bride) if not bride['password'] else BASE+'/login'
  queue(c,bride['email'],f"Your appointment request · {shop['name']}",f"Thank you. Your request for {t['name']} on {d['date']} at {d['time']} (UK time) has been received by {shop['name']}. It is awaiting the shop's confirmation.\n\nYour private booking area: {link}\n\nPlease contact {shop['email']} if you need help.",shop['id'],bride['id'],appointment=ident)
- queue(c,shop['email'],'New bridal appointment request',f"A new request is waiting in your diary for {d['date']} at {d['time']}. Sign in at {BASE}/login to review it.",shop['id'],appointment=ident)
+ queue(c,shop['email'],'New bridal appointment request',f"A new request is waiting in your diary for {d['date']} at {d['time']}. Sign in at {BASE}/shop/{shop['slug']} to review it.",shop['id'],appointment=ident)
  audit(c,bride,'Appointment requested '+ident,shop['id']);return ident

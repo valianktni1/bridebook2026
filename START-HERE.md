@@ -41,6 +41,23 @@ Create/open the stack **bridebook2026**. Paste the complete `compose.yaml` print
 
 Run only one app container against this database. For future updates, take a backup, rerun the installer with a clean checkout, then recreate the app in Dockge so it uses the newly built image. Existing client data is preserved.
 
+### Named shop sign-in (v1.0.1)
+
+Every shop now has a branded staff sign-in and workspace at `/shop/SHOP-CODE`, for example `/shop/willow-bridal`. Use the **Shop staff sign-in** button in platform administration to open it. It does not reuse an administrator login. Platform admin and each shop use separate sessions, so you can test them in the same browser without logging out of admin.
+
+Owners and staff stay at the named shop path for diary tabs, settings, password changes and logout. Owner invitation/password links return to that shop's sign-in after the password is saved. The public customer form remains `/book/SHOP-CODE`. An administrator manages a shop through `/admin/shops/SHOP-CODE`; the old ID-based shortcut redirects there.
+
+To apply this update to the existing installation from your TrueNAS root shell:
+
+```sh
+cd /mnt/apps/Bridalbookingapp &&
+git pull --ff-only &&
+docker build -t bridebook2026:1.0.0 . &&
+docker compose -p bridebook2026 -f compose.yaml up -d --force-recreate app
+```
+
+This recreates the app using the supplied Compose settings and retains the existing client data bind mount. No database migration or password reset is needed. The image tag stays `1.0.0` for compatibility with the first Dockge YAML; the app and health endpoint report **1.0.1**. Existing shops can use their current passwords. If you have customised the Compose settings, rebuild the image and recreate using your customised Dockge configuration instead.
+
 ### 4. Set up the Nginx proxy
 
 Create a proxy host for `bridebook.ivorydigital.uk`:
@@ -79,7 +96,7 @@ The worker checks every 15 seconds and sends one queued message per cycle. Authe
 
 Go to **Shops & websites → Add a shop**. Enter the shop’s name, a unique code (such as `willow-bridal`), contact email, owner name and sign-in email. The service creates visit types and queues the owner’s password invitation. The owner selects their own password from the single-use email link. Links expire after seven days; use **People & access → Send password link** to issue another one.
 
-Open the shop workspace from your admin panel. Set its UK opening hours, visit durations, guest limits, fitting rooms, buffer, closed dates and staff. Invite extra stylists; they set their own passwords. Owners manage staff and settings. Staff manage the diary, brides and dresses without platform-wide access.
+Open **Manage shop** from your admin panel, or have the owner use the shop-specific **Shop staff sign-in** link. Set its UK opening hours, visit durations, guest limits, fitting rooms, buffer, closed dates and staff. Invite extra stylists; they set their own passwords. Owners manage staff and settings. Staff manage the diary, brides and dresses without platform-wide access.
 
 In **Your website form**, copy the shop-specific iframe into an HTML block in WordPress, Elementor or another builder. You can also share the direct `/book/shop-code` link. This is a real server-backed form: requests appear in that shop’s diary. Third-party cookies are not required for making a public request.
 

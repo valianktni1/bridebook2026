@@ -57,7 +57,7 @@ def test_csrf_and_admin_boundary(service):
  a=owner('willow');set_password(a['id'])
  with TestClient(main.app,base_url='https://testserver') as own:
   assert login(own,'willow@example.com').status_code==303
-  assert own.get('/admin').status_code==403
+  assert own.get('/admin',follow_redirects=False).status_code==303
   with store.connect() as db:b=db.execute("SELECT id FROM shops WHERE slug='rose'").fetchone()[0]
   r=own.get('/shop?shop='+b);assert 'Willow Bridal' in r.text;assert 'Rose Bridal' not in r.text
 
@@ -173,3 +173,81 @@ def test_first_setup_key_cannot_be_guessed(tmp_path,monkeypatch):
  with TestClient(main.app,base_url='https://testserver') as c:
   p=c.get('/setup');r=c.post('/setup',data={'csrf':csrf(p),'setup_key':'wrong','password':P,'confirm':P});assert r.status_code==403
   with store.connect() as db:assert db.execute("SELECT count(*) FROM users WHERE role='admin'").fetchone()[0]==0
+
+def named_login(c,slug,address,password=P):
+ return send(c,'/shop/'+slug,{'email':address,'password':password})
+
+def test_shop_portal_ignores_admin_and_keeps_both_sessions(service):
+ c,path=service;u=owner('willow');set_password(u['id'])
+ p=c.get('/shop/willow');assert p.status_code==200
+ assert 'SHOP &amp; STAFF SIGN IN' in p.text and 'Willow Bridal' in p.text
+ assert 'Your overview' not in p.text and 'PLATFORM ADMIN' not in p.text
+ admin_cookie=c.cookies.get('bb_session')
+ response=named_login(c,'willow',u['email']);assert response.status_code==303;assert response.headers['location']=='/shop/willow'
+ workspace=c.get('/shop/willow');assert 'Appointment diary' in workspace.text and 'PLATFORM ADMIN' not in workspace.text
+ assert c.get('/admin').status_code==200 and c.cookies.get('bb_session')==admin_cookie
+ # All forms and private navigation stay inside the named workspace.
+ assert 'action="/shop/willow/settings"' in c.get('/shop/willow?tab=settings').text
+ assert 'href="/shop/willow/account"' in workspace.text
+ settings=c.get('/shop/willow/account');assert u['email'] in settings.text and store.ADMIN not in settings.text
+ response=send(c,'/shop/willow/logout',{},'/shop/willow');assert response.status_code==303;assert response.headers['location']=='/shop/willow'
+ assert 'SHOP &amp; STAFF SIGN IN' in c.get('/shop/willow').text
+ assert c.get('/admin').status_code==200 and c.cookies.get('bb_session')==admin_cookie
+
+def test_platform_credentials_cannot_sign_in_to_shop(service):
+ c,path=service
+ response=named_login(c,'willow',store.ADMIN);assert response.status_code==401
+ assert 'Your overview' not in response.text
+ assert c.get('/admin').status_code==200
+
+def test_shop_cookies_and_writes_cannot_cross_boutiques(service):
+ c,path=service;u=owner('willow');set_password(u['id'])
+ assert named_login(c,'willow',u['email']).status_code==303
+ assert 'SHOP &amp; STAFF SIGN IN' in c.get('/shop/rose').text
+ assert named_login(c,'rose',u['email']).status_code==401
+ # A valid token from another shop cannot authorise a form here.
+ token=csrf(c.get('/shop/willow'))
+ assert c.post('/shop/rose/appointment',data={'csrf':token},follow_redirects=False).status_code==303
+ assert c.get('/shop/rose/api/me').status_code==401
+ with store.connect() as db:b=db.execute("SELECT id FROM shops WHERE slug='rose'").fetchone()[0]
+ a_cookie=c.cookies.get('bb_shop_'+u['shop_id'])
+ c.cookies.set('bb_shop_'+b,a_cookie,domain='testserver.local',path='/shop')
+ assert 'SHOP &amp; STAFF SIGN IN' in c.get('/shop/rose').text
+ # The scoped API resolves the actual owner while the admin cookie is retained.
+ assert c.get('/shop/willow/api/me').json()['id']==u['id']
+
+def test_owner_activation_redirects_to_shop_with_admin_signed_in(service):
+ c,path=service;u=owner('willow')
+ with store.transaction() as db:link=store.invite(db,u)
+ token=link.split('token=')[1];page=c.get('/activate?token='+token)
+ response=c.post('/activate',data={'csrf':csrf(page),'token':token,'password':P,'confirm':P},follow_redirects=False)
+ assert response.status_code==303 and response.headers['location']=='/shop/willow?created=1'
+ assert 'SHOP &amp; STAFF SIGN IN' in c.get(response.headers['location']).text
+ assert 'Your overview' in c.get('/admin').text
+
+def test_admin_shortcuts_and_nested_actions_use_named_paths(service):
+ c,path=service;u=owner('willow')
+ response=c.get('/shop?shop='+u['shop_id'],follow_redirects=False)
+ assert response.headers['location']=='/admin/shops/willow?tab=diary'
+ page=c.get('/admin/shops/willow');assert 'Admin managing Willow Bridal' in page.text
+ assert 'href="/admin/shops/willow?tab=settings"' in page.text
+ response=send(c,'/admin/shops/willow/type',{'name':'Accessories','duration':'60','guests':'2'},'/admin/shops/willow?tab=settings')
+ assert response.status_code==303 and response.headers['location'].startswith('/admin/shops/willow?')
+ assert 'href="/shop/willow"' in c.get('/admin?tab=shops').text
+
+def test_shop_scoped_password_recovery_does_not_target_admin(service):
+ c,path=service
+ before=None
+ with store.connect() as db:before=db.execute('SELECT count(*) FROM outbox').fetchone()[0]
+ response=send(c,'/shop/willow/forgot',{'email':store.ADMIN});assert response.status_code==200
+ with store.connect() as db:assert db.execute('SELECT count(*) FROM outbox').fetchone()[0]==before
+ assert c.get('/admin').status_code==200
+
+def test_same_email_admin_and_owner_select_the_correct_portal(service):
+ c,path=service;u=owner('willow')
+ with store.transaction() as db:db.execute('UPDATE users SET email=?,password=? WHERE id=?',(store.ADMIN,store.password_hash(P),u['id']))
+ with TestClient(main.app,base_url='https://testserver') as both:
+  assert login(both,store.ADMIN).headers['location']=='/admin'
+  assert named_login(both,'willow',store.ADMIN).headers['location']=='/shop/willow'
+  assert both.get('/api/v1/me').json()['role']=='admin'
+  assert both.get('/shop/willow/api/me').json()['role']=='owner'
