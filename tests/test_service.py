@@ -363,7 +363,7 @@ def test_actual_v1_schema_migrates_without_losing_records(tmp_path,monkeypatch):
  with store.connect() as db:
   assert db.execute('SELECT password FROM users').fetchone()[0]=='unchanged-hash'
   assert db.execute('SELECT job_title FROM users').fetchone()[0]=='Bridal stylist'
-  assert db.execute('PRAGMA user_version').fetchone()[0]==3
+  assert db.execute('PRAGMA user_version').fetchone()[0]==4
  assert len(list((tmp_path/'backups').glob('schema-*-before-v2-*.sqlite3')))==1
 
 

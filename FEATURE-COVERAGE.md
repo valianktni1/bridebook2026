@@ -1,4 +1,4 @@
-# Ivory Bridal studio release — 1.2.0
+# Ivory Bridal studio release — 1.3.0
 
 The existing public demonstration at https://websites.ivorydigital.uk/appointmentdemo/ is unchanged. This release improves the separate, database-backed service at bridebook.ivorydigital.uk; it does not replace that demonstration or change its Facebook link.
 
@@ -31,3 +31,16 @@ The existing public demonstration at https://websites.ivorydigital.uk/appointmen
 - No card payment checkout, stock/POS system, automatic subscription billing, push notifications or connected native Android client is introduced by this release.
 - “Sent” means accepted by the SMTP provider. Actual inbox delivery still needs checking with the configured provider after deployment.
 - The service supports a single app container / SQLite writer on local TrueNAS storage. Docker build and restart must be checked on the actual NAS; local automated service/browser checks cannot certify that host.
+
+## 1.3.0 workflow additions
+
+- Three-step public booking, with optional preference and gown sections.
+- Brides update their own preferences and move/cancel visits outside the owner-configured notice period (default 24 hours). The original visit remains booked if a change fails.
+- Confirmed brides acknowledge attendance; moving a visit resets that acknowledgement.
+- Gown records include sample size, colour, rail/location, made-to-order/sample-sale/off-the-peg status and temporary unavailability.
+- Staff record gown order stages, ordered size/colour, arrival/fitting/collection dates, money received elsewhere and outstanding balance. This is a ledger, not payment checkout.
+- Dated follow-up tasks, opt-in automatic service follow-up email (off by default), idempotent per bride/date. Private task notes are never emailed.
+- Staff can approve a two-hour cancellation invitation after checking free-text preferences. Offers do not hold slots; acceptance rechecks availability in a transaction. Expired undelivered invitations are cancelled.
+- A next-actions queue links directly to requests, unprepared visits, overdue follow-ups, gown arrivals, balances and failed emails.
+
+SMS is still not connected; these workflows use the existing configured email service. No live customer messages are sent by the offline sales demo.

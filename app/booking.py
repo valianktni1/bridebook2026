@@ -80,7 +80,7 @@ def create_booking(c,shop,d,bride=None,actor=None):
  dresses=checked_dresses(c,shop['id'],d.get('dress_ids',[]));c.executemany('INSERT INTO visit_favourites VALUES(?,?)',[(ident,x) for x in dresses])
  # Unverified requests never overwrite an existing customer's profile or global favourites.
  if new_bride:
-  save_profile(c,bride['id'],shop['id'],d);c.executemany('INSERT OR IGNORE INTO favourites VALUES(?,?)',[(bride['id'],x) for x in dresses])
+  save_profile(c,bride['id'],shop['id'],{k:d[k] for k in ('budget','size','style','source','contact_method','phone_type','address1','address2','city','county','postcode','comfort','sms_opt_in') if k in d});c.executemany('INSERT OR IGNORE INTO favourites VALUES(?,?)',[(bride['id'],x) for x in dresses])
  if actor and d.get('wait_id'):
   wait=c.execute('SELECT * FROM waitlist WHERE id=? AND shop_id=? AND user_id=?',(d['wait_id'],shop['id'],bride['id'])).fetchone()
   if not wait:raise ValueError('Choose a waitlist entry for this bride and boutique.')
@@ -97,7 +97,7 @@ def edit_booking(c,shop,row,d,actor):
  values={**dict(row),**d};t,sid,room,g=booking_values(c,shop,values,row['id'],row['bride_id'])
  status=d.get('status',row['status'])
  if status not in ('requested','confirmed'):raise ValueError('Choose requested or confirmed for this visit.')
- c.execute('UPDATE appointments SET date=?,time=?,type_id=?,duration=?,staff_id=?,room=?,guests=?,notes=?,exclusive=?,status=?,updated=?,revision=revision+1,reminded=0 WHERE id=?',(values['date'],values['time'],t['id'],t['duration'],sid,room,g,text(values.get('notes'),2000),int(exclusive_visit(shop,t,values['date'])),status,now(),row['id']))
+ c.execute('UPDATE appointments SET date=?,time=?,type_id=?,duration=?,staff_id=?,room=?,guests=?,notes=?,exclusive=?,status=?,updated=?,revision=revision+1,reminded=0,attendance_confirmed=0 WHERE id=?',(values['date'],values['time'],t['id'],t['duration'],sid,room,g,text(values.get('notes'),2000),int(exclusive_visit(shop,t,values['date'])),status,now(),row['id']))
  if 'favourites_present' in d:
   ids=checked_dresses(c,shop['id'],d.get('dress_ids',[]));c.execute('DELETE FROM visit_favourites WHERE appointment_id=?',(row['id'],));c.executemany('INSERT INTO visit_favourites VALUES(?,?)',[(row['id'],x) for x in ids])
  c.execute("UPDATE outbox SET status='cancelled' WHERE appointment_id=? AND status='queued'",(row['id'],))

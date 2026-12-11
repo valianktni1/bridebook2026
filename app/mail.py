@@ -49,6 +49,8 @@ def tick():
    remaining=dt.timestamp()-now()
    if 0<remaining<=a['reminder_hours']*3600:
     queue(c,a['email'],'Your bridal visit is coming up',f"A reminder of your confirmed visit on {a['date']} at {a['time']} (UK time). Your details: {BASE}/login",a['shop_id'],a['bride_id'],appointment=a['id'],category='reminder');c.execute('UPDATE appointments SET reminded=1 WHERE id=?',(a['id'],))
+  from .journey import workflow_tick
+  workflow_tick(c)
   conf=settings(c,'smtp',{})
   if not conf.get('enabled'):return
   row=c.execute("SELECT * FROM outbox WHERE status='queued' AND next_attempt<=? ORDER BY created LIMIT 1",(now(),)).fetchone()

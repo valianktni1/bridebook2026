@@ -58,7 +58,7 @@ def render(request,template,**context):
  scoped=getattr(request.state,'portal_shop',None)
  if scoped and 'shop' not in context:context['shop']=scoped
  shop=context.get('shop');root=workspace_root(request,shop) if shop else '/shop'
- return HTMLResponse(env.get_template(template).render(request=request,user=u,csrf=token,base=BASE,version='1.2.0',public_layout=template in ('auth.html','book.html'),shop_root=root,shop_workspace=template in ('shop.html','studio.html','brief.html'),account_url=root+'/account' if u and u['role'] in ('owner','staff') else '/account',logout_url=root+'/logout' if u and u['role'] in ('owner','staff') else '/logout',**context))
+ return HTMLResponse(env.get_template(template).render(request=request,user=u,csrf=token,base=BASE,version='1.3.0',public_layout=template in ('auth.html','book.html'),shop_root=root,shop_workspace=template in ('shop.html','studio.html','brief.html'),account_url=root+'/account' if u and u['role'] in ('owner','staff') else '/account',logout_url=root+'/logout' if u and u['role'] in ('owner','staff') else '/logout',**context))
 def require_admin(request):
  if not current(request) or current(request)['role']!='admin':raise HTTPException(403,'Administrator access is required.')
 def shop_for(request,c,ident=None):
@@ -144,7 +144,7 @@ async def http_error(request,exc):
 @app.get('/health')
 def health():
  with connect() as c:c.execute('SELECT 1').fetchone()
- return {'status':'ok','version':'1.2.0'}
+ return {'status':'ok','version':'1.3.0'}
 @app.get('/')
 def index(request:Request):
  with connect() as c:ready=c.execute("SELECT 1 FROM users WHERE role='admin'").fetchone()
@@ -544,6 +544,11 @@ async def dress_save(request:Request):
    if not old:raise HTTPException(404,'Dress not found.')
    c.execute('UPDATE dresses SET name=?,designer=?,price=?,size=?,description=?,image=?,active=? WHERE id=?',(name,text(d.get('designer')),price,text(d.get('size')),text(d.get('description'),2000),image or old['image'],int(d.get('active')=='on'),ident))
   else:c.execute('INSERT INTO dresses(id,shop_id,name,designer,price,size,description,image) VALUES(?,?,?,?,?,?,?,?)',(ident,shop['id'],name,text(d.get('designer')),price,text(d.get('size')),text(d.get('description'),2000),image or ''))
+  from .journey import future_date
+  first=future_date(d.get('unavailable_from'));last=future_date(d.get('unavailable_until'));kind=d.get('stock_kind','Made to order')
+  if bool(first)!=bool(last) or first and last<first:raise ValueError('Choose both sample-unavailable dates, ending on or after the first date.')
+  if kind not in ('Made to order','Sample sale','Off the peg'):raise ValueError('Choose a valid gown type.')
+  c.execute('UPDATE dresses SET colour=?,location=?,stock_kind=?,unavailable_from=?,unavailable_until=? WHERE id=? AND shop_id=?',(text(d.get('colour'),80),text(d.get('location'),100),kind,first,last,ident,shop['id']))
   audit(c,current(request),'Saved dress '+ident,shop['id'])
  return redirect(shop_url(request,shop,'dresses'))
 @app.get('/image/{ident}')
@@ -598,7 +603,12 @@ def bride_page(request:Request):
  u=current(request)
  with connect() as c:
   shop=shop_for(request,c);apps=c.execute('SELECT a.*,t.name AS type_name FROM appointments a JOIN types t ON t.id=a.type_id WHERE a.bride_id=? ORDER BY a.date DESC,a.time',(u['id'],)).fetchall();dresses=c.execute('SELECT * FROM dresses WHERE shop_id=? AND active=1',(u['shop_id'],)).fetchall();favourites={r[0] for r in c.execute('SELECT dress_id FROM favourites WHERE user_id=?',(u['id'],))};wait=c.execute("SELECT * FROM waitlist WHERE user_id=? AND status IN ('waiting','contacted')",(u['id'],)).fetchone()
- return render(request,'bride.html',shop=shop,appointments=apps,dresses=dresses,favourites=favourites,wait=wait,notice=request.query_params.get('notice',''))
+  from .journey import profile,preferences,order_for,gown_info
+  prefs=preferences(c,shop['id']);p=profile(c,u['id']);gown_order=order_for(c,shop['id'],u['id'])
+  offers=c.execute("SELECT o.*,a.date,a.time,t.name AS type_name FROM waitlist_offers o JOIN waitlist w ON w.id=o.wait_id JOIN appointments a ON a.id=o.source_visit JOIN types t ON t.id=a.type_id WHERE o.shop_id=? AND w.user_id=? AND o.status='offered' AND o.expires>?",(shop['id'],u['id'],now())).fetchall()
+  apps=[{**dict(a),'can_change':a['status'] in ('requested','confirmed') and local_visit(a['date'],a['time']).timestamp()-now()>=prefs['change_hours']*3600} for a in apps]
+  dresses=[gown_info(d) for d in dresses]
+ return render(request,'bride.html',shop=shop,appointments=apps,dresses=dresses,favourites=favourites,wait=wait,profile=p,workflow=prefs,gown_order=gown_order,offers=offers,today=today().isoformat(),notice=request.query_params.get('notice',''))
 @app.post('/bride/favourite')
 async def favourite(request:Request):
  d=await form(request);u=current(request)
@@ -614,6 +624,8 @@ async def bride_cancel(request:Request):
  with transaction() as c:
   row=c.execute("SELECT * FROM appointments WHERE id=? AND bride_id=? AND status IN ('requested','confirmed')",(d.get('id'),u['id'])).fetchone()
   if not row:raise HTTPException(404,'Active appointment not found.')
+  from .journey import editable
+  editable(c,u,row['id'])
   c.execute("UPDATE appointments SET status='cancelled',updated=?,revision=revision+1 WHERE id=?",(now(),row['id']));c.execute("UPDATE outbox SET status='cancelled' WHERE appointment_id=? AND status='queued'",(row['id'],));s=c.execute('SELECT * FROM shops WHERE id=?',(u['shop_id'],)).fetchone();queue(c,s['email'],'A bride has cancelled a visit',f"A visit on {row['date']} at {row['time']} has been cancelled. Check your shop diary: {BASE}/shop/{s['slug']}",s['id'],appointment=row['id']);audit(c,u,'Bride cancelled appointment '+row['id'])
  return redirect('/bride?notice=Your+appointment+has+been+cancelled')
 @app.post('/bride/waitlist')
@@ -716,3 +728,6 @@ async def admin_reassign(request:Request):
   if not source:raise HTTPException(404,'Team member not found.')
   shop=c.execute('SELECT * FROM shops WHERE id=?',(source['shop_id'],)).fetchone();count=reassign(c,shop,source['id'],d.get('target_id'),current(request))
  return redirect('/admin?tab=accounts&notice='+quote(f'{count} upcoming visits reassigned. Brides have been queued an email.'))
+
+from .journey import router as journey_router
+app.include_router(journey_router)

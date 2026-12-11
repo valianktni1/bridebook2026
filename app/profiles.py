@@ -3,7 +3,7 @@ from .store import uid,now,invite,queue,audit
 from .booking import email,text
 SOURCES=['Bridal show','Facebook','Google','Referral','Wedding Style Collective','Word of mouth','Instagram','Vow & Gather','Other','Prefer not to say']
 JOURNEYS=['Exploring','Shortlisting','Found her dress','Fitting booked','Ready for the wedding']
-PROFILE_FIELDS=['budget','size','style','source','contact_method','phone_type','address1','address2','city','county','postcode','comfort','journey','sms_opt_in']
+PROFILE_FIELDS=['budget','size','style','source','contact_method','phone_type','address1','address2','city','county','postcode','comfort','journey','sms_opt_in','followup_date','followup_done','followup_note']
 PREP={'notes_read':'Bride’s notes reviewed','gowns_ready':'Favourite gowns prepared','room_ready':'Fitting area ready','followup_ready':'Follow-up noted'}
 
 def profile(c,user_id):
@@ -13,7 +13,10 @@ def profile(c,user_id):
 def save_profile(c,user_id,shop_id,d):
  old=profile(c,user_id)
  for key in PROFILE_FIELDS:
-  if key in d:old[key]=bool(d[key] in ('on','true',True)) if key=='sms_opt_in' else text(d[key],1000 if key in ('style','comfort') else 200)
+  if key in d:old[key]=bool(d[key] in ('on','true',True)) if key in ('sms_opt_in','followup_done') else text(d[key],1000 if key in ('style','comfort') else 200)
+ if old.get('followup_date'):
+  from datetime import date
+  date.fromisoformat(old['followup_date'])
  if old['journey'] not in JOURNEYS:raise ValueError('Choose a valid bride journey stage.')
  if old['contact_method'] not in ('Email','Phone',''):raise ValueError('Choose email or phone as the contact preference.')
  if old['phone_type'] not in ('Mobile','Home','Work',''):raise ValueError('Choose a valid phone type.')
