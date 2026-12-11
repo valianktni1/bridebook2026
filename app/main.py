@@ -64,11 +64,13 @@ def render(request,template,**context):
  if shop:
   with connect() as c:
    context.update(brand_context(c,shop))
+   context['import_website']=settings(c,'collection-site:'+shop['id'],'')
+   context['designer_names']=settings(c,'collection-designers:'+shop['id'],[])
    if u and u['role'] in ('owner','admin'):
     from .trials import status as trial_status
     context['trial_info']=trial_status(c,shop['id'])
    if u and u['role'] in ('owner','admin'):context.setdefault('setup_progress',progress(c,shop))
- return HTMLResponse(env.get_template(template).render(request=request,user=u,csrf=token,base=BASE,version='1.5.0',public_layout=template in ('auth.html','book.html','trial-signup.html','trial-paused.html'),shop_root=root,shop_workspace=template in ('shop.html','studio.html','brief.html','onboarding.html'),account_url=root+'/account' if u and u['role'] in ('owner','staff') else '/account',logout_url=root+'/logout' if u and u['role'] in ('owner','staff') else '/logout',**context))
+ return HTMLResponse(env.get_template(template).render(request=request,user=u,csrf=token,base=BASE,version='1.5.0',public_layout=template in ('auth.html','book.html','trial-signup.html','trial-paused.html'),shop_root=root,shop_workspace=template in ('shop.html','studio.html','brief.html','onboarding.html','collection-import.html'),account_url=root+'/account' if u and u['role'] in ('owner','staff') else '/account',logout_url=root+'/logout' if u and u['role'] in ('owner','staff') else '/logout',**context))
 def require_admin(request):
  if not current(request) or current(request)['role']!='admin':raise HTTPException(403,'Administrator access is required.')
 def shop_for(request,c,ident=None):
@@ -468,6 +470,9 @@ async def shop_settings(request:Request):
   if rooms<largest:raise ValueError('Move upcoming appointments out of the rooms you want to remove first.')
   if not text(d.get('name')):raise ValueError('Add your boutique name.')
   c.execute('UPDATE shops SET name=?,email=?,phone=?,address=?,rooms=?,buffer=?,hours=? WHERE id=?',(text(d.get('name')),email(d.get('email','')),text(d.get('phone'),50),text(d.get('address'),500),rooms,buffer,json.dumps(hours),shop['id']));audit(c,current(request),'Updated boutique hours and details')
+  if 'website' in d:
+   from .collection_import import website
+   put(c,'collection-site:'+shop['id'],website(d['website']) if d['website'].strip() else '')
   if d.get('advanced_settings'):
    reminder=int(d.get('reminder_hours',24));exclusive_days=[int(x) for x in d['exclusive_days']]
    if reminder not in (0,12,24,48,72) or any(x not in range(7) for x in exclusive_days):raise ValueError('Choose valid reminder timing and exclusive days.')
@@ -775,3 +780,6 @@ app.include_router(onboarding_router)
 
 from .trials import router as trial_router
 app.include_router(trial_router)
+
+from .collection_import import router as collection_import_router
+app.include_router(collection_import_router)

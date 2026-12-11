@@ -52,3 +52,9 @@ The Android preview APK remains offline and unchanged. SMS, payments, two-way ca
 - Update-script simulation includes a failed post-start recovery check: the app remains healthy and no automatic data rollback is attempted.
 
 Actual Docker builds, the user’s real SMTP provider, TrueNAS snapshots and an actual NAS disaster restore remain outside this workspace. The updater now performs isolated recovery verification on the NAS itself when Mark applies the release. No live NAS dataset has been replaced during development.
+
+## Website collection import · 11 December 2026
+
+108 pytest checks pass, including 29 collection import checks covering parsed product/designer data, GBP prices and metadata fallback, robots rules, public IP/DNS pinning and redirect validation, private/transition-address rejection, scoped previews and photo downloads, chosen-entry imports, designer-only imports, duplicate/replay protection, permission and CSRF checks, staff/other-boutique rejection, expired previews, unavailable images, transaction/file rollback, and saved onboarding website addresses. Imported photos are decoded and re-encoded in disposable tests. Missing dress prices render as “Price on request”. No live account or mail provider was used.
+
+`tests/run_import_browser.py` provides a disposable mobile/desktop browser journey with a simulated public website and photo, covering signup, import preview, editing, explicit selection and copying a photo into the collection. This browser run was **not completed in this environment**: the installed Chromium launcher lacks its browser binary, and downloading Playwright's browser was blocked. A public-site smoke check was also unavailable because external DNS resolution failed here. Real boutique-site compatibility, live NAS network access and visual browser verification therefore still need checking after deployment. No live imports or NAS changes were performed from this environment.

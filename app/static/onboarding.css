@@ -6,3 +6,9 @@
 .trial-landing{max-width:1180px;margin:auto;padding:clamp(20px,5vw,64px)}.trial-landing>header{max-width:820px;margin-bottom:36px}.trial-landing .two-col{align-items:start;gap:36px}.trial-landing .trial-lead{font-size:22px}.trial-landing li{margin:10px 0}.trial-landing footer{margin-top:28px}.trial-banner{background:var(--sage)}
 
 .trial-signup-progress{display:flex;gap:10px;margin-bottom:28px;font-size:13px}.trial-signup-progress span{padding:8px 12px;border:1px solid var(--line);border-radius:20px;background:var(--paper)}.trial-signup-progress .selected{background:var(--plum);color:#fff}.trial-signup-actions{display:flex;gap:10px;margin:20px 0}.trial-signup-form [hidden]{display:none!important}.trial-signup-form input:disabled{opacity:1}
+
+/* Review forms need a full card width on phones, unlike the photo gallery. */
+.collection-import-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:20px}
+.collection-import-grid .dress-card{min-width:0;overflow-wrap:anywhere}
+.collection-import-grid input,.collection-import-grid textarea{min-width:0;max-width:100%}
+.collection-import-grid [data-import-photo][hidden]{display:none}
