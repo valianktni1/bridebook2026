@@ -58,7 +58,14 @@ def render(request,template,**context):
  scoped=getattr(request.state,'portal_shop',None)
  if scoped and 'shop' not in context:context['shop']=scoped
  shop=context.get('shop');root=workspace_root(request,shop) if shop else '/shop'
- return HTMLResponse(env.get_template(template).render(request=request,user=u,csrf=token,base=BASE,version='1.3.0',public_layout=template in ('auth.html','book.html'),shop_root=root,shop_workspace=template in ('shop.html','studio.html','brief.html'),account_url=root+'/account' if u and u['role'] in ('owner','staff') else '/account',logout_url=root+'/logout' if u and u['role'] in ('owner','staff') else '/logout',**context))
+ from .branding import context as brand_context
+ from .onboarding import progress
+ context.update(brand={},brand_css='',brand_colour='#563b50')
+ if shop:
+  with connect() as c:
+   context.update(brand_context(c,shop))
+   if u and u['role'] in ('owner','admin'):context.setdefault('setup_progress',progress(c,shop))
+ return HTMLResponse(env.get_template(template).render(request=request,user=u,csrf=token,base=BASE,version='1.4.0',public_layout=template in ('auth.html','book.html'),shop_root=root,shop_workspace=template in ('shop.html','studio.html','brief.html','onboarding.html'),account_url=root+'/account' if u and u['role'] in ('owner','staff') else '/account',logout_url=root+'/logout' if u and u['role'] in ('owner','staff') else '/logout',**context))
 def require_admin(request):
  if not current(request) or current(request)['role']!='admin':raise HTTPException(403,'Administrator access is required.')
 def shop_for(request,c,ident=None):
@@ -78,6 +85,7 @@ async def form(request):
  origin=request.headers.get('origin')
  # Browsers can send Origin: null on navigation with no-referrer; the verified CSRF token remains mandatory.
  if origin and origin!='null' and origin!=BASE and origin!=str(request.base_url).rstrip('/'):raise HTTPException(403,'This form must be submitted from Bridebook.')
+ request.state.return_setup=d.get('return_setup','')
  request.state.return_query={k:text(d.get('return_'+k),100) for k in ('date','view','staff','status','room','type') if d.get('return_'+k)}
  return d
 @app.middleware('http')
@@ -144,7 +152,7 @@ async def http_error(request,exc):
 @app.get('/health')
 def health():
  with connect() as c:c.execute('SELECT 1').fetchone()
- return {'status':'ok','version':'1.3.0'}
+ return {'status':'ok','version':'1.4.0'}
 @app.get('/')
 def index(request:Request):
  with connect() as c:ready=c.execute("SELECT 1 FROM users WHERE role='admin'").fetchone()
@@ -186,7 +194,9 @@ async def login(request:Request):
  u=matches[0];raw=secrets.token_urlsafe(32)
  with transaction() as c:
   c.execute('DELETE FROM sessions WHERE expires<?',(now(),));c.execute('INSERT INTO sessions VALUES(?,?,?,?)',(digest(raw),u['id'],secrets.token_urlsafe(32),now()+7*86400));c.execute('DELETE FROM limits WHERE key=?',('login:'+address,));audit(c,u,'Signed in')
- r=redirect(home(u));name=shop_cookie({'id':u['shop_id']}) if u['role'] in ('owner','staff') else 'bb_session';r.set_cookie(name,raw,max_age=7*86400,httponly=True,secure=COOKIE_SECURE,samesite='lax',path='/shop' if name!='bb_session' else '/');return r
+ from .onboarding import destination
+ with connect() as c:target=destination(c,u)
+ r=redirect(target);name=shop_cookie({'id':u['shop_id']}) if u['role'] in ('owner','staff') else 'bb_session';r.set_cookie(name,raw,max_age=7*86400,httponly=True,secure=COOKIE_SECURE,samesite='lax',path='/shop' if name!='bb_session' else '/');return r
 @app.post('/logout')
 async def logout(request:Request):
  await form(request)
@@ -406,6 +416,9 @@ def shop_page(request:Request):
  from .studio import workspace
  return workspace(request)
 def shop_url(request,shop,tab='diary',notice='Saved'):
+ if getattr(request.state,'return_setup',''):
+  from .onboarding import KEYS
+  if request.state.return_setup in KEYS:return workspace_root(request,shop)+'/onboarding?step='+request.state.return_setup+'&notice='+quote(notice)
  url=workspace_root(request,shop)+'?tab='+tab+'&notice='+quote(notice)
  for key,value in getattr(request.state,'return_query',{}).items():
   if key=='date':
@@ -731,3 +744,8 @@ async def admin_reassign(request:Request):
 
 from .journey import router as journey_router
 app.include_router(journey_router)
+
+from .branding import router as branding_router
+from .onboarding import router as onboarding_router
+app.include_router(branding_router)
+app.include_router(onboarding_router)
