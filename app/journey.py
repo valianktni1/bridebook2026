@@ -41,7 +41,7 @@ def daily_actions(c,shop,root):
  for o in c.execute("SELECT o.*,u.name FROM bridal_orders o JOIN users u ON u.id=o.bride_id WHERE o.shop_id=? AND o.stage NOT IN ('Collected','Cancelled') ORDER BY o.expected",(sid,)):
   if o['expected'] and o['expected']<=tomorrow and o['stage'] in ('Ordered','Awaiting arrival'):add('Check gown arrival',o['name']+' · expected '+o['expected'],'?tab=brides&bride='+o['bride_id'])
   if o['balance_due'] and o['balance_due']<=day and o['total']>o['paid']:add('Balance needs attention',o['name']+' · '+core.env.filters['pounds'](o['total']-o['paid']),'?tab=brides&bride='+o['bride_id'])
- failed=c.execute("SELECT count(*) FROM outbox WHERE shop_id=? AND status='failed' AND category NOT IN ('billing','account')",(sid,)).fetchone()[0]
+ failed=c.execute("SELECT count(*) FROM outbox WHERE shop_id=? AND status='failed' AND category NOT IN ('billing','account','trial','trial-checkin','trial-verify')",(sid,)).fetchone()[0]
  if failed:add('Check failed emails',str(failed)+' messages need attention','?tab=messages')
  return actions
 
@@ -123,6 +123,8 @@ def workflow_tick(c):
  for o in c.execute("SELECT id FROM waitlist_offers WHERE status!='offered'"):
   c.execute("UPDATE outbox SET status='cancelled' WHERE category=? AND status IN ('queued','failed')",('wait-offer:'+o['id'],))
  for b in c.execute("SELECT u.*,s.name AS shop_name FROM users u JOIN shops s ON s.id=u.shop_id WHERE u.role='bride' AND u.active=1 AND s.active=1"):
+  from .trials import blocked
+  if blocked(c,b['shop_id']):continue
   p=profile(c,b['id']);day=p.get('followup_date')
   if not preferences(c,b['shop_id'])['followup_email'] or not day or day>today().isoformat() or p.get('followup_done'):continue
   key='followup:'+b['id']+':'+day

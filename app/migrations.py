@@ -58,7 +58,7 @@ def migrate_v3(connect,data):
   c.execute('PRAGMA user_version=3')
 
 
-def migrate(connect,data):
+def migrate_v4(connect,data):
  migrate_v3(connect,data)
  with connect() as c:
   version=c.execute('PRAGMA user_version').fetchone()[0]
@@ -81,3 +81,22 @@ def migrate(connect,data):
   c.execute("CREATE TABLE IF NOT EXISTS waitlist_offers(id TEXT PRIMARY KEY,shop_id TEXT NOT NULL REFERENCES shops(id),wait_id TEXT NOT NULL REFERENCES waitlist(id),source_visit TEXT NOT NULL REFERENCES appointments(id),created INTEGER NOT NULL,expires INTEGER NOT NULL,status TEXT NOT NULL)")
   c.execute('CREATE INDEX IF NOT EXISTS orders_shop ON bridal_orders(shop_id)')
   c.execute('PRAGMA user_version=4')
+
+
+def migrate(connect,data):
+ migrate_v4(connect,data)
+ with connect() as c:
+  version=c.execute('PRAGMA user_version').fetchone()[0]
+  if version>=5:return
+  used=c.execute('SELECT count(*) FROM users').fetchone()[0]>0
+ if used:
+  target=data/'backups'/f'schema-v{version}-before-v5-{time.time_ns()}.sqlite3'
+  fd=os.open(target,os.O_CREAT|os.O_EXCL|os.O_WRONLY,0o600);os.close(fd)
+  source=connect();dest=sqlite3.connect(target)
+  try:source.backup(dest)
+  finally:source.close();dest.close()
+ with connect() as c:
+  c.execute('BEGIN IMMEDIATE')
+  c.execute("CREATE TABLE IF NOT EXISTS boutique_trials(shop_id TEXT PRIMARY KEY REFERENCES shops(id),email TEXT UNIQUE NOT NULL,started INTEGER NOT NULL,expires INTEGER NOT NULL,state TEXT NOT NULL DEFAULT 'trial' CHECK(state IN ('trial','active','paused')),reminded INTEGER NOT NULL DEFAULT 0,requested INTEGER NOT NULL DEFAULT 0,monthly INTEGER NOT NULL DEFAULT 2000,updated INTEGER NOT NULL)")
+  c.execute('CREATE INDEX IF NOT EXISTS trial_expiry ON boutique_trials(state,expires)')
+  c.execute('PRAGMA user_version=5')

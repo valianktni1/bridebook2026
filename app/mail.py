@@ -19,7 +19,8 @@ def invoice_pdf(row):
  pdf.save();return b.getvalue()
 def deliver(row,config):
  msg=EmailMessage();sender='Ivory Digital';reply=None
- if row['shop_id'] and row['category'] not in ('billing','account'):
+ if row['category'].startswith('trial'):reply='sales@ivorydigital.uk'
+ if row['shop_id'] and row['category'] not in ('billing','account','trial','trial-checkin','trial-verify'):
   with connect() as c:shop=c.execute('SELECT name,email FROM shops WHERE id=?',(row['shop_id'],)).fetchone()
   if shop:sender=shop['name'].replace('\r',' ').replace('\n',' ')+' via Ivory Digital';reply=shop['email']
  msg['From']=formataddr((sender,config['from_email']))
@@ -49,6 +50,8 @@ def tick():
    remaining=dt.timestamp()-now()
    if 0<remaining<=a['reminder_hours']*3600:
     queue(c,a['email'],'Your bridal visit is coming up',f"A reminder of your confirmed visit on {a['date']} at {a['time']} (UK time). Your details: {BASE}/login",a['shop_id'],a['bride_id'],appointment=a['id'],category='reminder');c.execute('UPDATE appointments SET reminded=1 WHERE id=?',(a['id'],))
+  from .trials import tick as trial_tick
+  trial_tick(c)
   from .journey import workflow_tick
   workflow_tick(c)
   conf=settings(c,'smtp',{})

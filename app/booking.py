@@ -24,6 +24,8 @@ def local_visit(day,time_):
 def guest_limit(t,day):return t['guests']+(t['sunday_extra'] if date.fromisoformat(day).weekday()==6 else 0)
 def exclusive_visit(shop,t,day):return bool(t['exclusive'] or date.fromisoformat(day).weekday() in json.loads(shop['exclusive_days']))
 def available(c,shop,type_id,day,time_,staff_id='any',exclude='',duration=None):
+ from .trials import blocked
+ if blocked(c,shop['id']):return []
  t=c.execute('SELECT * FROM types WHERE id=? AND shop_id=?',(type_id,shop['id'])).fetchone()
  length=duration if duration is not None else t['duration'] if t else 0
  if not t or not shop['active'] or not t['active'] and not exclude:return []
@@ -58,6 +60,8 @@ def booking_values(c,shop,d,exclude='',bride_id=None):
  sid,room=choices[0];return t,sid,room,g
 
 def create_booking(c,shop,d,bride=None,actor=None):
+ from .trials import writable
+ writable(c,shop['id'])
  from .profiles import save_profile,checked_dresses
  t,sid,room,g=booking_values(c,shop,d)
  if actor is None and not t['public']:raise ValueError('Please contact the boutique to request this visit type.')

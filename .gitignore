@@ -12,3 +12,6 @@ bootstrap-token.txt
 *.pem
 *.p12
 .env.*
+
+node_modules/
+sales-demo/source/dist/
