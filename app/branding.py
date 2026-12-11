@@ -65,9 +65,16 @@ async def save_brand(request:Request):
     (core.DATA/'uploads'/filename).write_bytes(data);brand['logo']=filename
    elif d.get('remove_logo')=='on':brand.pop('logo',None)
    put(c,'brand:'+shop['id'],brand);audit(c,core.current(request),'Updated boutique logo and brand colours',shop['id'])
+   if d.get('continue_setup')=='brand':
+    from .onboarding import progress
+    state=progress(c,shop);state['done']=list(dict.fromkeys([*state['done'],'brand']));state['deferred']=False
+    put(c,'onboarding:'+shop['id'],state)
+    audit(c,core.current(request),'Reviewed boutique setup: brand',shop['id'])
  except Exception:
   if filename:(core.DATA/'uploads'/filename).unlink(missing_ok=True)
   raise
+ if d.get('continue_setup')=='brand':
+  return core.redirect(core.workspace_root(request,shop)+'/onboarding?step=details&notice=Your+logo+and+colours+are+saved')
  return core.redirect(core.shop_url(request,shop,'settings','Your boutique branding is saved'))
 @router.get('/brand/{slug}/logo')
 def logo(request:Request,slug:str):

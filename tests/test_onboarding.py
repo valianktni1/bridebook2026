@@ -76,3 +76,38 @@ def test_brand_logo_is_part_of_verified_recovery(service):
  (path/'uploads'/filename).unlink()
  import pytest
  with pytest.raises(ValueError,match='missing a boutique logo'):backups.inspect_restored(path)
+
+def test_rendered_signup_logo_form_saves_and_advances_without_losing_progress(service):
+ from html.parser import HTMLParser
+ from test_trials import signup
+ class BrandForm(HTMLParser):
+  def __init__(self):super().__init__();self.inside=False;self.values={};self.action=None
+  def handle_starttag(self,tag,attrs):
+   attrs=dict(attrs)
+   if tag=='form' and 'data-brand-form' in attrs:self.inside=True;self.action=attrs['action']
+   if self.inside and tag=='input' and attrs.get('name') and attrs.get('type') not in ('file','checkbox'):
+    self.values[attrs['name']]=attrs.get('value','')
+  def handle_endtag(self,tag):
+   if tag=='form':self.inside=False
+ c,path=service
+ result=signup(c);root=result.headers['location'].removesuffix('/onboarding')
+ page=c.get(result.headers['location']);assert 'trial-banner' not in page.text
+ form=BrandForm();form.feed(page.text);assert form.values['continue_setup']=='brand'
+ image=io.BytesIO();Image.new('RGBA',(180,80),(166,45,102,255)).save(image,'PNG')
+ response=c.post(form.action,data={**form.values,'colour':'#a62d66'},files={'logo':('logo.png',image.getvalue(),'image/png')},follow_redirects=False)
+ assert response.status_code==303 and root+'/onboarding?step=details' in response.headers['location']
+ next_page=c.get(response.headers['location']);assert '1 of 8 steps reviewed' in next_page.text and 'trial-banner' not in next_page.text
+ with store.connect() as db:
+  shop=db.execute('SELECT * FROM shops WHERE slug=?',(root.split('/')[-1],)).fetchone()
+  assert onboarding.progress(db,shop)['done']==['brand']
+  brand=branding.identity(db,shop['id']);assert brand['colour']=='#a62d66' and (path/'uploads'/brand['logo']).exists()
+ assert c.get('/brand/'+shop['slug']+'/logo').status_code==200
+ # Ordinary settings saves keep their existing behavior and do not advance setup.
+ assert send(c,root+'/brand',{'colour':'#456b59'},root+'?tab=settings').headers['location'].startswith(root+'?tab=settings')
+ for step in onboarding.KEYS[1:]:
+  result=send(c,root+'/onboarding',{'step':step,'reviewed':'on'},root+'/onboarding?step='+step)
+  assert result.status_code==303
+ assert 'trial-banner' in c.get(root).text
+ assert 'trial-banner' not in c.get(root+'/onboarding').text
+ c.post(root+'/logout',data={'csrf':csrf(c.get(root))})
+ assert 'trial-banner' not in c.get(root).text
