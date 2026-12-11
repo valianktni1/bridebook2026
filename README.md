@@ -1,6 +1,6 @@
 # Ivory Bridal · Bridebook 2026
 
-Self-hosted bridal appointments service for Ivory Digital. Current app version: **1.2.0**.
+Self-hosted bridal appointments service for Ivory Digital. Current app version: **1.3.0**.
 
 Read [START-HERE.md](START-HERE.md) for the complete TrueNAS/Dockge installation.
 
@@ -14,7 +14,7 @@ git pull --ff-only origin main &&
 bash scripts/update-truenas.sh
 ```
 
-This builds the image while the old app stays online, keeps the previous image, takes a consistent full private backup, recreates the app and checks that `/health` reports **1.2.0**. It preserves the client dataset, passwords and encrypted SMTP configuration. Existing Dockge YAML/image tag `bridebook2026:1.0.0` stays compatible. No new setup password or dataset is required.
+This builds the image while the old app stays online, keeps the previous image, takes a consistent full private backup, recreates the app and checks that `/health` reports **1.3.0**. It preserves the client dataset, passwords and encrypted SMTP configuration. Existing Dockge YAML/image tag `bridebook2026:1.0.0` stays compatible. No new setup password or dataset is required.
 
 The command uses the supplied `compose.yaml`. If you customised your Dockge settings, pass your actual host Compose file as the script's first argument instead: `bash scripts/update-truenas.sh /absolute/path/to/compose.yaml`. Local source changes stop the update for review. Keep private backups private.
 
@@ -22,9 +22,9 @@ See [FEATURE-COVERAGE.md](FEATURE-COVERAGE.md) for what is included and its boun
 
 ## Staff availability and operations
 
-Version 1.2.0 adds individual shifts, weekly days off, lunch breaks, holidays and partial-day absences. Booking availability and the day planner respect them. A conflicting existing visit must be moved first. Platform admin and owner controls prevent disabling a booked stylist or removing the last active owner. Upcoming visits can be handed over atomically to another available stylist, with email notices.
+Version 1.3.0 adds individual shifts, weekly days off, lunch breaks, holidays and partial-day absences. Booking availability and the day planner respect them. A conflicting existing visit must be moved first. Platform admin and owner controls prevent disabling a booked stylist or removing the last active owner. Upcoming visits can be handed over atomically to another available stylist, with email notices.
 
-CSV exports include complete bride preferences, preparation and shortlists. System & backups now controls verified daily backups and isolated recovery checks. Defaults: 03:00 UK time, 14 daily copies. The updater verifies a fresh restored copy on the NAS after checking app version 1.2.0.
+CSV exports include complete bride preferences, preparation and shortlists. System & backups now controls verified daily backups and isolated recovery checks. Defaults: 03:00 UK time, 14 daily copies. The updater verifies a fresh restored copy on the NAS after checking app version 1.3.0.
 
 Read [TEST-TOMORROW.md](TEST-TOMORROW.md) for Mark’s test checklist and [RECOVERY.md](RECOVERY.md) for scheduling, verification and disaster recovery.
 
@@ -54,3 +54,11 @@ See [VALIDATION.md](VALIDATION.md) for checks and deployment limitations.
 - Admin management of a boutique: `/admin/shops/SHOP-CODE`
 
 Shop sign-in never reuses the platform administrator session. Each shop keeps an independent session; admin and shop logins can coexist in one browser. The original Dockge image tag is retained for deployment compatibility. See START-HERE.md for the update command.
+
+## Refresh the public appointments demonstration
+
+After pulling this release, run `bash scripts/publish-sales-demo.sh` from the source directory on TrueNAS. This updates the original `/appointmentdemo/` link inside your existing `leadwebsites` container, retains the old HTML privately in that service’s config dataset and preserves its admin entry and view counts. It does not delete any demo or change either Serena demo.
+
+The refreshed sample has clearer boutique-owner context, direct contact links, a three-step booking, bride-area preview, gown order tracking, richer sample records and a daily action queue. Message automation is simulated and labelled. The working app uses its configured email service.
+
+A few page views cannot establish a conversion problem. The previous page mixed a sample staff dashboard with a storage warning and no direct enquiry route. This release addresses those observable obstacles; it does not invent a price or claim a conversion increase.

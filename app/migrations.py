@@ -38,7 +38,7 @@ def migrate_v2(connect,data):
  finally:c.close()
 
 
-def migrate(connect,data):
+def migrate_v3(connect,data):
  migrate_v2(connect,data)
  with connect() as c:
   version=c.execute('PRAGMA user_version').fetchone()[0]
@@ -56,3 +56,28 @@ def migrate(connect,data):
   c.execute("CREATE TABLE IF NOT EXISTS staff_time_off(id TEXT PRIMARY KEY,shop_id TEXT NOT NULL REFERENCES shops(id),user_id TEXT NOT NULL REFERENCES users(id),from_date TEXT NOT NULL,to_date TEXT NOT NULL,from_time TEXT NOT NULL,to_time TEXT NOT NULL,all_day INTEGER NOT NULL DEFAULT 1,reason TEXT NOT NULL DEFAULT '')")
   c.execute('CREATE INDEX IF NOT EXISTS staff_off_dates ON staff_time_off(shop_id,user_id,from_date,to_date)')
   c.execute('PRAGMA user_version=3')
+
+
+def migrate(connect,data):
+ migrate_v3(connect,data)
+ with connect() as c:
+  version=c.execute('PRAGMA user_version').fetchone()[0]
+  if version>=4:return
+  used=c.execute('SELECT count(*) FROM users').fetchone()[0]>0
+ if used:
+  target=data/'backups'/f'schema-v{version}-before-v4-{time.time_ns()}.sqlite3'
+  fd=os.open(target,os.O_CREAT|os.O_EXCL|os.O_WRONLY,0o600);os.close(fd)
+  source=connect();dest=sqlite3.connect(target)
+  try:source.backup(dest)
+  finally:source.close();dest.close()
+ with connect() as c:
+  c.execute('BEGIN IMMEDIATE')
+  additions={'appointments':{'attendance_confirmed':'INTEGER NOT NULL DEFAULT 0'},'dresses':{'colour':"TEXT NOT NULL DEFAULT ''",'location':"TEXT NOT NULL DEFAULT ''",'stock_kind':"TEXT NOT NULL DEFAULT 'Made to order'",'unavailable_from':"TEXT NOT NULL DEFAULT ''",'unavailable_until':"TEXT NOT NULL DEFAULT ''"}}
+  for table,columns in additions.items():
+   existing={r[1] for r in c.execute('PRAGMA table_info('+table+')')}
+   for name,declaration in columns.items():
+    if name not in existing:c.execute(f'ALTER TABLE {table} ADD COLUMN {name} {declaration}')
+  c.execute("CREATE TABLE IF NOT EXISTS bridal_orders(bride_id TEXT PRIMARY KEY REFERENCES users(id),shop_id TEXT NOT NULL REFERENCES shops(id),dress_id TEXT NOT NULL DEFAULT '',stage TEXT NOT NULL,reference TEXT NOT NULL DEFAULT '',size TEXT NOT NULL DEFAULT '',colour TEXT NOT NULL DEFAULT '',expected TEXT NOT NULL DEFAULT '',fitting TEXT NOT NULL DEFAULT '',collection TEXT NOT NULL DEFAULT '',total INTEGER NOT NULL DEFAULT 0,paid INTEGER NOT NULL DEFAULT 0,balance_due TEXT NOT NULL DEFAULT '',notes TEXT NOT NULL DEFAULT '',updated INTEGER NOT NULL,revision INTEGER NOT NULL DEFAULT 1)")
+  c.execute("CREATE TABLE IF NOT EXISTS waitlist_offers(id TEXT PRIMARY KEY,shop_id TEXT NOT NULL REFERENCES shops(id),wait_id TEXT NOT NULL REFERENCES waitlist(id),source_visit TEXT NOT NULL REFERENCES appointments(id),created INTEGER NOT NULL,expires INTEGER NOT NULL,status TEXT NOT NULL)")
+  c.execute('CREATE INDEX IF NOT EXISTS orders_shop ON bridal_orders(shop_id)')
+  c.execute('PRAGMA user_version=4')

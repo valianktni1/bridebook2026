@@ -27,7 +27,9 @@ def workspace(request):
    member['working']=schedules.get(member['id'],json.loads(shop['hours']));member['inherits_hours']=member['id'] not in schedules
    member['time_off']=[o for o in time_off if o['user_id']==member['id']]
   types=[dict(r) for r in c.execute('SELECT * FROM types WHERE shop_id=? ORDER BY name',(sid,))]
-  dresses=[dict(r) for r in c.execute('SELECT * FROM dresses WHERE shop_id=? ORDER BY active DESC,name',(sid,))]
+  from .journey import daily_actions,preferences,order_for,ORDER_STAGES,gown_info
+  dresses=[gown_info(r,selected) for r in c.execute('SELECT * FROM dresses WHERE shop_id=? ORDER BY active DESC,name',(sid,))]
+  workflow=preferences(c,sid);actions=daily_actions(c,shop,core.workspace_root(request,shop))
   brides=[dict(r) for r in c.execute("SELECT * FROM users WHERE shop_id=? AND role='bride' ORDER BY name",(sid,))]
   profiles={b['id']:profile(c,b['id']) for b in brides}
   for b in brides:b['profile']=profiles[b['id']]
@@ -67,7 +69,8 @@ def workspace(request):
    prefill.update(type_id=w['type_id'],guests=w['guests'])
   if prefill['bride_id'] and not any(b['id']==prefill['bride_id'] for b in brides):raise HTTPException(404,'Bride not found.')
   smtp_ready=bool(settings(c,'smtp',{}).get('enabled'))
- return core.render(request,'studio.html',shop=shop,tab=tab,selected=selected,view=plan['view'],plan=plan,appointments=appointments,brides=brides,bride_detail=bride_detail,team=team,types=types,dresses=dresses,favourites=favourites,waitlist=waitlist,closures=closures,hours=json.loads(shop['hours']),invoices=invoices,messages=messages,activity=activity,stats=stats,today_apps=today_apps,next_visit=next_visit,week_counts=week_counts,visit=visit,visit_dresses=visit_dresses,wait_matches=wait_matches,editing=chosen,prefill=prefill,statuses=STATUS,sources=SOURCES,journeys=JOURNEYS,prep_labels=PREP,staff_filter=staff,status_filter=status,room_filter=room,type_filter=kind,q=q,today=today().isoformat(),maxdate=(today()+timedelta(days=365)).isoformat(),smtp_ready=smtp_ready,notice=request.query_params.get('notice',''))
+  gown_order=order_for(c,sid,bride_detail['id']) if bride_detail else None
+ return core.render(request,'studio.html',workflow=workflow,actions=actions,gown_order=gown_order,order_stages=ORDER_STAGES,shop=shop,tab=tab,selected=selected,view=plan['view'],plan=plan,appointments=appointments,brides=brides,bride_detail=bride_detail,team=team,types=types,dresses=dresses,favourites=favourites,waitlist=waitlist,closures=closures,hours=json.loads(shop['hours']),invoices=invoices,messages=messages,activity=activity,stats=stats,today_apps=today_apps,next_visit=next_visit,week_counts=week_counts,visit=visit,visit_dresses=visit_dresses,wait_matches=wait_matches,editing=chosen,prefill=prefill,statuses=STATUS,sources=SOURCES,journeys=JOURNEYS,prep_labels=PREP,staff_filter=staff,status_filter=status,room_filter=room,type_filter=kind,q=q,today=today().isoformat(),maxdate=(today()+timedelta(days=365)).isoformat(),smtp_ready=smtp_ready,notice=request.query_params.get('notice',''))
 
 async def profile_save(request:Request):
  d=await core.form(request)
