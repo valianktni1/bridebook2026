@@ -47,7 +47,7 @@ PY
 echo 'Starting the updated app. Existing accounts, SMTP settings and shop data are kept.'
 docker compose -p bridebook2026 -f "$COMPOSE_FILE" up -d --no-deps --force-recreate app
 for attempt in $(seq 1 30); do
- if docker exec "$CONTAINER" python -c "import json,urllib.request; d=json.load(urllib.request.urlopen('http://127.0.0.1:8000/health',timeout=3)); assert d['status']=='ok' and d['version']=='1.5.0'; print('Healthy: Ivory Bridal '+d['version'])" 2>/dev/null; then
+ if docker exec "$CONTAINER" python -c "import json,urllib.request; d=json.load(urllib.request.urlopen('http://127.0.0.1:8000/health',timeout=3)); assert d['status']=='ok' and d['version']=='1.6.0'; print('Healthy: Ivory Bridal '+d['version'])" 2>/dev/null; then
   echo 'Verifying recovery from a fresh backup on this NAS…'
   if ! docker exec "$CONTAINER" python -m app.backups check; then
    echo 'The app is healthy, but its isolated recovery check failed. Live data was not restored or replaced. Open System & backups and check disk space/permissions.' >&2

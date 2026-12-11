@@ -95,3 +95,12 @@ def test_setup_field_errors_are_specific_and_transactional(service):
  assert get_shop()['name']!='Unsaved boutique'
  result=c.post(ROOT+'/brand',data={'csrf':csrf(page),'colour':'notacolour','return_setup':'brand'},headers={'Accept':'application/json'})
  assert result.status_code==400 and result.json()['field']=='colour'
+
+
+def test_local_logo_preview_is_allowed_without_relaxing_script_policy(service):
+ c,_=service
+ page=c.get(ROOT+'/onboarding?step=brand')
+ policy=page.headers['content-security-policy']
+ assert "img-src 'self' data: blob:" in policy
+ assert "script-src 'self'" in policy and "script-src 'self' 'unsafe-inline'" not in policy
+ assert page.headers['x-frame-options']=='DENY'

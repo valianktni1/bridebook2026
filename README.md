@@ -1,6 +1,6 @@
 # Ivory Bridal · Bridebook 2026
 
-Self-hosted bridal appointments service for Ivory Digital. Current app version: **1.5.0**.
+Self-hosted bridal appointments service for Ivory Digital. Current app version: **1.6.0**.
 
 Read [START-HERE.md](START-HERE.md) for the complete TrueNAS/Dockge installation.
 
@@ -14,7 +14,7 @@ git pull --ff-only origin main &&
 bash scripts/update-truenas.sh
 ```
 
-This builds the image while the old app stays online, keeps the previous image, takes a consistent full private backup, recreates the app and checks that `/health` reports **1.5.0**. It preserves the client dataset, passwords and encrypted SMTP configuration. Existing Dockge YAML/image tag `bridebook2026:1.0.0` stays compatible. No new setup password or dataset is required.
+This builds the image while the old app stays online, keeps the previous image, takes a consistent full private backup, recreates the app and checks that `/health` reports **1.6.0**. It preserves the client dataset, passwords and encrypted SMTP configuration. Existing Dockge YAML/image tag `bridebook2026:1.0.0` stays compatible. No new setup password or dataset is required.
 
 The command uses the supplied `compose.yaml`. If you customised your Dockge settings, pass your actual host Compose file as the script's first argument instead: `bash scripts/update-truenas.sh /absolute/path/to/compose.yaml`. Local source changes stop the update for review. Keep private backups private.
 
@@ -24,7 +24,7 @@ See [FEATURE-COVERAGE.md](FEATURE-COVERAGE.md) for what is included and its boun
 
 Version 1.3.0 adds individual shifts, weekly days off, lunch breaks, holidays and partial-day absences. Booking availability and the day planner respect them. A conflicting existing visit must be moved first. Platform admin and owner controls prevent disabling a booked stylist or removing the last active owner. Upcoming visits can be handed over atomically to another available stylist, with email notices.
 
-CSV exports include complete bride preferences, preparation and shortlists. System & backups now controls verified daily backups and isolated recovery checks. Defaults: 03:00 UK time, 14 daily copies. The updater verifies a fresh restored copy on the NAS after checking app version 1.5.0.
+CSV exports include complete bride preferences, preparation and shortlists. System & backups now controls verified daily backups and isolated recovery checks. Defaults: 03:00 UK time, 14 daily copies. The updater verifies a fresh restored copy on the NAS after checking app version 1.6.0.
 
 Read [TEST-TOMORROW.md](TEST-TOMORROW.md) for Mark’s test checklist and [RECOVERY.md](RECOVERY.md) for scheduling, verification and disaster recovery.
 
@@ -85,7 +85,7 @@ Owners can request continuation once from My trial & continuation, with an optio
 
 Expiry is checked on every write and inside booking creation, not just by a scheduled task. Expired/paused owners can still sign in, view/export records, change their password and request continuation. Editing and new online booking are paused; existing appointments are not cancelled or deleted. Public visitors see boutique contact information, not a billing message. Records are retained for review/export; the service does not automatically delete trial data. The normal administrative privacy/deletion process remains available through Mark.
 
-Deployment: `git pull --ff-only origin main && bash scripts/update-truenas.sh && bash scripts/publish-sales-demo.sh`. The demo publisher requires local app version 1.5.0 and a working signup page before replacing the same appointmentdemo HTML. WordPress trial calls to action are prepared as draft page 388 and `sales-demo/website-trial-page.json` for original page 253; publish them only after confirming the public signup URL works through the live reverse proxy.
+Deployment: `git pull --ff-only origin main && bash scripts/update-truenas.sh && bash scripts/publish-sales-demo.sh`. The demo publisher requires local app version 1.6.0 and a working signup page before replacing the same appointmentdemo HTML. WordPress trial calls to action are prepared as draft page 388 and `sales-demo/website-trial-page.json` for original page 253; publish them only after confirming the public signup URL works through the live reverse proxy.
 
 ## Import a boutique's existing collection
 
@@ -104,3 +104,13 @@ Suggested sales copy: **“Already have your dresses on your website? Save setup
 Saving a website address in **Your boutique** now queues the collection search after the settings response has been sent. The owner can continue through visit types, staff and the rest of setup while the reader prepares a preview. Collection setup shows whether the search is running or ready, and links to the results. The import preview can refresh itself when it becomes ready, provided the owner has not started editing its form. Other setup pages never refresh automatically, and typed changes are preserved.
 
 Saving the same website again does not repeat a running/completed search. Changing or clearing the website invalidates the previous job so old results cannot replace the new website's preview. Searches are bounded to three active readers per app process and retain the existing per-boutique scan limit. Busy or interrupted searches show a retry option instead of blocking setup. A container restart does not resume a pending scan; a stale job becomes retryable after 90 seconds. Designers, dresses and photos still require review and confirmation before they are added to the collection.
+
+## Launch polish · 1.6.0
+
+Platform setup, password recovery and password changes return administrators to `/admin`; `/admin/forgot` is separate from boutique recovery. Setup and boutique settings show validation errors on the form, keep entered values and selected files, focus the relevant field where known, and prevent moving on after a failed save with unsaved choices. Local logo previews are permitted by the image policy; script restrictions remain unchanged.
+
+Owners and administrators have **Ready for bookings** in the shop navigation and the final setup steps. Its eight checks cover an activated owner, contact details, hours/rooms, public visit types, recurring staff coverage, a recipient-confirmed test email, owner review of the public form, and an active account/trial. A test email is queued only when explicitly requested. It goes to the boutique contact address and includes a one-use, 24-hour confirmation link. Opening the link alone does not complete the check; the recipient must press Confirm receipt. Provider acceptance alone is not inbox confirmation. Contact or SMTP changes invalidate the email check; booking configuration changes invalidate the form review. Existing public booking links are not disabled by this advisory checklist.
+
+Collection imports now also read semantic dress cards and explicit product data attributes, recognise designer lists in page descriptions, and support singular `/dress/` URLs. Price ranges are left blank for owner review rather than treated as fixed prices. Repeated scans of a large collection page offer the next unimported batch (up to 24 choices at a time; up to 300 readable cards considered from the bounded scan).
+
+This release does not connect automatic subscription collection or a card checkout. Existing invoices and payment records remain manual. Payment provider integration and live billing verification are separate work before automatically charging boutiques.

@@ -1,4 +1,4 @@
-# Ivory Bridal studio release — 1.5.0
+# Ivory Bridal studio release — 1.6.0
 
 The existing public demonstration at https://websites.ivorydigital.uk/appointmentdemo/ is unchanged. This release improves the separate, database-backed service at bridebook.ivorydigital.uk; it does not replace that demonstration or change its Facebook link.
 
@@ -61,3 +61,13 @@ SMS is still not connected; these workflows use the existing configured email se
 - Owner continuation enquiry and administrator trial list/extend/pause/activate controls. Payments are not collected by these controls.
 - Expiry blocks writes and new online bookings while keeping records readable/exportable. Existing appointments and manually created boutiques are preserved. Additive schema v5 includes a private pre-migration snapshot.
 - Trial links are built into the replacement demo at the same slug; website buttons remain staged until production signup has been verified.
+
+## 1.6.0 launch checks and collection imports
+
+- Separate platform recovery flow under `/admin/forgot`, with consistent administrator redirects after setup/reset/password changes.
+- In-place setup/settings validation, field focus, preserved inputs/files, and unsaved-change protection after rejected saves.
+- Eight advisory readiness checks and explicit, one-use inbox confirmation for a boutique test email. A link-scanner GET does not confirm delivery. Configuration changes invalidate the relevant check.
+- Background website collection preparation, owner-reviewed designer/dress/photo imports, duplicate and superseded-job protection, public-address validation, and further batches from large collection pages.
+- Semantic product cards/data attributes, designer-gallery descriptions and singular dress URLs are supported in addition to structured product metadata. Unreadable collections retain manual entry.
+- Mobile/tablet-style widths and desktop layout checks use the actual rendered templates and scripts. These are browser emulations, not physical-device certification.
+- Automated API/transport checks do not replace inbox delivery checks at each shop. Platform payment collection remains unconnected; invoice/payment recording is manual.
