@@ -67,6 +67,9 @@ def render(request,template,**context):
    context['import_website']=settings(c,'collection-site:'+shop['id'],'')
    context['designer_names']=settings(c,'collection-designers:'+shop['id'],[])
    if u and u['role'] in ('owner','admin'):
+    from .collection_import import job_status
+    context['collection_job']=job_status(c,shop['id'])
+   if u and u['role'] in ('owner','admin'):
     from .trials import status as trial_status
     context['trial_info']=trial_status(c,shop['id'])
    if u and u['role'] in ('owner','admin'):context.setdefault('setup_progress',progress(c,shop))
@@ -456,7 +459,7 @@ def owner_only(request):
  if current(request)['role'] not in ('owner','admin'):raise HTTPException(403,'Only the shop owner can change settings or staff access.')
 @app.post('/shop/settings')
 async def shop_settings(request:Request):
- owner_only(request);d=await form(request)
+ owner_only(request);d=await form(request);collection_task=None
  try:rooms=int(d.get('rooms',2));buffer=int(d.get('buffer',15))
  except ValueError:raise ValueError('Enter valid room and buffer numbers.')
  if not 1<=rooms<=20 or not 0<=buffer<=120:raise ValueError('Use 1–20 rooms and a buffer of 0–120 minutes.')
@@ -471,14 +474,20 @@ async def shop_settings(request:Request):
   if not text(d.get('name')):raise ValueError('Add your boutique name.')
   c.execute('UPDATE shops SET name=?,email=?,phone=?,address=?,rooms=?,buffer=?,hours=? WHERE id=?',(text(d.get('name')),email(d.get('email','')),text(d.get('phone'),50),text(d.get('address'),500),rooms,buffer,json.dumps(hours),shop['id']));audit(c,current(request),'Updated boutique hours and details')
   if 'website' in d:
-   from .collection_import import website
-   put(c,'collection-site:'+shop['id'],website(d['website']) if d['website'].strip() else '')
+   from .collection_import import website,enqueue,invalidate
+   previous=settings(c,'collection-site:'+shop['id'],'')
+   site=website(d['website']) if d['website'].strip() else ''
+   put(c,'collection-site:'+shop['id'],site)
+   if site:collection_task=enqueue(c,shop,current(request),site)
+   elif previous:invalidate(c,shop['id'])
   if d.get('advanced_settings'):
    reminder=int(d.get('reminder_hours',24));exclusive_days=[int(x) for x in d['exclusive_days']]
    if reminder not in (0,12,24,48,72) or any(x not in range(7) for x in exclusive_days):raise ValueError('Choose valid reminder timing and exclusive days.')
    c.execute('UPDATE shops SET reminder_hours=?,auto_confirm=?,exclusive_days=?,tagline=? WHERE id=?',(reminder,int(d.get('auto_confirm')=='on'),json.dumps(exclusive_days),text(d.get('tagline')),shop['id']))
    if reminder==0:c.execute("UPDATE outbox SET status='cancelled' WHERE shop_id=? AND category='reminder' AND status='queued'",(shop['id'],))
- return redirect(shop_url(request,shop,'settings','Boutique settings saved. Existing appointments are unchanged.'))
+ notice='Boutique settings saved. We’re looking for your website collection in the background. Carry on with setup.' if collection_task else 'Boutique settings saved. Existing appointments are unchanged.'
+ response=redirect(shop_url(request,shop,'settings',notice));response.background=collection_task
+ return response
 @app.post('/shop/type')
 async def type_save(request:Request):
  owner_only(request);d=await form(request);duration=int(d.get('duration',120));guests=int(d.get('guests',3));name=text(d.get('name'))

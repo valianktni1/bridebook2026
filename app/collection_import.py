@@ -1,5 +1,5 @@
 """Owner-reviewed collection imports from a boutique's public website."""
-import hashlib,http.client,io,ipaddress,json,re,socket,ssl,time,warnings
+import hashlib,http.client,io,ipaddress,json,re,socket,ssl,threading,time,warnings
 from decimal import Decimal,InvalidOperation
 from html import unescape
 from html.parser import HTMLParser
@@ -8,12 +8,14 @@ from urllib.robotparser import RobotFileParser
 from PIL import Image,ImageOps
 from fastapi import APIRouter,Request,HTTPException
 from starlette.concurrency import run_in_threadpool
+from starlette.background import BackgroundTask
 from . import main as core
 from .store import connect,transaction,settings,put,uid,now,audit,limited
 from .booking import text
 router=APIRouter()
 AGENT='IvoryBoutiqueImporter/1.0'
 MAX_ITEMS=24
+SCAN_SLOTS=threading.BoundedSemaphore(3)
 
 def public_address(value):
  ip=ipaddress.ip_address(value)
@@ -209,20 +211,84 @@ def preview(c,sid):
  value=settings(c,'collection-preview:'+sid,{})
  return value if value and now()-value.get('created',0)<3600 else {}
 
+def job_status(c,sid):
+ job=settings(c,'collection-job:'+sid,{})
+ if job.get('state')=='pending' and now()-job.get('created',0)>90:
+  return {**job,'state':'failed','message':'The website search was interrupted or took too long. You can try again from your collection.'}
+ if job.get('state')=='ready':
+  result=preview(c,sid)
+  if result:
+   return {**job,'dresses':len(result['items']),'designers':len(result['designers']),'message':f"Your website preview is ready: {len(result['items'])} possible dresses and {len(result['designers'])} designer names. Check what you would like to add."}
+  return {**job,'state':'idle','message':'You can search another collection page whenever you need.'}
+ return job
+
+def invalidate(c,sid):
+ put(c,'collection-job:'+sid,{'id':uid(),'state':'idle','created':now()})
+ put(c,'collection-preview:'+sid,{})
+
+def run_job(sid,actor_id,url,token):
+ acquired=SCAN_SLOTS.acquire(blocking=False)
+ result=None
+ message='The importer is busy. Please try again in a moment.'
+ try:
+  with connect() as c:
+   job=settings(c,'collection-job:'+sid,{})
+   actor=c.execute('SELECT * FROM users WHERE id=? AND active=1',(actor_id,)).fetchone()
+   if job.get('id')!=token or not actor or actor['role'] not in ('owner','admin') or actor['role']=='owner' and actor['shop_id']!=sid:return
+  if acquired:
+   try:result=scan(url)
+   except Exception:message='We could not finish reading your website. Carry on with setup; you can try a collection page or add dresses manually.'
+ finally:
+  if acquired:SCAN_SLOTS.release()
+ with transaction() as c:
+  current=settings(c,'collection-job:'+sid,{})
+  # A newer website, another scan or a cleared website supersedes this job.
+  if current.get('id')!=token or settings(c,'collection-site:'+sid,'')!=url:return
+  actor=c.execute('SELECT * FROM users WHERE id=? AND active=1',(actor_id,)).fetchone()
+  shop=c.execute('SELECT * FROM shops WHERE id=?',(sid,)).fetchone()
+  if not actor or not shop or actor['role'] not in ('owner','admin') or actor['role']=='owner' and (actor['shop_id']!=sid or not shop['active']):
+   put(c,'collection-job:'+sid,{**current,'state':'failed','message':'The website search stopped because account access changed.'});return
+  if result is not None:
+   put(c,'collection-preview:'+sid,result)
+   put(c,'collection-job:'+sid,{**current,'state':'ready','finished':now()})
+   audit(c,actor,'Prepared background website collection preview',sid)
+  else:put(c,'collection-job:'+sid,{**current,'state':'failed','message':message})
+
+def enqueue(c,shop,actor,url,force=False):
+ """Record the job in the settings transaction; run it after sending the response."""
+ state=job_status(c,shop['id']);same=state.get('website')==url
+ if same and state.get('state')=='pending':return None
+ raw=settings(c,'collection-job:'+shop['id'],{})
+ if not force and same and (raw.get('state')=='ready' or state.get('state') in ('failed','limited') and now()-state.get('created',0)<900):return None
+ if not force and preview(c,shop['id']).get('website')==url:return None
+ if limited(c,'collection-scan:'+shop['id'],4):
+  if force:raise HTTPException(429,'Please wait 15 minutes before scanning again.')
+  put(c,'collection-job:'+shop['id'],{'id':uid(),'state':'limited','website':url,'created':now(),'message':'Your website is saved. Please wait 15 minutes before searching again.'})
+  put(c,'collection-preview:'+shop['id'],{});return None
+ token=uid()
+ put(c,'collection-job:'+shop['id'],{'id':token,'state':'pending','website':url,'created':now(),'message':'We’re looking through your website. Carry on with setup; your collection preview will appear here when it is ready.'})
+ put(c,'collection-preview:'+shop['id'],{})
+ return BackgroundTask(run_job,shop['id'],actor['id'],url,token)
+
+async def status_page(request:Request):
+ shop=scope(request)
+ with connect() as c:state=job_status(c,shop['id'])
+ return core.JSONResponse({'state':state.get('state','idle'),'message':state.get('message',''),'dresses':state.get('dresses',0),'designers':state.get('designers',0)})
+
 async def page(request:Request):
  shop=scope(request)
  with connect() as c:result=preview(c,shop['id']);site=settings(c,'collection-site:'+shop['id'],'');designers=settings(c,'collection-designers:'+shop['id'],[])
- return core.render(request,'collection-import.html',shop=shop,tab='setup' if request.query_params.get('setup')=='1' else 'dresses',import_preview=result,import_website=site,import_designers=designers,import_setup=request.query_params.get('setup')=='1',notice=request.query_params.get('notice',''))
+ return core.render(request,'collection-import.html',shop=shop,tab='setup' if request.query_params.get('setup')=='1' else 'dresses',import_preview=result,import_website=site,import_designers=designers,collection_auto_preview=True,import_setup=request.query_params.get('setup')=='1',notice=request.query_params.get('notice',''))
 
 async def start(request:Request):
  shop=scope(request);d=await core.form(request);url=website(d.get('website'))
  if d.get('permission')!='on':raise ValueError('Confirm this is your boutique website and you have permission to reuse its collection details and photos.')
- with transaction() as c:blocked=limited(c,'collection-scan:'+shop['id'],4)
- if blocked:raise HTTPException(429,'Please wait 15 minutes before scanning again.')
- result=await run_in_threadpool(scan,url)
  with transaction() as c:
-  put(c,'collection-site:'+shop['id'],url);put(c,'collection-preview:'+shop['id'],result);audit(c,core.current(request),'Prepared website collection preview',shop['id'])
- return core.redirect(core.workspace_root(request,shop)+'/collection-import'+('?setup=1' if d.get('setup')=='1' else ''))
+  put(c,'collection-site:'+shop['id'],url)
+  task=enqueue(c,shop,core.current(request),url,force=True)
+ response=core.redirect(core.workspace_root(request,shop)+'/collection-import'+('?setup=1' if d.get('setup')=='1' else ''))
+ response.background=task
+ return response
 
 async def photo(request:Request,item_id:str):
  shop=scope(request)
@@ -301,6 +367,7 @@ async def save(request:Request):
 
 for prefix in ('/shop/{slug}','/admin/shops/{slug}'):
  router.add_api_route(prefix+'/collection-import',page,methods=['GET'])
+ router.add_api_route(prefix+'/collection-import/status',status_page,methods=['GET'])
  router.add_api_route(prefix+'/collection-import/scan',start,methods=['POST'])
  router.add_api_route(prefix+'/collection-import/save',save,methods=['POST'])
  router.add_api_route(prefix+'/collection-import/photo/{item_id}',photo,methods=['GET'])

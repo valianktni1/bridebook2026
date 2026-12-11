@@ -1,0 +1,8 @@
+{% if collection_job and collection_job.state in ['pending','ready','failed','limited'] %}
+<aside class="panel {{ 'sage' if collection_job.state=='ready' else 'gold' }}" data-collection-job data-status-url="{{ shop_root }}/collection-import/status" data-auto-preview="{{ '1' if collection_auto_preview else '0' }}" data-has-preview="{{ '1' if import_preview else '0' }}" data-state="{{ collection_job.state }}">
+<strong data-collection-title>{{ 'Your website preview is ready' if collection_job.state=='ready' else 'Looking through your website' if collection_job.state=='pending' else 'Your website collection' }}</strong>
+<p data-collection-message role="status">{{ collection_job.message }}</p>
+<a class="button outline" data-collection-review href="{{ shop_root }}/collection-import{{ '?setup=1' if tab=='setup' else '' }}">{{ 'Review what we found' if collection_job.state=='ready' else 'Check website search' if collection_job.state=='pending' else 'Try a collection page' }}</a>
+<p class="help">You can carry on with your other details. Nothing is added to your collection until you check and confirm your choices.</p>
+</aside>
+{% endif %}
