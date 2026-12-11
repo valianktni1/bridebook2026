@@ -44,19 +44,21 @@ def context(c,shop):
  brand=identity(c,shop['id']);colour=brand.get('colour')
  return {'brand':brand,'brand_css':css_tokens(colour) if colour else '', 'brand_colour':colour or DEFAULT}
 async def save_brand(request:Request):
- core.owner_only(request);d=await core.form(request);colour=d.get('colour',DEFAULT);palette(colour)
+ core.owner_only(request);d=await core.form(request);colour=d.get('colour',DEFAULT)
+ try:palette(colour)
+ except ValueError as exc:raise core.FormError(str(exc),'colour')
  if d.get('remove_logo')=='on' and getattr(d.get('logo'),'filename',''):raise ValueError('Choose either a new logo or remove the current logo.')
  data=None;upload=d.get('logo')
  if upload and getattr(upload,'filename',''):
   raw=await upload.read(2*1024*1024+1)
-  if len(raw)>2*1024*1024:raise ValueError('Choose a logo smaller than 2 MB.')
+  if len(raw)>2*1024*1024:raise core.FormError('Choose a logo smaller than 2 MB.','logo')
   try:
    with warnings.catch_warnings():
     warnings.simplefilter('error',Image.DecompressionBombWarning)
     with Image.open(io.BytesIO(raw)) as opened:
      if opened.format not in ('PNG','JPEG','WEBP') or opened.width*opened.height>12000000:raise ValueError()
      im=ImageOps.exif_transpose(opened).convert('RGBA');im.thumbnail((1200,600));out=io.BytesIO();im.save(out,format='PNG');data=out.getvalue()
-  except Exception:raise ValueError('Choose a valid PNG, JPEG or WebP logo under 12 megapixels. SVG files are not supported.')
+  except Exception:raise core.FormError('Choose a valid PNG, JPEG or WebP logo under 12 megapixels. SVG files are not supported.','logo')
  filename=uid()+'.png' if data else None
  try:
   with transaction() as c:

@@ -51,6 +51,8 @@ def workspace_root(request,shop):
 def shop_cookie(shop):return 'bb_shop_'+shop['id']
 LEGACY_SHOP_ACTIONS={'settings','type','team','closure','appointment','appointment-action','bride','dress','waitlist','invoice'}
 def redirect(path):return RedirectResponse(path,status_code=303)
+class FormError(ValueError):
+ def __init__(self,message,field=None):super().__init__(message);self.field=field
 def render(request,template,**context):
  u=current(request);token=request.state.session['csrf'] if u else public_token(request.url.path)
  if u and u['shop_id'] and 'shop' not in context:
@@ -73,7 +75,7 @@ def render(request,template,**context):
     from .trials import status as trial_status
     context['trial_info']=trial_status(c,shop['id'])
    if u and u['role'] in ('owner','admin'):context.setdefault('setup_progress',progress(c,shop))
- return HTMLResponse(env.get_template(template).render(request=request,user=u,csrf=token,base=BASE,version='1.5.0',public_layout=template in ('auth.html','book.html','trial-signup.html','trial-paused.html'),shop_root=root,shop_workspace=template in ('shop.html','studio.html','brief.html','onboarding.html','collection-import.html'),account_url=root+'/account' if u and u['role'] in ('owner','staff') else '/account',logout_url=root+'/logout' if u and u['role'] in ('owner','staff') else '/logout',**context))
+ return HTMLResponse(env.get_template(template).render(request=request,user=u,csrf=token,base=BASE,version='1.5.0',public_layout=template in ('auth.html','book.html','trial-signup.html','trial-paused.html','email-check.html'),shop_root=root,shop_workspace=template in ('shop.html','studio.html','brief.html','onboarding.html','collection-import.html','readiness.html'),account_url=root+'/account' if u and u['role'] in ('owner','staff') else '/account',logout_url=root+'/logout' if u and u['role'] in ('owner','staff') else '/logout',**context))
 def require_admin(request):
  if not current(request) or current(request)['role']!='admin':raise HTTPException(403,'Administrator access is required.')
 def shop_for(request,c,ident=None):
@@ -140,7 +142,7 @@ async def guard(request,call_next):
    if not u and tail not in ('','forgot'):
     return JSONResponse({'detail':'Shop sign-in required'},status_code=401) if tail.startswith('api/') else redirect('/shop/'+request.state.portal_shop['slug'])
   elif path.startswith(('/admin','/shop','/bride','/account','/api')):
-   if not u and path.rstrip('/')!='/admin':return JSONResponse({'detail':'Sign in required'},status_code=401) if path.startswith('/api') else redirect('/admin' if path.startswith('/admin') else '/login')
+   if not u and path.rstrip('/') not in ('/admin','/admin/forgot'):return JSONResponse({'detail':'Sign in required'},status_code=401) if path.startswith('/api') else redirect('/admin' if path.startswith('/admin') else '/login')
    if u and path.startswith('/admin') and u['role']!='admin':return HTMLResponse('Administrator access required',status_code=403)
    if path.startswith('/shop') and u['role'] not in ('admin','owner','staff'):return HTMLResponse('Shop access required',status_code=403)
    if path.startswith('/bride') and u['role']!='bride':return redirect(home(u))
@@ -162,7 +164,7 @@ async def guard(request,call_next):
  return response
 @app.exception_handler(ValueError)
 async def invalid(request,exc):
- if 'application/json' in request.headers.get('accept',''):return JSONResponse({'error':str(exc)},status_code=400)
+ if 'application/json' in request.headers.get('accept',''):return JSONResponse({'error':str(exc),'field':getattr(exc,'field',None)},status_code=400)
  r=render(request,'error.html',error=str(exc));r.status_code=400;return r
 @app.exception_handler(sqlite3.IntegrityError)
 async def duplicate(request,exc):
@@ -183,7 +185,7 @@ def index(request:Request):
 @app.get('/setup')
 def setup_page(request:Request):
  with connect() as c:ready=c.execute("SELECT 1 FROM users WHERE role='admin'").fetchone()
- return redirect('/login') if ready else render(request,'auth.html',mode='setup')
+ return redirect('/admin') if ready else render(request,'auth.html',mode='setup')
 @app.post('/setup')
 async def setup(request:Request):
  d=await form(request);encoded=password_hash(d.get('password',''))
@@ -196,7 +198,7 @@ async def setup(request:Request):
   if not p.exists() or not hmac.compare_digest(d.get('setup_key','').strip().encode(),p.read_text().strip().encode()):raise HTTPException(403,'The setup key is incorrect. Read bootstrap-token.txt on your TrueNAS.')
   ident=uid();c.execute("INSERT INTO users(id,email,name,role,password,created) VALUES(?,?,?,'admin',?,?)",(ident,ADMIN,'Mark · Ivory Digital',encoded,now()));audit(c,None,'Initial administrator created')
  (DATA/'bootstrap-token.txt').unlink(missing_ok=True)
- return redirect('/login?created=1')
+ return redirect('/admin?created=1')
 @app.get('/login')
 def login_page(request:Request):return redirect(home(current(request))) if current(request) else render(request,'auth.html',mode='login')
 @app.post('/admin')
@@ -239,9 +241,11 @@ async def activate(request:Request):
   if not t:raise ValueError('This password link has expired or has already been used. Request another one.')
   activated=c.execute('SELECT * FROM users WHERE id=?',(t['user_id'],)).fetchone()
   c.execute('UPDATE users SET password=? WHERE id=?',(encoded,t['user_id']));c.execute('DELETE FROM tokens WHERE user_id=?',(t['user_id'],));c.execute('DELETE FROM sessions WHERE user_id=?',(t['user_id'],));audit(c,None,'Password set using single-use link')
- return redirect(home(activated)+'?created=1' if activated['role'] in ('owner','staff') else '/login?created=1')
+ return redirect(home(activated)+'?created=1' if activated['role'] in ('owner','staff','admin') else '/login?created=1')
+@app.get('/admin/forgot')
 @app.get('/forgot')
-def forgot_page(request:Request):return render(request,'auth.html',mode='forgot')
+def forgot_page(request:Request):return render(request,'auth.html',mode='forgot',admin_login=request.url.path=='/admin/forgot')
+@app.post('/admin/forgot')
 @app.post('/forgot')
 async def forgot(request:Request):
  d=await form(request)
@@ -249,8 +253,9 @@ async def forgot(request:Request):
   if limited(c,'forgot:'+request.client.host,10):raise HTTPException(429,'Please wait 15 minutes before requesting another link.')
   portal=getattr(request.state,'portal_shop',None) if request.state.shop_portal else None
   users=c.execute("SELECT * FROM users WHERE email=? AND active=1 AND (? IS NULL OR (shop_id=? AND role IN ('owner','staff')))",(text(d.get('email')).lower(),portal['id'] if portal else None,portal['id'] if portal else None)).fetchall()
+  if request.url.path=='/admin/forgot':users=[u for u in users if u['role']=='admin']
   for u in users:queue(c,u['email'],'Set your Bridebook password',f"Use this private link to choose a password. It expires in seven days and works once.\n\n{invite(c,u)}",u['shop_id'],u['id'])
- return render(request,'auth.html',mode='forgot',login_shop=getattr(request.state,'portal_shop',None),notice='If an active account matches, a password link has been queued for email delivery.')
+ return render(request,'auth.html',mode='forgot',admin_login=request.url.path=='/admin/forgot',login_shop=getattr(request.state,'portal_shop',None),notice='If an active account matches, a password link has been queued for email delivery.')
 @app.get('/account')
 def account_page(request:Request):return render(request,'account.html')
 @app.post('/account')
@@ -260,7 +265,7 @@ async def account_save(request:Request):
  if d.get('password')!=d.get('confirm'):raise ValueError('The new passwords must match.')
  encoded=password_hash(d.get('password',''))
  with transaction() as c:c.execute('UPDATE users SET password=? WHERE id=?',(encoded,u['id']));c.execute('DELETE FROM sessions WHERE user_id=?',(u['id'],));audit(c,u,'Changed password and revoked sessions')
- return redirect('/shop/'+request.state.portal_shop['slug'] if request.state.shop_portal else '/login')
+ return redirect('/shop/'+request.state.portal_shop['slug'] if request.state.shop_portal else '/admin' if u['role']=='admin' else '/login')
 @app.get('/admin')
 def admin_page(request:Request):
  if not current(request):return render(request,'auth.html',mode='login',admin_login=True)
@@ -460,23 +465,29 @@ def owner_only(request):
 @app.post('/shop/settings')
 async def shop_settings(request:Request):
  owner_only(request);d=await form(request);collection_task=None
- try:rooms=int(d.get('rooms',2));buffer=int(d.get('buffer',15))
- except ValueError:raise ValueError('Enter valid room and buffer numbers.')
- if not 1<=rooms<=20 or not 0<=buffer<=120:raise ValueError('Use 1–20 rooms and a buffer of 0–120 minutes.')
+ try:rooms=int(d.get('rooms',2))
+ except ValueError:raise FormError('Enter a whole number of fitting rooms.','rooms')
+ try:buffer=int(d.get('buffer',15))
+ except ValueError:raise FormError('Enter a whole number of minutes between visits.','buffer')
+ if not 1<=rooms<=20:raise FormError('Use between 1 and 20 fitting rooms.','rooms')
+ if not 0<=buffer<=120:raise FormError('Use a buffer of 0–120 minutes.','buffer')
  hours=[]
  for i in range(7):
   start=d.get(f'from{i}','09:00');end=d.get(f'to{i}','17:00');open_=d.get(f'open{i}')=='on'
-  if minute(start)>=minute(end) and open_:raise ValueError('Closing time must be later than opening time.')
+  if minute(start)>=minute(end) and open_:raise FormError('Closing time must be later than opening time.',f'to{i}')
   hours.append({'open':open_,'from':start,'to':end})
  with transaction() as c:
   shop=shop_for(request,c,d.get('shop_id'));largest=c.execute("SELECT max(room) FROM appointments WHERE shop_id=? AND date>=? AND status IN ('requested','confirmed')",(shop['id'],today().isoformat())).fetchone()[0] or 1
   if rooms<largest:raise ValueError('Move upcoming appointments out of the rooms you want to remove first.')
-  if not text(d.get('name')):raise ValueError('Add your boutique name.')
+  if not text(d.get('name')):raise FormError('Add your boutique name.','name')
+  try:email(d.get('email',''))
+  except ValueError as exc:raise FormError(str(exc),'email')
   c.execute('UPDATE shops SET name=?,email=?,phone=?,address=?,rooms=?,buffer=?,hours=? WHERE id=?',(text(d.get('name')),email(d.get('email','')),text(d.get('phone'),50),text(d.get('address'),500),rooms,buffer,json.dumps(hours),shop['id']));audit(c,current(request),'Updated boutique hours and details')
   if 'website' in d:
    from .collection_import import website,enqueue,invalidate
    previous=settings(c,'collection-site:'+shop['id'],'')
-   site=website(d['website']) if d['website'].strip() else ''
+   try:site=website(d['website']) if d['website'].strip() else ''
+   except ValueError as exc:raise FormError(str(exc),'website')
    put(c,'collection-site:'+shop['id'],site)
    if site:collection_task=enqueue(c,shop,current(request),site)
    elif previous:invalidate(c,shop['id'])
@@ -573,20 +584,20 @@ async def bride_save(request:Request):
 @app.post('/shop/dress')
 async def dress_save(request:Request):
  d=await form(request);name=text(d.get('name'))
- if not name:raise ValueError('Add a dress name.')
+ if not name:raise FormError('Add a dress name.','name')
  try:price=int(Decimal(d.get('price','0'))*100)
- except (InvalidOperation,ValueError):raise ValueError('Enter a valid dress price.')
- if not 0<=price<=100000000:raise ValueError('Enter a valid dress price.')
+ except (InvalidOperation,ValueError,OverflowError):raise FormError('Enter a valid dress price.','price')
+ if not 0<=price<=100000000:raise FormError('Enter a valid dress price.','price')
  image=None;upload=d.get('image')
  if upload and getattr(upload,'filename',''):
   from PIL import Image,ImageOps
   raw=await upload.read(5*1024*1024+1)
-  if len(raw)>5*1024*1024:raise ValueError('Choose a dress image smaller than 5 MB.')
+  if len(raw)>5*1024*1024:raise FormError('Choose a dress image smaller than 5 MB.','image')
   try:
    im=Image.open(io.BytesIO(raw))
    if im.width*im.height>20000000:raise ValueError()
    im=ImageOps.exif_transpose(im).convert('RGB');im.thumbnail((1600,1600));image=uid()+'.jpg';im.save(DATA/'uploads'/image,quality=85)
-  except Exception:raise ValueError('Choose a valid JPEG, PNG or WebP image under 20 megapixels.')
+  except Exception:raise FormError('Choose a valid JPEG, PNG or WebP image under 20 megapixels.','image')
  with transaction() as c:
   shop=shop_for(request,c,d.get('shop_id'));ident=d.get('id') or uid()
   if d.get('id'):
@@ -792,3 +803,6 @@ app.include_router(trial_router)
 
 from .collection_import import router as collection_import_router
 app.include_router(collection_import_router)
+
+from .readiness import router as readiness_router
+app.include_router(readiness_router)

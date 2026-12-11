@@ -12,3 +12,7 @@
 .collection-import-grid .dress-card{min-width:0;overflow-wrap:anywhere}
 .collection-import-grid input,.collection-import-grid textarea{min-width:0;max-width:100%}
 .collection-import-grid [data-import-photo][hidden]{display:none}
+
+.field-error{display:block;color:#9b2c37;font-size:.9em;margin-top:6px;line-height:1.5}input[aria-invalid="true"],textarea[aria-invalid="true"],select[aria-invalid="true"]{border:2px solid #9b2c37}
+
+.readiness-list{list-style:none;padding:0;display:grid;gap:14px}.readiness-list li{padding:14px;border:1px solid var(--line);border-radius:10px}.readiness-list p{margin:6px 0}

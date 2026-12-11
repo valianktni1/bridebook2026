@@ -85,21 +85,41 @@ def fetch(url,deadline,limit=2*1024*1024,site=None):
 
 class Page(HTMLParser):
  def __init__(self):
-  super().__init__(convert_charrefs=True);self.links=[];self.meta={};self.scripts=[];self.script=None;self.anchor=None;self.heading=None;self.headings=[];self.title='';self.in_title=False
+  super().__init__(convert_charrefs=True);self.links=[];self.meta={};self.scripts=[];self.script=None;self.anchor=None;self.heading=None;self.headings=[];self.title='';self.in_title=False;self.stack=[];self.captures=[]
  def handle_starttag(self,tag,attrs):
   a=dict(attrs)
+  if tag not in ('area','base','br','col','embed','hr','img','input','link','meta','param','source','track','wbr'):self.stack.append(tag)
   if tag=='script':self.script=[] if a.get('type','').lower()=='application/ld+json' else None
-  if tag=='a':self.anchor={'href':a.get('href',''),'text':''}
+  if tag=='a':
+   self.anchor={'href':a.get('href',''),'text':''}
+   for field,attributes in {'name':('data-dress-title','data-product-title'),'designer':('data-dress-designer','data-product-vendor'),'description':('data-dress-desc','data-product-description'),'price_text':('data-dress-price','data-product-price')}.items():
+    value=next((a[key] for key in attributes if a.get(key)),None)
+    if value:self.anchor[field]=clean(value,2000)
   if tag=='meta':self.meta[a.get('property',a.get('name','')).lower()]=a.get('content','')
   if tag=='h1':self.heading=[]
   if tag=='title':self.in_title=True
-  if tag=='img' and self.anchor and not self.anchor['text']:self.anchor['text']=a.get('alt','')
+  if tag=='img' and self.anchor is not None:
+   if not self.anchor.get('image'):self.anchor['image']=a.get('data-src') or a.get('data-lazy-src') or a.get('src','')
+   if not self.anchor['text']:self.anchor['text']=a.get('alt','')
+  if self.anchor is not None and tag not in ('a','img'):
+   classes=a.get('class','').lower();field=None
+   if re.search(r'(?:gown|dress|product)[-_](?:name|title)',classes) or tag in ('h2','h3'):field='name'
+   if re.search(r'(?:designer|brand)',classes):field='designer'
+   if re.search(r'(?:gown-line|description)',classes):field='description'
+   if re.search(r'(?:^|[\s_-])price(?:$|[\s_-])',classes):field='price_text'
+   if field:self.captures.append({'depth':len(self.stack),'field':field,'text':[],'row':self.anchor})
  def handle_data(self,data):
+  for capture in self.captures:capture['text'].append(data)
   if self.script is not None:self.script.append(data)
   if self.anchor is not None:self.anchor['text']+=' '+data
   if self.heading is not None:self.heading.append(data)
   if self.in_title:self.title+=data
  def handle_endtag(self,tag):
+  if tag in self.stack:
+   last=len(self.stack)-1-self.stack[::-1].index(tag);self.stack=self.stack[:last]
+   completed=[c for c in self.captures if c['depth']>len(self.stack)]
+   for capture in completed:capture['row'][capture['field']]=clean(' '.join(capture['text']),2000)
+   self.captures=[c for c in self.captures if c not in completed]
   if tag=='script' and self.script is not None:
    try:self.scripts.append(json.loads(''.join(self.script)))
    except (ValueError,RecursionError):pass
@@ -146,7 +166,7 @@ def extract(html,url):
    if designer:designers.append(designer)
    items.append({'name':name,'designer':designer,'description':clean(n.get('description'),2000),'image':first_url(n.get('image'),url),'source':first_url(n.get('url'),url) or url,'price':price_of(n.get('offers')),'confidence':'Website product details'})
  # Open Graph fallback is limited to explicit product pages, not generic galleries.
- detail_path=re.search(r'/(?:products?|(?:wedding-|bridal-)?dresses|gowns)/[^/]+',urlsplit(url).path,re.I)
+ detail_path=re.search(r'/(?:products?|(?:wedding-|bridal-)?dress(?:es)?|gowns?)/[^/]+',urlsplit(url).path,re.I)
  heading=page.headings[0] if page.headings else ''
  possible_detail=bool(detail_path and heading and page.meta.get('og:image') and not re.search(r'collection|our dresses|wedding dresses|all dresses',heading,re.I))
  if not items and (page.meta.get('og:type','').startswith('product') or possible_detail):
@@ -154,8 +174,28 @@ def extract(html,url):
   if name:items.append({'name':name,'designer':clean(page.meta.get('product:brand')),'description':clean(page.meta.get('og:description'),2000),'image':first_url(page.meta.get('og:image'),url),'source':url,'price':price_of({'priceCurrency':page.meta.get('product:price:currency'),'price':page.meta.get('product:price:amount')}),'confidence':'Check name and designer'})
  for link in page.links:
   path=urlsplit(urljoin(url,link['href'])).path.lower();label=clean(link['text'],100)
-  if re.search(r'/(?:designers?|brands?)/[^/]+',path) and label and not re.fullmatch(r'(?:our )?(?:designers?|brands?)|read more|view.*|discover.*|learn more',label,re.I):designers.append(label)
- return page,items,list(dict.fromkeys(designers))
+  if re.search(r'/(?:designers?|brands?)/[^/]+',path) and label and not re.fullmatch(r'(?:our )?(?:designers?|brands?)|read more|view.*|discover.*|learn more',label,re.I):designers.append(re.sub(r'^About\s+|[→↗]','',label,flags=re.I).strip())
+  # Semantic product-card fields work even when a collection has no Product schema.
+  if link.get('name') and re.search(r'/(?:products?|dress(?:es)?|gowns?)/[^/]+',path):
+   amount=re.fullmatch(r'\s*£\s*([\d,]+(?:\.\d{1,2})?)\s*',link.get('price_text',''))
+   price=price_of({'priceCurrency':'GBP','price':amount[1].replace(',','')}) if amount else ''
+   designer=clean(link.get('designer'))
+   name=clean(link['name'])
+   if designer and name.casefold().startswith(designer.casefold()+' '):name=name[len(designer):].strip()
+   items.append({'name':name,'designer':designer,'description':clean(link.get('description'),2000),'image':first_url(link.get('image'),url),'source':first_url(link['href'],url),'price':price,'confidence':'Website collection card · check details'})
+   if designer:designers.append(designer)
+ # Some boutique designer galleries name their labels in the page description.
+ description=page.meta.get('description') or page.meta.get('og:description','')
+ match=re.search(r'(?:dresses|gowns)\s+(?:from|by)\s+(.+?)(?:\s+at\s|\.\s|$)',description,re.I)
+ if match:
+  for label in re.split(r',|\s+and\s+',match[1]):
+   label=clean(label.strip(' .'),100)
+   if 1<len(label)<70 and len(label.split())<=7:designers.append(label)
+ unique={}
+ for item in items:
+  key=(item['source'],item['name'].casefold())
+  if key not in unique:unique[key]=item
+ return page,list(unique.values()),list(dict.fromkeys(designers))
 
 def scan(value):
  start=website(value);deadline=time.monotonic()+25;warnings_=[];items=[];designers=[];seen=set();pending=[start];robots={}
@@ -180,7 +220,7 @@ def scan(value):
     path=urlsplit(target).path.lower()
     if any(x in path for x in ('/cart','/checkout','/account','/login','/contact','/privacy','/blog','/news')):continue
     if re.search(r'(dress|gown|bridal|designer|collection|/products?/)',path):
-     priority=0 if re.search(r'/products?/|/(?:wedding-)?(?:dresses|gowns)/[^/]+',path) else 1
+     priority=0 if re.search(r'/products?/|/(?:wedding-)?(?:dress(?:es)?|gowns?)/[^/]+',path) else 1
      candidates.append((priority,target))
    pending=list(dict.fromkeys([*(v for _,v in sorted(candidates)),*pending]))[:80]
   except (ValueError,OSError,http.client.HTTPException,RecursionError):
@@ -189,10 +229,10 @@ def scan(value):
  for item in items:
   key=(item['source'],item['name'].casefold())
   if key not in unique:item['id']=uid();unique[key]=item
- result=list(unique.values())[:MAX_ITEMS]
+ all_items=list(unique.values())[:300];result=all_items[:MAX_ITEMS]
  if not result:warnings_.append('No readable dress details were found. Try a collection or individual dress page. Websites that load their collection only after opening in a browser may need manual entry.')
  elif pending or len(items)>MAX_ITEMS:warnings_.append('This preview is a limited batch. Import these, then scan a specific collection page for more.')
- return {'id':uid(),'created':now(),'website':start,'items':result,'designers':list(dict.fromkeys(designers))[:60],'warnings':list(dict.fromkeys(warnings_)),'pages':len(seen)}
+ return {'id':uid(),'created':now(),'website':start,'items':result,'remaining_items':all_items[MAX_ITEMS:],'designers':list(dict.fromkeys(designers))[:60],'warnings':list(dict.fromkeys(warnings_)),'pages':len(seen)}
 
 def image_bytes(url,deadline):
  _,raw,kind=fetch(url,deadline,limit=5*1024*1024)
@@ -249,6 +289,13 @@ def run_job(sid,actor_id,url,token):
   if not actor or not shop or actor['role'] not in ('owner','admin') or actor['role']=='owner' and (actor['shop_id']!=sid or not shop['active']):
    put(c,'collection-job:'+sid,{**current,'state':'failed','message':'The website search stopped because account access changed.'});return
   if result is not None:
+   # Repeated collection scans offer the next unimported batch.
+   candidates=[*result['items'],*result.pop('remaining_items',[])]
+   imported=settings(c,'collection-sources:'+sid,{})
+   fresh=[item for item in candidates if hashlib.sha256((item['source']+'\n'+item['name']).encode()).hexdigest() not in imported]
+   result['items']=fresh[:MAX_ITEMS]
+   if candidates and not fresh:result['warnings'].append('The dresses found on this page are already in your collection. Try another collection or dress page.')
+   if len(fresh)>MAX_ITEMS:result['warnings'].append('After importing this batch, search the same collection page again to find the next dresses.')
    put(c,'collection-preview:'+sid,result)
    put(c,'collection-job:'+sid,{**current,'state':'ready','finished':now()})
    audit(c,actor,'Prepared background website collection preview',sid)

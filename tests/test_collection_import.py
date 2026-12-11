@@ -101,7 +101,7 @@ def test_owner_preview_review_import_images_scope_and_duplicate_prevention(servi
  # A fresh scan skips a dress already imported from the same source.
  scan_fixture(monkeypatch);assert start(c).status_code==303
  preview=cached(c,shop)
- assert send(c,root+'/collection-import/save',payload(preview),root+'/collection-import').status_code==303
+ assert preview['items']==[] and any('already in your collection' in warning for warning in preview['warnings'])
  with store.connect() as db:assert db.execute('SELECT count(*) FROM dresses').fetchone()[0]==1
  assert 'saved-designers' in c.get(root+'?tab=dresses').text
 
@@ -185,3 +185,30 @@ def test_trial_expiry_during_photo_download_prevents_import(service,monkeypatch)
  assert response.status_code==403
  with store.connect() as db:assert db.execute('SELECT count(*) FROM dresses').fetchone()[0]==0
  assert not list((path/'uploads').glob('*.jpg'))
+
+def test_semantic_collection_cards_gallery_designers_and_price_ranges():
+ source='''<meta name="description" content="Explore wedding dresses from Rose House, Violet Label and Amber Bridal at Our Boutique.">
+ <a href="/dress/elodie" class="gown-card"><img src="/elodie.jpg"><span class="card-body"><span class="gown-name">Elodie</span><span class="gown-designer">Rose House</span><span class="gown-line">Soft lace and a flowing skirt</span><span class="price"><span>From</span><span>£1,400 to £2,350</span></span></span></a>
+ <a href="/dresses/violet-ada" data-dress-title="Violet Label Ada" data-dress-designer="Violet Label" data-dress-desc="A satin gown" data-dress-price="£1,450"><img src="/ada.jpg"><h2>Violet Label Ada</h2></a>'''
+ _,items,designers=imp.extract(source,URL)
+ assert len(items)==2 and items[0]['name']=='Elodie' and items[0]['price']==''
+ assert items[0]['designer']=='Rose House' and items[0]['description']=='Soft lace and a flowing skirt'
+ assert items[1]['name']=='Ada' and items[1]['designer']=='Violet Label' and items[1]['price']=='1450.00'
+ assert designers==['Rose House','Violet Label','Amber Bridal']
+
+def test_large_collection_rescan_offers_next_unimported_batch(service,monkeypatch):
+ c,_=service;root='/admin/shops/willow';shop=owner('willow')
+ product_list=[{**PRODUCT,'name':f'Gown {i}','url':f'/dresses/gown-{i}'} for i in range(30)]
+ def fetch(url,*args,**kwargs):
+  if url.endswith('/robots.txt'):return url,b'User-agent: *\nAllow: /','text/plain'
+  return url,html(product_list).encode(),'text/html'
+ monkeypatch.setattr(imp,'fetch',fetch)
+ assert start(c).status_code==303
+ preview=cached(c,shop);assert len(preview['items'])==24 and 'remaining_items' not in preview
+ # Represent the first batch already imported, using the same source identifiers.
+ import hashlib
+ with store.transaction() as db:
+  store.put(db,'collection-sources:'+shop['shop_id'],{hashlib.sha256((item['source']+'\n'+item['name']).encode()).hexdigest():'existing' for item in preview['items']})
+ assert start(c).status_code==303
+ next_batch=cached(c,shop)
+ assert len(next_batch['items'])==6 and next_batch['items'][0]['name']=='Gown 24'

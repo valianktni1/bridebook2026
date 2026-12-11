@@ -31,7 +31,9 @@ async def page(request:Request):
   dresses=[dict(r) for r in c.execute('SELECT * FROM dresses WHERE shop_id=? AND active=1',(sid,))]
   smtp=settings(c,'smtp',{});email_ready=bool(smtp.get('enabled') and smtp.get('host') and smtp.get('from_email'))
   workflow=preferences(c,sid)
- return core.render(request,'onboarding.html',shop=shop,step=step,steps=STEPS,setup_progress=state,step_index=KEYS.index(step),tab='setup',team=team,types=types,dresses=dresses,hours=json.loads(shop['hours']),workflow=workflow,email_ready=email_ready,today=today().isoformat(),notice=request.query_params.get('notice',''))
+  from .readiness import summary
+  readiness=summary(c,shop) if step in ('tour','website') else None
+ return core.render(request,'onboarding.html',shop=shop,step=step,steps=STEPS,setup_progress=state,step_index=KEYS.index(step),tab='setup',team=team,types=types,dresses=dresses,hours=json.loads(shop['hours']),workflow=workflow,email_ready=email_ready,launch_readiness=readiness,today=today().isoformat(),notice=request.query_params.get('notice',''))
 async def advance(request:Request):
  core.owner_only(request);d=await core.form(request);step=d.get('step')
  if step not in KEYS:raise ValueError('Choose a setup step from the list.')
