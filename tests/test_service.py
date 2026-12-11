@@ -184,7 +184,7 @@ def test_shop_portal_ignores_admin_and_keeps_both_sessions(service):
  assert 'SHOP &amp; STAFF SIGN IN' in p.text and 'Willow Bridal' in p.text
  assert 'Your overview' not in p.text and 'PLATFORM ADMIN' not in p.text
  admin_cookie=c.cookies.get('bb_session')
- response=named_login(c,'willow',u['email']);assert response.status_code==303;assert response.headers['location']=='/shop/willow'
+ response=named_login(c,'willow',u['email']);assert response.status_code==303;assert response.headers['location']=='/shop/willow/onboarding'
  workspace=c.get('/shop/willow');assert 'Appointment diary' in workspace.text and 'PLATFORM ADMIN' not in workspace.text
  assert c.get('/admin').status_code==200 and c.cookies.get('bb_session')==admin_cookie
  # All forms and private navigation stay inside the named workspace.
@@ -249,7 +249,7 @@ def test_same_email_admin_and_owner_select_the_correct_portal(service):
  with store.transaction() as db:db.execute('UPDATE users SET email=?,password=? WHERE id=?',(store.ADMIN,store.password_hash(P),u['id']))
  with TestClient(main.app,base_url='https://testserver') as both:
   assert login(both,store.ADMIN).headers['location']=='/admin'
-  assert named_login(both,'willow',store.ADMIN).headers['location']=='/shop/willow'
+  assert named_login(both,'willow',store.ADMIN).headers['location']=='/shop/willow/onboarding'
   assert both.get('/api/v1/me').json()['role']=='admin'
   assert both.get('/shop/willow/api/me').json()['role']=='owner'
 

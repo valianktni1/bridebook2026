@@ -1,4 +1,4 @@
-# Ivory Bridal studio release — 1.3.0
+# Ivory Bridal studio release — 1.4.0
 
 The existing public demonstration at https://websites.ivorydigital.uk/appointmentdemo/ is unchanged. This release improves the separate, database-backed service at bridebook.ivorydigital.uk; it does not replace that demonstration or change its Facebook link.
 
@@ -44,3 +44,11 @@ The existing public demonstration at https://websites.ivorydigital.uk/appointmen
 - A next-actions queue links directly to requests, unprepared visits, overdue follow-ups, gown arrivals, balances and failed emails.
 
 SMS is still not connected; these workflows use the existing configured email service. No live customer messages are sent by the offline sales demo.
+
+## 1.4.0 guided setup
+
+- Eight resumable owner setup steps, automatic entry after sign-in until completed or deferred, and a workspace resume reminder.
+- Per-boutique logo upload and generated brand palette, with preview, presets, colour code and owner-only changes. Public bride pages and named shop sign-in share the identity.
+- Existing forms are reused with a return to the current setup step. Optional collection/logo uploads and solo-owner setup are supported. Explicit review counts are shown as review counts, not claimed configuration audits.
+- Final setup validation checks open hours, an active public appointment type and an active team member. The guide explains test bookings and email delivery without sending messages or creating appointments itself.
+- Existing multi-tenant access, CSRF, backups and public links are preserved. The host deployment and a full visual walkthrough still require verification; the cloud browser could not connect to the local preview in this session.
