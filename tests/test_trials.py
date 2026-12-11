@@ -23,7 +23,7 @@ def test_instant_signup_starts_trial_once_and_signs_into_private_setup(service):
   message=db.execute("SELECT body FROM outbox WHERE category='trial'").fetchone()[0];assert '/shop/'+s['slug'] in message and P not in message
  with TestClient(main.app,base_url='https://testserver') as client:
   r=send(client,'/shop/'+s['slug'],{'email':'trial@example.com','password':P},'/shop/'+s['slug']);assert r.headers['location'].endswith('/onboarding')
-  assert client.get('/admin',follow_redirects=False).status_code==303
+  assert 'Administrator sign-in.' in client.get('/admin',follow_redirects=False).text
   other=client.get('/shop/willow');assert 'SHOP &amp; STAFF SIGN IN' in other.text and 'Appointment diary' not in other.text
  assert signup(c).status_code==400
  with store.connect() as db:assert db.execute('SELECT count(*) FROM boutique_trials').fetchone()[0]==1

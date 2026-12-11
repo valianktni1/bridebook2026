@@ -135,8 +135,8 @@ async def guard(request,call_next):
    if not u and tail not in ('','forgot'):
     return JSONResponse({'detail':'Shop sign-in required'},status_code=401) if tail.startswith('api/') else redirect('/shop/'+request.state.portal_shop['slug'])
   elif path.startswith(('/admin','/shop','/bride','/account','/api')):
-   if not u:return JSONResponse({'detail':'Sign in required'},status_code=401) if path.startswith('/api') else redirect('/login')
-   if path.startswith('/admin') and u['role']!='admin':return HTMLResponse('Administrator access required',status_code=403)
+   if not u and path.rstrip('/')!='/admin':return JSONResponse({'detail':'Sign in required'},status_code=401) if path.startswith('/api') else redirect('/admin' if path.startswith('/admin') else '/login')
+   if u and path.startswith('/admin') and u['role']!='admin':return HTMLResponse('Administrator access required',status_code=403)
    if path.startswith('/shop') and u['role'] not in ('admin','owner','staff'):return HTMLResponse('Shop access required',status_code=403)
    if path.startswith('/bride') and u['role']!='bride':return redirect(home(u))
  if len(parts)>=2 and parts[0]=='book' and parts[-1]!='thanks':
@@ -194,20 +194,21 @@ async def setup(request:Request):
  return redirect('/login?created=1')
 @app.get('/login')
 def login_page(request:Request):return redirect(home(current(request))) if current(request) else render(request,'auth.html',mode='login')
+@app.post('/admin')
 @app.post('/login')
 async def login(request:Request):
- d=await form(request);address=email(d.get('email',''))
+ d=await form(request);address=email(d.get('email',''));admin_login=request.url.path=='/admin'
  with transaction() as c:
   blocked=limited(c,'login:'+address,10) or limited(c,'login-ip:'+request.client.host,150)
   portal=getattr(request.state,'portal_shop',None) if request.state.shop_portal else None
   rows=c.execute("SELECT u.*,s.active AS shop_active,s.slug FROM users u LEFT JOIN shops s ON s.id=u.shop_id WHERE u.email=? AND (? IS NULL OR (u.shop_id=? AND u.role IN ('owner','staff')))",(address,portal['id'] if portal else None,portal['id'] if portal else None)).fetchall()
  if blocked:raise HTTPException(429,'Too many sign-in attempts. Please try again in 15 minutes.')
- matches=[u for u in rows if u['active'] and (u['role']=='admin' or u['shop_active']) and (not d.get('shop') or u['slug']==d['shop']) and password_ok(d.get('password',''),u['password'])]
+ matches=[u for u in rows if u['active'] and (not admin_login or u['role']=='admin') and (u['role']=='admin' or u['shop_active']) and (admin_login or not d.get('shop') or u['slug']==d['shop']) and password_ok(d.get('password',''),u['password'])]
  if not portal and any(u['role']=='admin' for u in matches):matches=[u for u in matches if u['role']=='admin']
  if not matches:
   # Perform a hash even for an unknown account.
   hashlib.scrypt(d.get('password','')[:200].encode(),salt=b'bridebook-timing',n=16384,r=8,p=1)
-  raise HTTPException(401,'The email, password or shop code is incorrect.')
+  raise HTTPException(401,'The administrator email or password is incorrect.' if admin_login else 'The email, password or shop code is incorrect.')
  if len(matches)>1:raise ValueError('Add your shop code to choose which boutique to open.')
  u=matches[0];raw=secrets.token_urlsafe(32)
  with transaction() as c:
@@ -219,7 +220,7 @@ async def login(request:Request):
 async def logout(request:Request):
  await form(request)
  with transaction() as c:c.execute('DELETE FROM sessions WHERE token=?',(digest(request.cookies.get(request.state.cookie_name,'')),))
- target='/shop/'+request.state.portal_shop['slug'] if request.state.shop_portal else '/login'
+ target='/shop/'+request.state.portal_shop['slug'] if request.state.shop_portal else '/admin' if current(request)['role']=='admin' else '/login'
  r=redirect(target);r.delete_cookie(request.state.cookie_name,path='/shop' if request.state.shop_portal else '/');return r
 @app.get('/activate')
 def activate_page(request:Request):return render(request,'auth.html',mode='activate',activation_token=request.query_params.get('token',''))
@@ -257,6 +258,8 @@ async def account_save(request:Request):
  return redirect('/shop/'+request.state.portal_shop['slug'] if request.state.shop_portal else '/login')
 @app.get('/admin')
 def admin_page(request:Request):
+ if not current(request):return render(request,'auth.html',mode='login',admin_login=True)
+ require_admin(request)
  tab=request.query_params.get('tab','overview')
  with connect() as c:
   shops=c.execute('SELECT s.*,(SELECT count(*) FROM users u WHERE u.shop_id=s.id AND u.role=\'bride\') AS brides FROM shops s ORDER BY name').fetchall()

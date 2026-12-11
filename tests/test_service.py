@@ -58,7 +58,7 @@ def test_csrf_and_admin_boundary(service):
  a=owner('willow');set_password(a['id'])
  with TestClient(main.app,base_url='https://testserver') as own:
   assert login(own,'willow@example.com').status_code==303
-  assert own.get('/admin',follow_redirects=False).status_code==303
+  assert 'Administrator sign-in.' in own.get('/admin',follow_redirects=False).text
   with store.connect() as db:b=db.execute("SELECT id FROM shops WHERE slug='rose'").fetchone()[0]
   r=own.get('/shop?shop='+b);assert 'Willow Bridal' in r.text;assert 'Rose Bridal' not in r.text
 
@@ -391,3 +391,31 @@ def test_reminders_use_shop_timing_and_queue_only_once(service,monkeypatch):
  at=int(booking.local_visit(a['date'],a['time']).timestamp())-36*3600;monkeypatch.setattr(mail,'now',lambda:at)
  mail.tick();mail.tick()
  with store.connect() as db:assert db.execute("SELECT count(*) FROM outbox WHERE appointment_id=? AND category='reminder'",(ident,)).fetchone()[0]==1
+
+def test_dedicated_admin_entry_login_logout_and_shop_isolation(service):
+ c,_=service
+ u=owner('willow');set_password(u['id'])
+ with TestClient(main.app,base_url='https://testserver') as client:
+  page=client.get('/admin',follow_redirects=False)
+  assert page.status_code==200 and 'Administrator sign-in.' in page.text
+  assert 'action="/admin"' in page.text and 'name="shop"' not in page.text
+  assert 'PLATFORM ADMINISTRATOR' in page.text
+  assert client.get('/admin?tab=shops',follow_redirects=False).status_code==200
+  assert client.get('/admin/export?kind=users',follow_redirects=False).headers['location']=='/admin'
+  assert client.post('/admin',data={'email':store.ADMIN,'password':P}).status_code==403
+  bad=send(client,'/admin',{'email':store.ADMIN,'password':'incorrect password'})
+  assert bad.status_code==401 and 'administrator email or password' in bad.text
+  assert send(client,'/admin',{'email':u['email'],'password':P}).status_code==401
+  assert 'bb_session' not in client.cookies
+  # A boutique's independent session cannot authorize platform administration.
+  assert send(client,'/shop/willow',{'email':u['email'],'password':P},'/shop/willow').status_code==303
+  assert 'Administrator sign-in.' in client.get('/admin').text
+  response=send(client,'/admin',{'email':store.ADMIN,'password':P})
+  assert response.status_code==303 and response.headers['location']=='/admin'
+  assert 'HttpOnly' in response.headers['set-cookie']
+  assert client.get('/admin?tab=shops').status_code==200
+  assert client.get('/shop/willow').status_code==200
+  response=send(client,'/logout',{},'/admin')
+  assert response.headers['location']=='/admin'
+  assert 'Administrator sign-in.' in client.get('/admin').text
+  assert 'Appointment diary' in client.get('/shop/willow').text
