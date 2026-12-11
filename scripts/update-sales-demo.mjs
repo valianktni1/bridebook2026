@@ -5,7 +5,7 @@ import {createHash,randomUUID} from 'node:crypto';
 const chunks=[];let size=0;
 for await(const b of process.stdin){size+=b.length;if(size>50*1024*1024)throw Error('Demo exceeds the file limit.');chunks.push(b);}
 const html=Buffer.concat(chunks),text=html.toString('utf8');
-if(!text.startsWith('<!doctype html>')||!text.includes('Talk to Mark')||!text.endsWith('</html>')||size<100000)throw Error('The supplied demo did not pass validation. Existing page was not changed.');
+if(!text.startsWith('<!doctype html>')||!text.includes('https://bridebook.ivorydigital.uk/signup')||!text.includes('mailto:sales@ivorydigital.uk')||!text.endsWith('</html>')||size<100000)throw Error('The supplied demo did not pass validation. Existing page was not changed.');
 const data=await fs.realpath(path.resolve(process.env.DATA_DIR||'./data'));
 const folder=await fs.realpath(path.join(data,'appointmentdemo'));
 if(folder!==path.join(data,'appointmentdemo'))throw Error('Unexpected demo folder. No change made.');
