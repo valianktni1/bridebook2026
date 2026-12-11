@@ -7,7 +7,7 @@ from . import main as core
 from .store import connect,transaction,settings,put,uid,now,digest,queue,limited,audit,password_hash,BASE
 from .booking import email,text,DEFAULT_HOURS,TZ
 router=APIRouter()
-DAYS=30;MONTHLY=2000;CONTACT='https://ivorydigital.uk/contact/';SALES='sales@ivorydigital.uk'
+DAYS=30;MONTHLY=2000;CONTACT='mailto:sales@ivorydigital.uk';SALES='sales@ivorydigital.uk'
 def status(c,sid):
  row=c.execute('SELECT * FROM boutique_trials WHERE shop_id=?',(sid,)).fetchone()
  if not row:return None
