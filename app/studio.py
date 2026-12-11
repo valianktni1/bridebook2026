@@ -49,7 +49,7 @@ def workspace(request):
    bride_detail=next((b for b in brides if b['id']==request.query_params['bride']),None)
    if not bride_detail:raise HTTPException(404,'Bride not found.')
   invoices=[dict(r) for r in c.execute('SELECT * FROM invoices WHERE shop_id=? ORDER BY created DESC',(sid,))] if core.current(request)['role'] in ('admin','owner') else []
-  messages=[dict(r) for r in c.execute("SELECT * FROM outbox WHERE shop_id=? AND category NOT IN ('account','billing') ORDER BY created DESC LIMIT 300",(sid,))]
+  messages=[dict(r) for r in c.execute("SELECT * FROM outbox WHERE shop_id=? AND category NOT IN ('account','billing','trial','trial-checkin','trial-verify') ORDER BY created DESC LIMIT 300",(sid,))]
   for m in messages:m['body']=re.sub(r'https?://\S+/activate\?token=[A-Za-z0-9_-]+','[Private account link sent to the recipient]',m['body'])
   activity=c.execute('SELECT * FROM audit WHERE shop_id=? ORDER BY id DESC LIMIT 8',(sid,)).fetchall()
   stats={'today':sum(a['date']==selected and a['status']!='cancelled' for a in appointments),'pending':sum(a['status']=='requested' for a in appointments),'waiting':sum(w['status']=='waiting' for w in waitlist),'yes':sum(b['profile']['journey']=='Found her dress' for b in brides)}
@@ -132,7 +132,7 @@ async def compose(request:Request):
 async def message_action(request:Request):
  d=await core.form(request)
  with transaction() as c:
-  shop=core.shop_for(request,c);m=c.execute("SELECT * FROM outbox WHERE id=? AND shop_id=? AND category NOT IN ('account','billing')",(d.get('id'),shop['id'])).fetchone()
+  shop=core.shop_for(request,c);m=c.execute("SELECT * FROM outbox WHERE id=? AND shop_id=? AND category NOT IN ('account','billing','trial','trial-checkin','trial-verify')",(d.get('id'),shop['id'])).fetchone()
   if not m:raise HTTPException(404,'Message not found.')
   if d.get('action')=='retry' and m['status']=='failed':c.execute("UPDATE outbox SET status='queued',attempts=0,error='',next_attempt=? WHERE id=?",(now(),m['id']))
   elif d.get('action')=='cancel' and m['status'] in ('queued','failed'):c.execute("UPDATE outbox SET status='cancelled' WHERE id=?",(m['id'],))

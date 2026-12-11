@@ -1,6 +1,6 @@
 # Ivory Bridal · Bridebook 2026
 
-Self-hosted bridal appointments service for Ivory Digital. Current app version: **1.4.0**.
+Self-hosted bridal appointments service for Ivory Digital. Current app version: **1.5.0**.
 
 Read [START-HERE.md](START-HERE.md) for the complete TrueNAS/Dockge installation.
 
@@ -14,7 +14,7 @@ git pull --ff-only origin main &&
 bash scripts/update-truenas.sh
 ```
 
-This builds the image while the old app stays online, keeps the previous image, takes a consistent full private backup, recreates the app and checks that `/health` reports **1.4.0**. It preserves the client dataset, passwords and encrypted SMTP configuration. Existing Dockge YAML/image tag `bridebook2026:1.0.0` stays compatible. No new setup password or dataset is required.
+This builds the image while the old app stays online, keeps the previous image, takes a consistent full private backup, recreates the app and checks that `/health` reports **1.5.0**. It preserves the client dataset, passwords and encrypted SMTP configuration. Existing Dockge YAML/image tag `bridebook2026:1.0.0` stays compatible. No new setup password or dataset is required.
 
 The command uses the supplied `compose.yaml`. If you customised your Dockge settings, pass your actual host Compose file as the script's first argument instead: `bash scripts/update-truenas.sh /absolute/path/to/compose.yaml`. Local source changes stop the update for review. Keep private backups private.
 
@@ -24,7 +24,7 @@ See [FEATURE-COVERAGE.md](FEATURE-COVERAGE.md) for what is included and its boun
 
 Version 1.3.0 adds individual shifts, weekly days off, lunch breaks, holidays and partial-day absences. Booking availability and the day planner respect them. A conflicting existing visit must be moved first. Platform admin and owner controls prevent disabling a booked stylist or removing the last active owner. Upcoming visits can be handed over atomically to another available stylist, with email notices.
 
-CSV exports include complete bride preferences, preparation and shortlists. System & backups now controls verified daily backups and isolated recovery checks. Defaults: 03:00 UK time, 14 daily copies. The updater verifies a fresh restored copy on the NAS after checking app version 1.4.0.
+CSV exports include complete bride preferences, preparation and shortlists. System & backups now controls verified daily backups and isolated recovery checks. Defaults: 03:00 UK time, 14 daily copies. The updater verifies a fresh restored copy on the NAS after checking app version 1.5.0.
 
 Read [TEST-TOMORROW.md](TEST-TOMORROW.md) for Mark’s test checklist and [RECOVERY.md](RECOVERY.md) for scheduling, verification and disaster recovery.
 
@@ -72,3 +72,17 @@ Owners and platform administrators can upload a PNG/JPEG/WebP logo (2 MB / 12 me
 Setup uses the existing validated settings, visit, staff and dress actions. It never creates a test booking or sends a test email automatically. Stylist invitations send real account invitations when explicitly submitted. Email readiness is a configuration indicator, not proof of delivery. Logo and collection steps may be reviewed without uploads; a solo owner needs no extra stylist. Finishing validates open hours, a public visit type and an active team member again.
 
 No schema migration is needed: branding and progress use the existing settings table. Logos are included in full backups and checked during recovery verification. Replaced logo files are retained privately with uploads so older backups remain recoverable. The public static sales demo remains separate; this release updates the working service.
+
+## Free boutique trials · 1.5.0
+
+Public signup is `/signup`: two short client-side steps collect name/email/boutique, then a chosen password and confirmation. Without JavaScript, both steps are visible. Server-side validation, CSRF, password hashing, honeypot and persistent per-email/IP/global limits apply. The account, private boutique, default visit types, 30-day entitlement, welcome email and scoped session are created in one transaction. Owners immediately enter guided setup without waiting for email. The welcome message contains their personal login URL/shop code and never their password. This intentionally does not require an email-verification round trip before access. Existing owner/staff emails cannot start another trial; Mark can help with access or another boutique.
+
+The trial begins at successful registration and lasts exactly 30×24 hours. No card is collected and no payment/subscription is started. Continued access is **£20/month** by agreement with Mark; additional bespoke development is quoted separately. The public demo remains separate and uses fictional data. Signup can work while SMTP is unavailable, but welcome/check-in messages then remain queued: configure and test SMTP before promoting signup.
+
+The existing mail worker checks trials every 15 seconds and queues one friendly owner check-in at seven days remaining. It links to the owner's trial page, offers £20/month, explains bespoke additions and that no charge occurs automatically, and replies go to sales@ivorydigital.uk. The queue marker and message are committed together. After worker downtime it uses the actual remaining days; unsent check-ins are cancelled after expiry, pause, conversion or more than a day queued. Sent means SMTP acceptance, not guaranteed inbox delivery.
+
+Owners can request continuation once from My trial & continuation, with an optional note to Mark. No payment or activation occurs on that click. In platform admin → Trials & continuation, Mark can review requests, extend 7/14/30 days, pause access or activate £20/month continuation after agreement. Billing/collection is arranged separately. Existing manually created boutiques receive no trial expiry. A trial extension does not resend a previously queued check-in.
+
+Expiry is checked on every write and inside booking creation, not just by a scheduled task. Expired/paused owners can still sign in, view/export records, change their password and request continuation. Editing and new online booking are paused; existing appointments are not cancelled or deleted. Public visitors see boutique contact information, not a billing message. Records are retained for review/export; the service does not automatically delete trial data. The normal administrative privacy/deletion process remains available through Mark.
+
+Deployment: `git pull --ff-only origin main && bash scripts/update-truenas.sh && bash scripts/publish-sales-demo.sh`. The demo publisher requires local app version 1.5.0 and a working signup page before replacing the same appointmentdemo HTML. WordPress trial calls to action are prepared as draft page 388 and `sales-demo/website-trial-page.json` for original page 253; publish them only after confirming the public signup URL works through the live reverse proxy.

@@ -60,12 +60,15 @@ def render(request,template,**context):
  shop=context.get('shop');root=workspace_root(request,shop) if shop else '/shop'
  from .branding import context as brand_context
  from .onboarding import progress
- context.update(brand={},brand_css='',brand_colour='#563b50')
+ context.update(brand={},brand_css='',brand_colour='#563b50',trial_info=None)
  if shop:
   with connect() as c:
    context.update(brand_context(c,shop))
+   if u and u['role'] in ('owner','admin'):
+    from .trials import status as trial_status
+    context['trial_info']=trial_status(c,shop['id'])
    if u and u['role'] in ('owner','admin'):context.setdefault('setup_progress',progress(c,shop))
- return HTMLResponse(env.get_template(template).render(request=request,user=u,csrf=token,base=BASE,version='1.4.0',public_layout=template in ('auth.html','book.html'),shop_root=root,shop_workspace=template in ('shop.html','studio.html','brief.html','onboarding.html'),account_url=root+'/account' if u and u['role'] in ('owner','staff') else '/account',logout_url=root+'/logout' if u and u['role'] in ('owner','staff') else '/logout',**context))
+ return HTMLResponse(env.get_template(template).render(request=request,user=u,csrf=token,base=BASE,version='1.5.0',public_layout=template in ('auth.html','book.html','trial-signup.html','trial-paused.html'),shop_root=root,shop_workspace=template in ('shop.html','studio.html','brief.html','onboarding.html'),account_url=root+'/account' if u and u['role'] in ('owner','staff') else '/account',logout_url=root+'/logout' if u and u['role'] in ('owner','staff') else '/logout',**context))
 def require_admin(request):
  if not current(request) or current(request)['role']!='admin':raise HTTPException(403,'Administrator access is required.')
 def shop_for(request,c,ident=None):
@@ -85,6 +88,12 @@ async def form(request):
  origin=request.headers.get('origin')
  # Browsers can send Origin: null on navigation with no-referrer; the verified CSRF token remains mandatory.
  if origin and origin!='null' and origin!=BASE and origin!=str(request.base_url).rstrip('/'):raise HTTPException(403,'This form must be submitted from Bridebook.')
+ if u and u['role']!='admin' and u['shop_id']:
+  parts=request.url.path.strip('/').split('/')
+  allowed=request.url.path in ('/login','/forgot','/activate','/account') or request.url.path.endswith(('/logout','/account','/forgot')) or len(parts)==2 and parts[0]=='shop' or len(parts)==3 and parts[0]=='shop' and parts[2]=='trial'
+  if not allowed:
+   from .trials import writable
+   with connect() as c:writable(c,u['shop_id'])
  request.state.return_setup=d.get('return_setup','')
  request.state.return_query={k:text(d.get('return_'+k),100) for k in ('date','view','staff','status','room','type') if d.get('return_'+k)}
  return d
@@ -130,7 +139,16 @@ async def guard(request,call_next):
    if path.startswith('/admin') and u['role']!='admin':return HTMLResponse('Administrator access required',status_code=403)
    if path.startswith('/shop') and u['role'] not in ('admin','owner','staff'):return HTMLResponse('Shop access required',status_code=403)
    if path.startswith('/bride') and u['role']!='bride':return redirect(home(u))
- response=await call_next(request)
+ if len(parts)>=2 and parts[0]=='book' and parts[-1]!='thanks':
+  from .trials import blocked as trial_blocked
+  with connect() as c:
+   public_shop=c.execute('SELECT * FROM shops WHERE slug=? AND active=1',(parts[1],)).fetchone()
+   paused=public_shop and trial_blocked(c,public_shop['id'])
+  if paused:
+   response=JSONResponse({'error':'Online booking is temporarily unavailable. Please contact the boutique.'},status_code=503) if parts[-1]=='availability' else render(request,'trial-paused.html',shop=public_shop)
+   response.status_code=503
+  else:response=await call_next(request)
+ else:response=await call_next(request)
  response.headers['X-Content-Type-Options']='nosniff';response.headers['Referrer-Policy']='no-referrer';response.headers['Cache-Control']='no-store'
  frame='*' if path.startswith('/book/') else "'none'"
  response.headers['Content-Security-Policy']=f"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; frame-ancestors {frame}; form-action 'self'; base-uri 'self'; object-src 'none'"
@@ -152,7 +170,7 @@ async def http_error(request,exc):
 @app.get('/health')
 def health():
  with connect() as c:c.execute('SELECT 1').fetchone()
- return {'status':'ok','version':'1.4.0'}
+ return {'status':'ok','version':'1.5.0'}
 @app.get('/')
 def index(request:Request):
  with connect() as c:ready=c.execute("SELECT 1 FROM users WHERE role='admin'").fetchone()
@@ -248,8 +266,10 @@ def admin_page(request:Request):
   outbox=c.execute('SELECT * FROM outbox ORDER BY created DESC LIMIT 300').fetchall();logs=c.execute('SELECT a.*,u.email FROM audit a LEFT JOIN users u ON u.id=a.actor ORDER BY a.id DESC LIMIT 300').fetchall()
   smtp=settings(c,'smtp',{});smtp={k:v for k,v in smtp.items() if k!='password'};smtp['has_password']=bool(settings(c,'smtp',{}).get('password'));billing=settings(c,'billing',{})
   stats={'shops':sum(s['active'] for s in shops),'brides':sum(u['role']=='bride' for u in users),'appointments':c.execute('SELECT count(*) FROM appointments').fetchone()[0],'awaiting':c.execute("SELECT count(*) FROM appointments WHERE status='requested'").fetchone()[0],'unpaid':sum(i['amount'] for i in invoices if i['status']=='issued'),'mail':c.execute("SELECT count(*) FROM outbox WHERE status IN ('queued','failed','sending')").fetchone()[0]}
+  from .trials import status as trial_status
+  trials=[{**dict(row),**trial_status(c,row['shop_id'])} for row in c.execute('SELECT t.shop_id,s.name,s.slug FROM boutique_trials t JOIN shops s ON s.id=t.shop_id ORDER BY t.started DESC')]
   db_size=(DATA/'bridebook.sqlite3').stat().st_size
- return render(request,'admin.html',tab=tab,shops=shops,users=users,appointments=apps,invoices=invoices,outbox=outbox,logs=logs,smtp=smtp,billing=billing,backup_config={**backups.DEFAULT,**settings_for_backup('backup_schedule')},backup_health=settings_for_backup('backup_health'),stats=stats,db_size=db_size,notice=request.query_params.get('notice',''))
+ return render(request,'admin.html',trials=trials,tab=tab,shops=shops,users=users,appointments=apps,invoices=invoices,outbox=outbox,logs=logs,smtp=smtp,billing=billing,backup_config={**backups.DEFAULT,**settings_for_backup('backup_schedule')},backup_health=settings_for_backup('backup_health'),stats=stats,db_size=db_size,notice=request.query_params.get('notice',''))
 @app.post('/admin/shop')
 async def admin_shop(request:Request):
  d=await form(request);name=text(d.get('name'));slug=text(d.get('slug')).lower();address=email(d.get('email',''))
@@ -749,3 +769,6 @@ from .branding import router as branding_router
 from .onboarding import router as onboarding_router
 app.include_router(branding_router)
 app.include_router(onboarding_router)
+
+from .trials import router as trial_router
+app.include_router(trial_router)

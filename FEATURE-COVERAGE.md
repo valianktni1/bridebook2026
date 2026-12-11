@@ -1,4 +1,4 @@
-# Ivory Bridal studio release — 1.4.0
+# Ivory Bridal studio release — 1.5.0
 
 The existing public demonstration at https://websites.ivorydigital.uk/appointmentdemo/ is unchanged. This release improves the separate, database-backed service at bridebook.ivorydigital.uk; it does not replace that demonstration or change its Facebook link.
 
@@ -52,3 +52,12 @@ SMS is still not connected; these workflows use the existing configured email se
 - Existing forms are reused with a return to the current setup step. Optional collection/logo uploads and solo-owner setup are supported. Explicit review counts are shown as review counts, not claimed configuration audits.
 - Final setup validation checks open hours, an active public appointment type and an active team member. The guide explains test bookings and email delivery without sending messages or creating appointments itself.
 - Existing multi-tenant access, CSRF, backups and public links are preserved. The host deployment and a full visual walkthrough still require verification; the cloud browser could not connect to the local preview in this session.
+
+## 1.5.0 self-service trials
+
+- Two-step signup with password selected up front; immediate private workspace/session and emailed login link. No email-wait barrier, card or automatic charge.
+- Thirty days from signup, £20/month continuation by agreement, bespoke extras separately quoted.
+- One transactional seven-day check-in, with Mark's reply address, actual remaining time after worker downtime and cancellation of stale unsent messages.
+- Owner continuation enquiry and administrator trial list/extend/pause/activate controls. Payments are not collected by these controls.
+- Expiry blocks writes and new online bookings while keeping records readable/exportable. Existing appointments and manually created boutiques are preserved. Additive schema v5 includes a private pre-migration snapshot.
+- Trial links are built into the replacement demo at the same slug; website buttons remain staged until production signup has been verified.

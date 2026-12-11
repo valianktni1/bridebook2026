@@ -1,0 +1,283 @@
+{
+  "id": 253,
+  "title": "Bridal Boutique Websites & Appointments App",
+  "page_template": "elementor_header_footer",
+  "data": [
+    {
+      "id": "b2d36ac1",
+      "elType": "container",
+      "settings": {
+        "content_width": "full",
+        "css_classes": " id-inner-content"
+      },
+      "elements": [
+        {
+          "id": "a94f2cd8",
+          "elType": "widget",
+          "settings": {
+            "html": "<style>\n.ib-showcase{--pine:#243c34;--ink:#263b33;--muted:#56655d;--cream:#f8f5ee;--paper:#fffdf8;--line:#deded3;--rose:#eddee6;--plum:#673b54;background:var(--cream);color:var(--ink);font:17px/1.65 system-ui,sans-serif;width:100%}.ib-showcase *{box-sizing:border-box}.ib-showcase :is(h1,h2,h3,p,figure){margin:0}.ib-showcase :is(h1,h2,h3){font-family:Georgia,serif;font-weight:400;letter-spacing:-.035em;color:inherit;line-height:1.12}.ib-showcase h1{font-size:clamp(42px,5.5vw,76px);max-width:14ch}.ib-showcase h2{font-size:clamp(32px,4vw,51px)}.ib-showcase h3{font-size:27px}.ib-showcase p+p{margin-top:14px}.ib-showcase a{color:inherit;text-underline-offset:4px}.ib-showcase .ib-wrap{max-width:1400px;margin:auto;padding-inline:clamp(14px,4.5vw,64px)}.ib-showcase .ib-section{padding-block:clamp(36px,6vw,76px);scroll-margin-top:24px}.ib-showcase .ib-kicker{font-size:11px;font-weight:750;letter-spacing:.16em;text-transform:uppercase;margin-bottom:15px}.ib-showcase .ib-muted{color:var(--muted)}.ib-showcase .ib-lead{font-size:clamp(18px,1.8vw,22px);max-width:54ch;margin-top:22px}.ib-showcase .ib-actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:24px}.ib-showcase .ib-btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:12px 20px;border:1px solid var(--pine);border-radius:6px;background:var(--pine);color:#fff;text-decoration:none;font-size:15px;font-weight:650;text-align:center}.ib-showcase .ib-btn.ib-light{background:var(--paper);color:var(--pine);border-color:#ddd9cc}.ib-showcase .ib-btn:hover{filter:brightness(.95)}.ib-showcase a:focus-visible,.ib-showcase summary:focus-visible{outline:3px solid #ac744c;outline-offset:5px}.ib-showcase .ib-crumb{padding-block:17px;font-size:13px;border-bottom:1px solid var(--line)}.ib-showcase .ib-hero{background:#233c33;color:#fff9ef;overflow:hidden}.ib-showcase .ib-hero-grid{display:grid;grid-template-columns:1fr 1.08fr;gap:44px;align-items:center}.ib-showcase .ib-hero .ib-kicker{color:#ecc9d9}.ib-showcase .ib-hero .ib-lead{color:#e0e5dc}.ib-showcase .ib-hero .ib-btn{background:#f0dfe6;color:#3d2835;border-color:#f0dfe6}.ib-showcase .ib-hero .ib-light{color:#fff9ef;background:transparent;border-color:#abbcaf}.ib-showcase .ib-note{font-size:13px;line-height:1.6;margin-top:14px!important}.ib-showcase .ib-frame{background:#fffdf9;border:1px solid #cfc6c9;border-radius:12px;overflow:hidden;box-shadow:0 20px 55px #081c2026}.ib-showcase .ib-frame-bar{display:flex;gap:6px;align-items:center;padding:11px 14px;background:#eee7e9;color:#4b3b44;font-size:11px}.ib-showcase .ib-frame-bar i{width:7px;height:7px;border-radius:50%;background:#b19ca8}.ib-showcase .ib-frame-bar span{margin-left:8px}.ib-showcase .ib-frame img{display:block;width:100%;height:auto}.ib-showcase .ib-hero-visual{position:relative;padding:20px 0 38px}.ib-showcase .ib-caption{font-size:12px;line-height:1.5;margin-top:14px!important}.ib-showcase .ib-hero-badge{position:absolute;right:18px;bottom:0;background:#eddee6;color:#4d3243;padding:14px 20px;border-radius:8px;font-size:14px}.ib-showcase .ib-hero-badge strong{display:block}.ib-showcase .ib-strip{background:#ebe7dd;border-bottom:1px solid var(--line)}.ib-showcase .ib-strip .ib-wrap{display:flex;gap:14px 26px;justify-content:space-between;flex-wrap:wrap;padding-block:18px;font-size:13px;font-weight:650}.ib-showcase .ib-intro{max-width:780px;margin-bottom:30px}.ib-showcase .ib-intro p{margin-top:16px}.ib-showcase .ib-demos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}.ib-showcase .ib-demo{background:var(--paper);border:1px solid var(--line);border-radius:12px;overflow:hidden}.ib-showcase .ib-demo figure{background:#ede3e8;border-bottom:1px solid var(--line)}.ib-showcase .ib-demo img{display:block;width:100%;height:auto;aspect-ratio:1.44;object-fit:cover;object-position:top}.ib-showcase .ib-demo-copy{padding:clamp(20px,3vw,32px)}.ib-showcase .ib-demo h3{font-size:34px;margin-bottom:14px}.ib-showcase .ib-demo .ib-kicker{color:#79516a}.ib-showcase .ib-demo .ib-note{color:var(--muted)}.ib-showcase .ib-demo .ib-btn{margin-top:20px}.ib-showcase .ib-features-bg{background:#eee5e9}.ib-showcase .ib-features{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.ib-showcase .ib-feature{padding:27px;background:#fffaf8;border:1px solid #deced6;border-radius:10px}.ib-showcase .ib-feature:nth-child(3n+2){background:#f5f0e4}.ib-showcase .ib-feature:nth-child(3n){background:#edf0e9}.ib-showcase .ib-feature h3{margin:12px 0;font-size:27px}.ib-showcase .ib-number{font-size:12px;font-weight:700;color:#79516a}.ib-showcase .ib-feature p{font-size:15px;color:#4d5a52}.ib-showcase .ib-split{display:grid;grid-template-columns:1fr 1fr;gap:clamp(24px,5vw,64px);align-items:center}.ib-showcase .ib-branding{background:#ede4e8}.ib-showcase .ib-palette{background:#fffaf8;border:1px solid #dbcdd5;border-radius:14px;padding:26px}.ib-showcase .ib-swatches{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:22px}.ib-showcase .ib-swatches label{position:relative;display:flex;align-items:center;gap:8px;padding:7px 10px;background:#fff;border:1px solid #c9bdc3;border-radius:20px;font-size:13px;cursor:pointer}.ib-showcase .ib-swatches input{accent-color:#673b54;width:16px;height:16px;margin:0}.ib-showcase .ib-mini{--accent:#922858;--a:#eed8e2;--b:#f5e8ec;--c:#e8dfed;border:1px solid #d9cbd3;border-radius:12px;background:#fdf8f9;overflow:hidden}.ib-showcase .ib-palette:has(#ib-sage:checked) .ib-mini{--accent:#365c49;--a:#dde9e1;--b:#eaf0e6;--c:#e4e9ed}.ib-showcase .ib-palette:has(#ib-lavender:checked) .ib-mini{--accent:#69448b;--a:#e8dff0;--b:#eee6eb;--c:#e0e6f0}.ib-showcase .ib-mini-head{background:var(--accent);color:white;padding:17px;font-size:14px;font-weight:650}.ib-showcase .ib-mini-body{padding:22px}.ib-showcase .ib-mini h3{color:var(--accent);margin-bottom:18px}.ib-showcase .ib-mini-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;font-size:12px}.ib-showcase .ib-mini-cards div{padding:15px 9px;background:var(--a);border-radius:7px}.ib-showcase .ib-mini-cards div:nth-child(2){background:var(--b)}.ib-showcase .ib-mini-cards div:nth-child(3){background:var(--c)}.ib-showcase .ib-mini-cards strong{display:block;font-size:24px;color:var(--accent)}.ib-showcase .ib-mini-action{display:inline-block;padding:10px 15px;background:var(--accent);color:white;font-size:12px;border-radius:5px;margin-top:18px}.ib-showcase .ib-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin-top:30px}.ib-showcase .ib-step{border-top:2px solid #b490a4;padding-top:18px}.ib-showcase .ib-step h3{font-size:25px;margin:10px 0}.ib-showcase .ib-step p{font-size:15px;color:var(--muted)}.ib-showcase .ib-cost{background:var(--pine);color:#fff9ee;border-radius:14px;padding:clamp(24px,4vw,50px)}.ib-showcase .ib-cost p{color:#e5e7de}.ib-showcase .ib-cost .ib-btn{background:#f4e3e9;color:#3e2a35;border-color:#f4e3e9}.ib-showcase .ib-faq{max-width:920px}.ib-showcase .ib-faq details{border-bottom:1px solid var(--line);padding:19px 0}.ib-showcase .ib-faq summary{cursor:pointer;font-size:19px;font-weight:600;color:var(--ink)}.ib-showcase .ib-faq details p{padding-top:14px;color:var(--muted)}.ib-showcase .ib-end{background:#e6ebe2}.ib-showcase .ib-end h2{max-width:24ch}.ib-showcase .ib-related{padding-block:24px;font-size:14px;border-top:1px solid var(--line)}@media(max-width:960px){.ib-showcase .ib-hero-grid,.ib-showcase .ib-split{grid-template-columns:1fr}.ib-showcase .ib-features{grid-template-columns:repeat(2,minmax(0,1fr))}.ib-showcase .ib-hero-visual{max-width:760px}.ib-showcase h1{max-width:18ch}.ib-showcase .ib-steps{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:620px){.ib-showcase .ib-demos,.ib-showcase .ib-features{grid-template-columns:1fr}.ib-showcase .ib-actions .ib-btn{flex:1 1 100%}.ib-showcase .ib-hero-grid{gap:20px}.ib-showcase .ib-feature{padding:22px}.ib-showcase .ib-palette{padding:18px}.ib-showcase .ib-mini-body{padding:16px}.ib-showcase .ib-steps{gap:20px}.ib-showcase .ib-strip .ib-wrap{display:grid;grid-template-columns:1fr 1fr;gap:12px}.ib-showcase .ib-wrap{padding-inline:14px}.ib-showcase .ib-hero-badge{font-size:12px;padding:12px}.ib-showcase .ib-mini-cards{grid-template-columns:1fr}.ib-showcase .ib-mini-cards div{display:flex;gap:12px;align-items:center}.ib-showcase .ib-mini-cards strong{font-size:20px}}@media(prefers-reduced-motion:reduce){.ib-showcase *{scroll-behavior:auto}}\n</style>\n<div class=\"ib-showcase\">\n<nav class=\"ib-crumb ib-wrap\" aria-label=\"Breadcrumb\"><a href=\"/\">Home</a> / <a href=\"/services/\">Services</a> / Bridal boutiques</nav>\n<section class=\"ib-hero ib-section\"><div class=\"ib-wrap ib-hero-grid\"><div><p class=\"ib-kicker\">Bespoke websites & apps for bridal boutiques</p><h1>Your boutique.<br>Your brand.<br>Your way.</h1><p class=\"ib-lead\">A beautiful website to welcome your brides. A thoughtful appointments app to look after everything that follows.</p><p class=\"ib-lead\">Built around the way you run your shop, from that first dress appointment to the moment she collects her gown.</p><div class=\"ib-actions\"><a class=\"ib-btn\" href=\"https://bridebook.ivorydigital.uk/signup\">Start my free 30-day trial →</a><a class=\"ib-btn ib-light\" href=\"#bridal-demos\">Explore both demos ↓</a></div><p class=\"ib-note\">30 days free. No card. No automatic charge. Continue with the app for £20 a month if you choose. Websites and additional bespoke work are quoted separately.</p></div><figure class=\"ib-hero-visual\"><div class=\"ib-frame\"><div class=\"ib-frame-bar\"><i></i><i></i><i></i><span>A little look inside the appointments demo</span></div><img src=\"https://ivorydigital.uk/wp-content/uploads/2026/12/Bridal-appointments-app-demo-—-Ivory-Digital.png\" width=\"1440\" height=\"1000\" alt=\"The public bridal appointments demo with a sample boutique dashboard and daily action list.\" fetchpriority=\"high\" decoding=\"async\"></div><figcaption class=\"ib-hero-badge\"><strong>More lovely moments.</strong>A little less organising.</figcaption></figure></div></section>\n<div class=\"ib-strip\"><div class=\"ib-wrap\"><span>Your own logo & colours</span><span>Your diary & fitting rooms</span><span>Your brides & their gowns</span><span>Customised with Mark</span></div></div>\n<section class=\"ib-section\" id=\"bridal-demos\"><div class=\"ib-wrap\"><div class=\"ib-intro\"><p class=\"ib-kicker\">Have a look around</p><h2>See the welcome.<br>Then see what happens behind it.</h2><p>These two interactive examples show how a boutique website and an appointments app can work alongside one another. No account needed to explore.</p></div><div class=\"ib-demos\">\n<article class=\"ib-demo\"><figure><a href=\"https://websites.ivorydigital.uk/bridal-boutique-demo/\" target=\"_blank\" rel=\"noopener\"><img src=\"https://ivorydigital.uk/wp-content/uploads/2026/12/Bridal-boutique-website-demo-—-Ivory-Digital.png\" width=\"1440\" height=\"1000\" loading=\"lazy\" decoding=\"async\" alt=\"Open the generic Ivory Bridal boutique website demonstration.\"></a></figure><div class=\"ib-demo-copy\"><p class=\"ib-kicker\">01 / The boutique website</p><h3>A first impression worth making.</h3><p>An elegant, editorial example with bridal collections, a suppliers hub and clear routes to an appointment. Your own website would be shaped around your shop, imagery, collections and personality.</p><a class=\"ib-btn\" href=\"https://websites.ivorydigital.uk/bridal-boutique-demo/\" target=\"_blank\" rel=\"noopener\">Explore the website demo ↗</a><p class=\"ib-note\">A generic design concept using sample boutique branding.</p></div></article>\n<article class=\"ib-demo\"><figure><a href=\"https://websites.ivorydigital.uk/appointmentdemo/\" target=\"_blank\" rel=\"noopener\"><img src=\"https://ivorydigital.uk/wp-content/uploads/2026/12/Bridal-appointments-app-demo-—-Ivory-Digital.png\" width=\"1440\" height=\"1000\" loading=\"lazy\" decoding=\"async\" alt=\"Open the bridal boutique appointments app demonstration.\"></a></figure><div class=\"ib-demo-copy\"><p class=\"ib-kicker\">02 / The appointments app</p><h3>A calmer day in your boutique.</h3><p>Explore the diary, sample bride profiles, gown favourites, follow-ups and the bride booking experience. See how the details come together before, during and after a visit.</p><a class=\"ib-btn\" href=\"https://websites.ivorydigital.uk/appointmentdemo/\" target=\"_blank\" rel=\"noopener\">Try the appointments app ↗</a><p class=\"ib-note\">Use made-up details. This public demo resets when you leave and does not send real bookings or messages. Start a free trial to create your own working boutique with private accounts and saved records.</p></div></article></div></div></section>\n<section class=\"ib-section ib-features-bg\"><div class=\"ib-wrap\"><div class=\"ib-intro\"><p class=\"ib-kicker\">The little details, beautifully together</p><h2>From “hello” to “she said yes”.<br>And everything after.</h2><p>A bridal boutique appointment booking system with room for the way your team actually works.</p></div><div class=\"ib-features\">\n<article class=\"ib-feature\"><span class=\"ib-number\">01 / A WARM WELCOME</span><h3>Booking made easier.</h3><p>Clear appointment types, available times and a short booking journey. Brides can add wedding plans, budgets and favourite gowns when they are ready.</p></article>\n<article class=\"ib-feature\"><span class=\"ib-number\">02 / YOUR BOUTIQUE DIARY</span><h3>A place for every visit.</h3><p>Staff and fitting-room availability, different visit lengths, preparation time between appointments, working hours, breaks and days off.</p></article>\n<article class=\"ib-feature\"><span class=\"ib-number\">03 / A PERSONAL EXPERIENCE</span><h3>Remember what matters.</h3><p>Bride profiles, dress shortlists, preferences, private notes and visit preparation. A private bride area helps customers keep their own details up to date.</p></article>\n<article class=\"ib-feature\"><span class=\"ib-number\">04 / LESS CHASING</span><h3>Keep the next step clear.</h3><p>Email confirmations and reminders, dated follow-up tasks and a daily action list. Set your online change notice period and choose whether follow-up emails run automatically.</p></article>\n<article class=\"ib-feature\"><span class=\"ib-number\">05 / A SPACE OPENS UP</span><h3>A thoughtful cancellation list.</h3><p>Keep preferred dates and contact details together. Staff can approve an expiring invitation when a suitable space opens; availability is checked again when the bride accepts.</p></article>\n<article class=\"ib-feature\"><span class=\"ib-number\">06 / BEYOND THE FIRST FITTING</span><h3>Follow her gown’s journey.</h3><p>Track order stages, arrival dates, fittings and collection. Record payments taken elsewhere and see the remaining balance alongside her gown details.</p></article>\n</div><p class=\"ib-note ib-muted\">Email features use the configured sending service. SMS and card-payment checkout are not included in this version. Multi-boutique owners can discuss a separate workspace for each shop.</p></div></section>\n<section class=\"ib-section ib-branding\"><div class=\"ib-wrap ib-split\"><div><p class=\"ib-kicker\">Make it feel like yours</p><h2>Your logo.<br>Your colours.<br>Your boutique, throughout.</h2><p class=\"ib-lead\">Upload your logo and choose a brand colour. The app creates matching shades for buttons, cards and sections, with readable text and clear status labels.</p><p>Your team’s workspace, shop sign-in and bride booking pages can share the same identity. Choose a dark pink, a soft sage or your own exact colour.</p><p class=\"ib-note\">The guided setup includes a preview before saving. You can revisit your branding whenever you need.</p><div class=\"ib-actions\"><a class=\"ib-btn\" href=\"https://bridebook.ivorydigital.uk/signup\">Try it free in my boutique →</a></div></div><div class=\"ib-palette\"><p class=\"ib-kicker\">Try a palette idea</p><div class=\"ib-swatches\" role=\"group\" aria-label=\"Illustrative brand colour choices\"><label><input id=\"ib-rose\" type=\"radio\" name=\"ib-colour\" checked>Dark pink</label><label><input id=\"ib-sage\" type=\"radio\" name=\"ib-colour\">Sage</label><label><input id=\"ib-lavender\" type=\"radio\" name=\"ib-colour\">Lavender</label></div><div class=\"ib-mini\"><div class=\"ib-mini-head\">YOUR BOUTIQUE / Your logo here</div><div class=\"ib-mini-body\"><h3>A lovely day starts here.</h3><div class=\"ib-mini-cards\"><div><strong>4</strong>Today’s visits</div><div><strong>2</strong>To follow up</div><div><strong>1</strong>Gown arriving</div></div><span class=\"ib-mini-action\">Your next appointment</span></div></div><p class=\"ib-note ib-muted\">An illustration of coordinated colours. Your app generates its palette from your own chosen brand colour.</p></div></div></section>\n<section class=\"ib-section\"><div class=\"ib-wrap\"><div class=\"ib-intro\"><p class=\"ib-kicker\">A little help getting started</p><h2>Set up in steps.<br>Pick up where you left off.</h2><p>Start with your name, email and boutique name, then choose your own password. Your private boutique is created straight away and you go directly into guided setup. Your personal login link is emailed to you too. Save your progress and finish later.</p></div><div class=\"ib-steps\"><article class=\"ib-step\"><span class=\"ib-number\">01—02</span><h3>Make it yours.</h3><p>Logo and colours, contact details, fitting rooms and opening hours.</p></article><article class=\"ib-step\"><span class=\"ib-number\">03—04</span><h3>Plan your visits.</h3><p>Appointment types, guest limits, stylists and their availability. Working alone is fine too.</p></article><article class=\"ib-step\"><span class=\"ib-number\">05—06</span><h3>Add the details.</h3><p>Your optional gown collection, confirmation preferences, reminders and booking rules.</p></article><article class=\"ib-step\"><span class=\"ib-number\">07—08</span><h3>Get ready to share.</h3><p>Preview your booking form, copy your website link and explore the tools you will use each day.</p></article></div></div></section>\n<section class=\"ib-section\"><div class=\"ib-wrap\"><div class=\"ib-cost ib-split\"><div><p class=\"ib-kicker\">An affordable route, shaped around you</p><h2>What would you change<br>about your current system?</h2></div><div><p>Perhaps you are exploring an alternative to BridalLive or another booking platform. Tell me what works, what feels awkward and which features you actually need.</p><p>Try the appointments app free for 30 days, with no card and no automatic charge. If you choose to continue, it is £20 a month. A new website and additional bespoke development are discussed and quoted separately.</p><p>And if there is something you have always wished your system could do, let’s talk about building it in.</p><a class=\"ib-btn\" href=\"/contact/\" style=\"margin-top:20px\">Ask Mark about my boutique →</a></div></div></div></section>\n<section class=\"ib-section\"><div class=\"ib-wrap ib-faq\"><p class=\"ib-kicker\">A few things you might be wondering</p><h2>Made to fit your boutique.</h2>\n<details><summary>Can I use the app with my existing website?</summary><p>Yes. You can share your branded booking link or embed the booking form in your existing website. A new website is optional.</p></details>\n<details><summary>Can I change the logo and colours myself?</summary><p>Yes. Owners can upload a logo, choose a brand colour and preview matching shades in the guided setup. The Setup & branding menu lets you return and change them later.</p></details>\n<details><summary>Is this the same as the public demo?</summary><p>The public demo uses fictional sample information and simulated messages so you can explore without an account. Your working boutique app has private accounts, saved records and configured email delivery. Branding and setup are arranged for your boutique separately.</p></details>\n<details><summary>What does setup involve?</summary><p>Signup has two short steps: enter your name, email and boutique name, then choose your own password. Your boutique is created straight away and you go into eight saved setup steps for branding, hours, appointment types, team, collection, booking rules and your website form. Your personal login link is emailed to you; you do not need to wait for it to begin.</p></details>\n<details><summary>Can you add a feature that is specific to my shop?</summary><p>Yes. Bespoke development is available. Tell me what your team needs to do and I will confirm what can be built, the scope and the cost before work begins.</p></details>\n<details><summary>How much does it cost?</summary><p>The appointments app has a free 30-day trial, with no card and no automatic charge. Continued app access is £20 a month if you choose. Websites and additional bespoke development are discussed and quoted separately before you agree.</p></details>\n</div></section>\n<section class=\"ib-section ib-end\"><div class=\"ib-wrap ib-split\"><div><p class=\"ib-kicker\">A conversation, not a sales script</p><h2>Let’s make the everyday<br>a little easier.</h2><p class=\"ib-lead\">Tell me about your boutique and the one thing you would love your booking system to do better.</p></div><div><div class=\"ib-actions\"><a class=\"ib-btn\" href=\"https://bridebook.ivorydigital.uk/signup\">Start my free 30-day trial</a><a class=\"ib-btn ib-light\" href=\"mailto:sales@ivorydigital.uk?subject=My%20bridal%20boutique%20website%20and%20appointments%20app\">Email Mark directly</a></div><p class=\"ib-note\">No obligation and no automatic charge. With seven days left, Mark sends a friendly check-in. If you do nothing, editing and new online bookings pause at the end; records remain available to view and export.</p></div></div></section>\n<div class=\"ib-wrap ib-related\"><p>Also explore <a href=\"/web-design-seo/\">website design & SEO</a>, <a href=\"/bespoke-app-development/\">bespoke app development</a> and <a href=\"/work/\">Ivory Digital website work</a>.</p></div></div>"
+          },
+          "elements": [],
+          "widgetType": "html"
+        },
+        {
+          "id": "c53bcb18",
+          "elType": "widget",
+          "settings": {
+            "html": "<script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@graph\":[{\"@type\":\"Service\",\"@id\":\"https://ivorydigital.uk/bridal-booking-system/#service\",\"name\":\"Bespoke bridal boutique websites and appointments apps\",\"url\":\"https://ivorydigital.uk/bridal-booking-system/\",\"serviceType\":\"Bridal boutique website design and appointment app development\",\"provider\":{\"@id\":\"https://ivorydigital.uk/#/schema/Organization\"},\"areaServed\":{\"@type\":\"Country\",\"name\":\"United Kingdom\"},\"description\":\"Custom bridal boutique websites and branded appointments apps, with diary, bride profiles, gown journeys and guided setup.\"},{\"@type\":\"FAQPage\",\"@id\":\"https://ivorydigital.uk/bridal-booking-system/#questions\",\"mainEntity\":[{\"@type\":\"Question\",\"name\":\"Can I use the app with my existing website?\",\"acceptedAnswer\":{\"@type\":\"Answer\",\"text\":\"Yes. You can share your branded booking link or embed the booking form in your existing website. A new website is optional.\"}},{\"@type\":\"Question\",\"name\":\"Can I change the logo and colours myself?\",\"acceptedAnswer\":{\"@type\":\"Answer\",\"text\":\"Yes. Owners can upload a logo, choose a brand colour and preview matching shades in the guided setup. The Setup & branding menu lets you return and change them later.\"}},{\"@type\":\"Question\",\"name\":\"Is this the same as the public demo?\",\"acceptedAnswer\":{\"@type\":\"Answer\",\"text\":\"The public demo uses fictional sample information and simulated messages so you can explore without an account. Your working boutique app has private accounts, saved records and configured email delivery. Branding and setup are arranged for your boutique separately.\"}},{\"@type\":\"Question\",\"name\":\"What does setup involve?\",\"acceptedAnswer\":{\"@type\":\"Answer\",\"text\":\"Signup has two short steps: enter your name, email and boutique name, then choose your own password. Your boutique is created straight away and you go into eight saved setup steps for branding, hours, appointment types, team, collection, booking rules and your website form. Your personal login link is emailed to you; you do not need to wait for it to begin.\"}},{\"@type\":\"Question\",\"name\":\"Can you add a feature that is specific to my shop?\",\"acceptedAnswer\":{\"@type\":\"Answer\",\"text\":\"Yes. Bespoke development is available. Tell me what your team needs to do and I will confirm what can be built, the scope and the cost before work begins.\"}},{\"@type\":\"Question\",\"name\":\"How much does it cost?\",\"acceptedAnswer\":{\"@type\":\"Answer\",\"text\":\"The appointments app has a free 30-day trial, with no card and no automatic charge. Continued app access is £20 a month if you choose. Websites and additional bespoke development are discussed and quoted separately before you agree.\"}}]}]}</script>"
+          },
+          "elements": [],
+          "widgetType": "html"
+        }
+      ],
+      "isInner": false
+    },
+    {
+      "id": "4b5f8b3d",
+      "elType": "container",
+      "settings": {
+        "container_type": "flex",
+        "content_width": "full",
+        "width": {
+          "unit": "%",
+          "size": 100
+        },
+        "flex_direction": "column",
+        "css_classes": "id-section",
+        "padding": {
+          "unit": "px",
+          "top": 0,
+          "right": 0,
+          "bottom": 0,
+          "left": 0,
+          "isLinked": true
+        }
+      },
+      "elements": [
+        {
+          "id": "905be510",
+          "elType": "container",
+          "settings": {
+            "container_type": "flex",
+            "content_width": "full",
+            "width": {
+              "unit": "%",
+              "size": 100
+            },
+            "flex_direction": "column",
+            "css_classes": "id-wrap",
+            "padding": {
+              "unit": "px",
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "left": 0,
+              "isLinked": true
+            }
+          },
+          "elements": [
+            {
+              "id": "d13fa8f7",
+              "elType": "widget",
+              "settings": {
+                "title": "Your website and appointment booking, joined up.",
+                "header_size": "h2"
+              },
+              "elements": [],
+              "widgetType": "heading"
+            },
+            {
+              "id": "9c993d97",
+              "elType": "widget",
+              "settings": {
+                "editor": "<p>Give brides a clear route from exploring your boutique to booking an appointment. A booking page can be linked from your existing website, or discussed alongside a new design.</p>"
+              },
+              "elements": [],
+              "widgetType": "text-editor"
+            },
+            {
+              "id": "8af69ba7",
+              "elType": "container",
+              "settings": {
+                "container_type": "flex",
+                "content_width": "full",
+                "width": {
+                  "unit": "%",
+                  "size": 100
+                },
+                "flex_direction": "column",
+                "css_classes": "id-row id-work-grid",
+                "padding": {
+                  "unit": "px",
+                  "top": 0,
+                  "right": 0,
+                  "bottom": 0,
+                  "left": 0,
+                  "isLinked": true
+                }
+              },
+              "elements": [
+                {
+                  "id": "f7f643b5",
+                  "elType": "container",
+                  "settings": {
+                    "container_type": "flex",
+                    "content_width": "full",
+                    "width": {
+                      "unit": "%",
+                      "size": 100
+                    },
+                    "flex_direction": "column",
+                    "css_classes": "id-work-card",
+                    "padding": {
+                      "unit": "px",
+                      "top": 0,
+                      "right": 0,
+                      "bottom": 0,
+                      "left": 0,
+                      "isLinked": true
+                    }
+                  },
+                  "elements": [
+                    {
+                      "id": "6ac7c248",
+                      "elType": "widget",
+                      "settings": {
+                        "image": {
+                          "id": 289,
+                          "url": "https://ivorydigital.uk/wp-content/uploads/2026/11/Wife-To-Be-bridal-boutique-homepage.webp"
+                        },
+                        "image_size": "full",
+                        "_css_classes": "id-work-image"
+                      },
+                      "elements": [],
+                      "widgetType": "image"
+                    },
+                    {
+                      "id": "1caf4800",
+                      "elType": "widget",
+                      "settings": {
+                        "title": "Wife To Be",
+                        "header_size": "h3"
+                      },
+                      "elements": [],
+                      "widgetType": "heading"
+                    },
+                    {
+                      "id": "34f0bdc3",
+                      "elType": "widget",
+                      "settings": {
+                        "editor": "<p>A live bridal boutique website, transferred to WordPress while keeping its familiar design and imagery.</p>"
+                      },
+                      "elements": [],
+                      "widgetType": "text-editor"
+                    },
+                    {
+                      "id": "d714807f",
+                      "elType": "widget",
+                      "settings": {
+                        "text": "Explore Wife To Be",
+                        "link": {
+                          "url": "https://wifetobe.co.uk/",
+                          "is_external": "on"
+                        },
+                        "_css_classes": "id-text-link"
+                      },
+                      "elements": [],
+                      "widgetType": "button"
+                    }
+                  ],
+                  "isInner": false
+                },
+                {
+                  "id": "d2d91ef4",
+                  "elType": "container",
+                  "settings": {
+                    "container_type": "flex",
+                    "content_width": "full",
+                    "width": {
+                      "unit": "%",
+                      "size": 100
+                    },
+                    "flex_direction": "column",
+                    "css_classes": "id-work-card",
+                    "padding": {
+                      "unit": "px",
+                      "top": 0,
+                      "right": 0,
+                      "bottom": 0,
+                      "left": 0,
+                      "isLinked": true
+                    }
+                  },
+                  "elements": [
+                    {
+                      "id": "c1983f3b",
+                      "elType": "widget",
+                      "settings": {
+                        "image": {
+                          "id": 293,
+                          "url": "https://ivorydigital.uk/wp-content/uploads/2026/11/Bridal-boutique-website-concept.webp"
+                        },
+                        "image_size": "full",
+                        "_css_classes": "id-work-image"
+                      },
+                      "elements": [],
+                      "widgetType": "image"
+                    },
+                    {
+                      "id": "8cd0b21a",
+                      "elType": "widget",
+                      "settings": {
+                        "title": "Bridal boutique concept",
+                        "header_size": "h3"
+                      },
+                      "elements": [],
+                      "widgetType": "heading"
+                    },
+                    {
+                      "id": "1011595c",
+                      "elType": "widget",
+                      "settings": {
+                        "editor": "<p>An editorial design concept for a modern boutique, showing a clear route to explore the collection. A design example, not a client website.</p>"
+                      },
+                      "elements": [],
+                      "widgetType": "text-editor"
+                    },
+                    {
+                      "id": "bf3b20c8",
+                      "elType": "widget",
+                      "settings": {
+                        "text": "Explore Bridal boutique concept",
+                        "link": {
+                          "url": "https://webexample4.ivorydigital.uk/",
+                          "is_external": "on"
+                        },
+                        "_css_classes": "id-text-link"
+                      },
+                      "elements": [],
+                      "widgetType": "button"
+                    }
+                  ],
+                  "isInner": false
+                }
+              ],
+              "isInner": false
+            },
+            {
+              "id": "912b3b1c",
+              "elType": "widget",
+              "settings": {
+                "editor": "<p>See the <a href=\"/web-design-seo/\">website design and SEO service</a> or <a href=\"/work/\">browse all website work</a>.</p>"
+              },
+              "elements": [],
+              "widgetType": "text-editor"
+            }
+          ],
+          "isInner": false
+        }
+      ],
+      "isInner": false
+    }
+  ]
+}

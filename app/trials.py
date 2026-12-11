@@ -1,0 +1,94 @@
+"""Self-service, no-card boutique trials and an explicit £20/month continuation enquiry."""
+import json,math,re,secrets
+from datetime import datetime
+from urllib.parse import quote
+from fastapi import APIRouter,Request,HTTPException
+from . import main as core
+from .store import connect,transaction,settings,put,uid,now,digest,queue,limited,audit,password_hash,BASE
+from .booking import email,text,DEFAULT_HOURS,TZ
+router=APIRouter()
+DAYS=30;MONTHLY=2000;CONTACT='https://ivorydigital.uk/contact/';SALES='sales@ivorydigital.uk'
+def status(c,sid):
+ row=c.execute('SELECT * FROM boutique_trials WHERE shop_id=?',(sid,)).fetchone()
+ if not row:return None
+ r=dict(row);r['expired']=r['state']=='paused' or r['state']=='trial' and r['expires']<=now();r['days']=max(0,math.ceil((r['expires']-now())/86400));r['end']=datetime.fromtimestamp(r['expires'],TZ).strftime('%-d %B %Y at %H:%M UK time');return r
+def blocked(c,sid):
+ t=status(c,sid);return bool(t and t['expired'])
+def writable(c,sid):
+ if blocked(c,sid):raise HTTPException(403,'This boutique’s trial has ended. You can still view and export records. Ask Mark about continuing for £20 a month.')
+@router.get('/signup')
+def signup_page(request:Request):
+ return core.render(request,'trial-signup.html',enabled=True,sent=False)
+@router.post('/signup')
+async def signup(request:Request):
+ d=await core.form(request)
+ if d.get('company'):raise ValueError('Please contact Mark if you need help creating your boutique.')
+ address=email(d.get('email',''));name=text(d.get('name'),100);boutique=text(d.get('boutique'),120)
+ if not name or not boutique:raise ValueError('Add your name and your boutique name.')
+ if d.get('password')!=d.get('confirm'):raise ValueError('The two passwords must match.')
+ if d.get('privacy')!='on':raise ValueError('Please confirm we can use your details to set up and manage this trial.')
+ # Persist limiter increments even when a duplicate or invalid password is rejected later.
+ with transaction() as c:
+  denied=limited(c,'trial-ip:'+request.client.host,10,3600)
+  denied=limited(c,'trial-email:'+digest(address),3,86400) or denied
+  denied=limited(c,'trial-global',100,86400) or denied
+ if denied:raise HTTPException(429,'Please wait before trying signup again, or contact Mark for help.')
+ encoded=password_hash(d.get('password',''))
+ with transaction() as c:
+  if c.execute("SELECT 1 FROM users WHERE email=? AND role IN ('owner','staff','admin')",(address,)).fetchone() or c.execute('SELECT 1 FROM boutique_trials WHERE email=?',(address,)).fetchone():raise ValueError('An account already uses this email. Please sign in or contact Mark rather than starting another trial.')
+  sid=uid();owner=uid();stamp=now();stem=re.sub('[^a-z0-9]+','-',boutique.lower()).strip('-')[:32] or 'boutique';slug=stem+'-'+secrets.token_hex(4)
+  c.execute('INSERT INTO shops(id,name,slug,email,hours,created) VALUES(?,?,?,?,?,?)',(sid,boutique,slug,address,json.dumps(DEFAULT_HOURS),stamp))
+  c.execute("INSERT INTO users(id,email,name,role,shop_id,password,created) VALUES(?,?,?,'owner',?,?,?)",(owner,address,name,sid,encoded,stamp))
+  for title,duration,colour in [('Bridal appointment',120,'rose'),('Second appointment',90,'gold'),('Dress fitting',60,'sage')]:c.execute('INSERT INTO types(id,shop_id,name,duration,colour) VALUES(?,?,?,?,?)',(uid(),sid,title,duration,colour))
+  c.execute('INSERT INTO boutique_trials(shop_id,email,started,expires,updated) VALUES(?,?,?,?,?)',(sid,address,stamp,stamp+DAYS*86400,stamp))
+  queue(c,address,'Welcome to your own boutique app',f"Hi {name},\n\nYour 30-day trial has started. You can open your boutique here and sign in with the email and password you chose:\n{BASE}/shop/{slug}\n\nYour shop code: {slug}\n\nFollow the guided setup to add your logo and colours, check opening hours and visit types, then invite your team or work on your own. Copy your booking link or embed code onto your website during the trial. If you test a real booking, use your own details and cancel it afterwards.\n\nNo card is needed and nothing is charged automatically. If you choose to continue, access is £20 a month. Bespoke additions are quoted separately. Your trial end date is shown in your workspace. Online booking and editing pause after it unless continuation is arranged; existing records remain available to view and export.\n\nI’ll send one friendly check-in when seven days remain. If you did not create this account, reply to let me know.\n\nMark\n{SALES}",sid,owner,category='trial')
+  raw=secrets.token_urlsafe(32);c.execute('INSERT INTO sessions VALUES(?,?,?,?)',(digest(raw),owner,secrets.token_urlsafe(32),stamp+7*86400));audit(c,{'id':owner,'shop_id':sid},'Started a 30-day free trial',sid)
+ response=core.redirect('/shop/'+slug+'/onboarding')
+ response.set_cookie(core.shop_cookie({'id':sid}),raw,max_age=7*86400,httponly=True,secure=core.COOKIE_SECURE,samesite='lax',path='/shop')
+ return response
+def tick(c):
+ stamp=now()
+ for row in c.execute("SELECT t.*,s.slug,s.name AS boutique,u.id AS owner,u.name FROM boutique_trials t JOIN shops s ON s.id=t.shop_id JOIN users u ON u.shop_id=t.shop_id AND u.email=t.email AND u.role='owner' WHERE t.state='trial' AND t.reminded=0 AND t.expires>? AND t.expires<=? AND s.active=1 AND u.active=1",(stamp,stamp+7*86400)).fetchall():
+  # Rechecking at dequeue below prevents stale reminders after an outage/upgrade.
+  remaining=max(1,math.ceil((row['expires']-stamp)/86400));end=datetime.fromtimestamp(row['expires'],TZ).strftime('%-d %B %Y')
+  queue(c,row['email'],f'How is your boutique app feeling? {remaining} days left to explore',f"Hi {row['name']},\n\nI hope you’re enjoying having everything together in your boutique app. Your free trial has {remaining} days left, until {end}, so there’s still time to see how it fits into your working day.\n\nIf it’s making things easier, you can keep using it for £20 a month. Your diary, bride profiles, favourite gowns and all the little details you’ve added can stay together.\n\nAnd if there’s something you wish it could do for {row['boutique']}, just reply — I’d love to hear your ideas. We can discuss tailoring it further, with any extra development agreed and priced separately before you commit.\n\nThere’s no automatic charge or obligation. If you’d like to continue, let me know here:\n{BASE}/shop/{row['slug']}/trial\n\nYou can also reply to this email. If you decide it’s not for you, that’s absolutely fine. When the trial ends, editing and online booking pause, while your records remain available to view and export.\n\nMark\nIvory Digital\n{SALES}",row['shop_id'],row['owner'],category='trial-checkin')
+  c.execute('UPDATE boutique_trials SET reminded=1 WHERE shop_id=?',(row['shop_id'],))
+ c.execute("UPDATE outbox SET status='cancelled' WHERE category='trial-checkin' AND status IN ('queued','failed') AND shop_id IN (SELECT shop_id FROM boutique_trials WHERE state!='trial' OR expires<=?)",(stamp,))
+ c.execute("UPDATE outbox SET status='cancelled' WHERE category='trial-checkin' AND status IN ('queued','failed') AND shop_id IN (SELECT id FROM shops WHERE active=0)")
+ c.execute("UPDATE outbox SET status='cancelled' WHERE category='trial-checkin' AND status IN ('queued','failed') AND created<?",(stamp-86400,))
+@router.get('/shop/{slug}/trial')
+def trial_page(request:Request):
+ core.owner_only(request)
+ with connect() as c:s=core.shop_for(request,c);trial=status(c,s['id'])
+ return core.render(request,'trial-account.html',shop=s,trial=trial,tab='trial',notice=request.query_params.get('notice',''))
+@router.post('/shop/{slug}/trial')
+async def request_continuation(request:Request):
+ core.owner_only(request);d=await core.form(request)
+ with transaction() as c:
+  s=core.shop_for(request,c);t=status(c,s['id'])
+  if not t:raise ValueError('There is no self-service trial on this boutique. Please contact Mark.')
+  if t['state']=='active':raise ValueError('Your boutique has already been continued. Contact Mark for changes.')
+  if not t['requested']:
+   u=core.current(request);note=text(d.get('note'),2000)
+   queue(c,SALES,'Boutique trial — continuation requested',f"{u['name']} ({u['email']}) would like to discuss continuing {s['name']} at £20/month. This is a request only; no payment or activation has occurred.\n\nTheir message:\n{note}\n\nReview: {BASE}/admin?tab=trials",s['id'],u['id'],category='trial')
+   c.execute('UPDATE boutique_trials SET requested=1,updated=? WHERE shop_id=?',(now(),s['id']));audit(c,u,'Requested £20/month trial continuation',s['id'])
+ return core.redirect(core.workspace_root(request,s)+'/trial?notice='+quote('Thanks — your request is with Mark. You have not been charged. He will contact you to arrange continuation.'))
+@router.post('/admin/trial')
+async def manage(request:Request):
+ core.require_admin(request);d=await core.form(request)
+ if d.get('confirm')!='on':raise ValueError('Please confirm this trial change after reviewing the boutique.')
+ with transaction() as c:
+  t=c.execute('SELECT * FROM boutique_trials WHERE shop_id=?',(d.get('shop_id'),)).fetchone()
+  if not t:raise HTTPException(404,'Trial not found.')
+  action=d.get('action')
+  if action=='activate':
+   c.execute("UPDATE boutique_trials SET state='active',monthly=2000,updated=? WHERE shop_id=?",(now(),t['shop_id']))
+  elif action=='extend':
+   if t['state']=='active':raise ValueError('An active boutique does not need a trial extension.')
+   days=int(d.get('extension_days',7))
+   if days not in (7,14,30):raise ValueError('Choose 7, 14 or 30 days.')
+   c.execute("UPDATE boutique_trials SET state='trial',expires=?,updated=? WHERE shop_id=?",(max(now(),t['expires'])+days*86400,now(),t['shop_id']))
+  elif action=='pause':c.execute("UPDATE boutique_trials SET state='paused',updated=? WHERE shop_id=?",(now(),t['shop_id']))
+  else:raise ValueError('Choose a supported trial action.')
+  tick(c);audit(c,core.current(request),'Trial management: '+action,t['shop_id'])
+ return core.redirect('/admin?tab=trials&notice=Trial+updated.+No+payment+was+taken.')
