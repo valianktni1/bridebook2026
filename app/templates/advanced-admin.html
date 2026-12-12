@@ -1,12 +1,27 @@
 {% extends 'base.html' %}{% block content %}
 <header class="page-heading"><span class="eyebrow">IVORY DIGITAL · SALES</span><h1>Advanced enquiries</h1>
 <p>Record an agreed price for the next monthly renewal. Owners can see agreed prices. Saving won’t activate features, issue invoices or charge anyone.</p></header>
+{% if available %}<details class="panel adv-card"><summary>Set up Advanced without an enquiry</summary>
+<form method="post" action="/admin/inventory-access">{{ hidden() }}
+<label>Boutique<select required name="shop"><option value="">Choose a boutique</option>{% for s in available %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}</select></label>
+<button name="operation" value="prepare">Prepare a quote</button></form></details>{% endif %}
 {% for row in rows %}
 <article class="panel adv-card">
 <span class="eyebrow">{{ row.stage }} · {{ row.created|stamp }}</span>
 <h2>{{ row.account }}</h2>
 <p>{{ row.contact }} · {{ row.email }}{% if row.name!=row.account %}<br>Enquiring as {{ row.name }}{% endif %}<br>{{ row.plan }} · Ref {{ row.shop_id }}</p>
-{% if row.stage!='Declined' %}
+{% if row.renewal %}
+<p><b>{{ (row.base+row.extra)|pounds }} monthly</b> from {{ row.renewal|pretty_day }} · {{ row.base|pounds }} normal + {{ row.extra|pounds }} extra. Invoice manually.</p>
+<form method="post" action="/admin/inventory-access">{{ hidden() }}
+<input type="hidden" name="id" value="{{ row.id }}"><input type="hidden" name="revision" value="{{ row.revision }}">
+{% if row.stage=='Inventory enabled' %}
+<label><input type="checkbox" required name="confirm" value="yes"> Remove access now, retaining all stock records. Review future invoices manually.</label>
+<button name="operation" value="disable">Disable inventory</button>
+{% else %}
+<label><input type="checkbox" required name="confirm" value="yes"> The boutique agreed this price and renewal date. Enable access immediately.</label>
+<button name="operation" value="enable">Enable inventory for {{ row.account }}</button>
+{% endif %}</form>{% endif %}
+{% if row.stage in stages and row.stage!='Declined' %}
 <form method="post" action="/admin/advanced" data-quote>{{ hidden() }}
 <input type="hidden" name="id" value="{{ row.id }}"><input type="hidden" name="revision" value="{{ row.revision }}">
 <label>Stage<select name="stage">{% for stage in stages %}<option {% if row.stage==stage %}selected{% endif %}>{{ stage }}</option>{% endfor %}</select></label>

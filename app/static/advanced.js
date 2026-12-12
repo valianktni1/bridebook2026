@@ -20,3 +20,10 @@
     refresh();
   }
 })();
+document.querySelector('[data-item-form] select[name=dress]')?.addEventListener('change', event => {
+  const select = event.target;
+  if (!select.value) return;
+  for (const key of ['name', 'designer', 'size', 'retail']) {
+    select.form.elements.namedItem(key).value = select.selectedOptions[0].dataset[key] || '';
+  }
+});
