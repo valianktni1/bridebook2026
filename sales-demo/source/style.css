@@ -35,3 +35,74 @@
 .sales-welcome{background:#f3e2e8;border:1px solid #d9b6c3;border-radius:18px;padding:28px;margin-bottom:26px;color:#412f3e}.sales-title{display:flex;justify-content:space-between;align-items:flex-start;gap:15px}.sales-welcome h2{font-size:clamp(30px,3vw,42px);line-height:1.1}.sales-welcome p{max-width:76ch;margin:15px 0}.sales-welcome small{display:block;margin-top:16px;max-width:100ch;font-size:13px}.sales-actions,.sales-benefits{display:flex;gap:12px 20px;align-items:center;flex-wrap:wrap;margin-top:18px}.sales-benefits span{font-size:14px;font-weight:500}.sales-benefits span:before{content:'✓ ';color:#8e4b6d}.demo-tasks{margin-bottom:24px;background:#f6eff2}.task-link{display:flex;gap:16px;justify-content:space-between;width:100%;text-align:left;padding:14px 0;border-top:1px solid #e3d4da}.task-link span{font-size:14px;color:#6b5865}.optional-details{padding:18px;background:#f8f2f3;border:1px solid #e5d8dc;border-radius:12px;margin:20px 0}.optional-details summary{cursor:pointer;font-weight:500}.optional-details[open]>summary{margin-bottom:20px}.extra-fields>.form-grid>.field:nth-child(-n+4){display:none}.sample-info{display:block;color:#705e68;font-size:13px;margin-top:5px}@media(max-width:650px){.sales-welcome{padding:20px}.sales-title{display:block}.sales-title>.text-btn{margin-top:12px}.sales-actions{align-items:stretch;flex-direction:column}.sales-actions .btn{width:100%}.task-link{display:block}.task-link span{display:block;margin-top:5px}.top-actions>.btn{padding:9px 13px;min-width:0;font-size:13px}.storage-warning{font-size:12px}.breadcrumb{max-width:120px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
 
 .storage-warning{background:#eef3ef;color:#43594a;border-color:#cddacf;font-size:13px}
+.app .sidebar{background:linear-gradient(165deg,var(--plum),#362332);color:#fff}
+.sidebar :is(.studio-brand,.studio-brand small,.sidebar-label,.nav-item,.sidebar-note,.sidebar-note strong,.sidebar-bottom,.sidebar-bottom small){color:#fff8fc}
+.sidebar .studio-brand img{background:#fff8fc;border-radius:12px}
+.sidebar .nav-item:is(.selected,:hover){background:#ffffff20;color:white;box-shadow:inset 3px 0 #e5c398}
+.sidebar .nav-item b{color:var(--plum)}
+.app .main :is(.panel,.stat){border-radius:16px;box-shadow:0 4px 18px #30152208}
+.app .stats .stat{background:white;border-top:3px solid var(--plum)}
+.app .stats .stat:nth-child(2){border-top-color:#a88040}
+.app .stats .stat:last-child{border-top-color:#638476}
+.app .overview-right .next-bride{order:-1;background:linear-gradient(125deg,var(--gold-soft),white)}
+.app .btn{border-radius:10px;min-height:44px}
+@media(max-width:760px){.app .stats .stat{padding:12px}.app .main{padding-inline:12px}}
+@media(max-width:640px){.app .topbar .breadcrumb{display:none}.app .topbar{padding-inline:8px;gap:4px}.app .topbar .top-actions{gap:5px;min-width:0}.app .topbar .btn.small{font-size:12px;padding-inline:8px;white-space:normal;line-height:1.15;text-align:center}}
+
+/* Boutique workspace · the same navigation and diary tools as the trial */
+.app .page-heading h1{font-size:clamp(36px,4vw,50px)}
+.app .page-heading p,.app .sales-welcome.compact .eyebrow,.app .demo-tasks>.eyebrow{display:none}
+.app .sales-welcome.compact{padding:10px 16px;background:#f4e9dc;border:1px solid #e7dace;margin-bottom:18px;border-radius:10px}
+.app .sales-welcome.compact .sales-title{display:flex;align-items:center}
+.app .sales-welcome.compact h2{font:500 15px/1.4 var(--sans);margin:0}
+.app .sales-title button{white-space:nowrap;min-height:38px}
+.app .overview-right{min-width:0;gap:16px}
+.app .overview-right .welcome-photo{order:3}
+.app .overview-right .demo-tasks{background:white;padding:22px;margin:0;min-width:0}
+.app .overview-right .task-link{display:flex;flex-wrap:wrap;gap:5px 12px}
+.app .demo-tasks h2{font-size:28px}
+.app .stats .stat{padding-block:15px}
+.app .stat strong{font:600 30px/1.2 var(--sans)}
+.app .diary-toolbar,.app .toolbar-right{flex-wrap:wrap;gap:10px}
+.app .segmented{max-width:100%;display:flex}
+.app .segmented button{padding-inline:12px}
+.app .calendar-appt[draggable=true]{cursor:grab}
+.app .empty-slot:hover{background:#f3e4ec}
+.app .diary-month{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;padding:14px;text-align:center}
+.diary-month button{display:grid;place-items:center;min-height:70px;border-radius:9px;background:#faf6f4;color:var(--plum);font-size:17px}
+.diary-month .other{background:white;color:#795f73}
+.diary-month button:hover,.diary-month .current,.pocket button:nth-child(3),.journey [aria-current]{background:var(--plum);color:white}
+.day-columns{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(268px,100%),1fr));gap:14px}
+.day-columns .panel{padding:18px}
+.day-columns h3{font:500 28px var(--serif)}
+.day-event{display:grid;background:var(--rose-soft);gap:7px;padding:15px;width:100%;margin:12px 0;text-align:left;border-radius:10px;justify-items:start}
+.consult-zone,.visit-review{background:#f6ede4;border-radius:14px;padding:18px;margin:16px 0}
+.consult-zone summary{font-weight:600;cursor:pointer;padding-block:8px}
+.consult-zone .field{margin:12px 0}
+.reactions,.journey{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0}
+.reactions button,.journey span{padding:8px 13px;border-radius:20px;background:white;border:1px solid var(--line);color:var(--plum);font-size:14px}
+.reactions button:enabled:hover,.reactions button:last-child,.journey span[aria-current]{background:var(--plum);color:white}
+.dress-screen{position:fixed;inset:0;overflow:auto;background:#faf7f4;z-index:9999;text-align:center;padding:24px}
+.dress-screen img{width:100%;height:68dvh;object-fit:contain}
+.dress-screen h2,.dress-screen figure{margin:1em auto;font:500 28px var(--serif)}
+.pocket{display:none}
+@media(max-width:760px){
+ .app .main{padding-bottom:100px}
+ .pocket{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;position:fixed;z-index:25;inset:auto 0 0;background:white;box-shadow:0 -4px 18px #39203113;padding:7px 4px calc(7px + env(safe-area-inset-bottom))}
+ .pocket button{min-height:46px;border-radius:10px;font:600 14px var(--sans)}
+ .pocket [aria-current]{background:var(--rose-soft)}
+ .app .segmented{margin:0;width:100%}
+ .app .segmented button{padding:10px 3px;flex:1;font-size:13px}
+ .app .diary-month{gap:3px;padding:6px;font-size:12px}
+ .diary-month button{min-height:50px;font-size:14px}
+ .app .sales-welcome.compact h2{font-size:13px}
+ .app .overview-grid{display:flex;flex-direction:column}
+ .app .overview-right{display:contents}
+ .app .overview-grid .next-bride{order:-1}
+ .app .overview-grid>*:not(.overview-right),.app .overview-right>*{width:100%;min-width:0}
+ .app .stat strong{font-size:24px}
+}
+.app .sidebar .sidebar-note {background:#ffffff13}
+.app .sidebar .sidebar-note :is(p,strong,svg),.app .sidebar .sidebar-bottom :is(button,small,strong){color:#fff8fc}
+.app .diary-toolbar .segmented{display:flex;max-width:100%}
+@media(max-width:760px){.app .diary-toolbar .segmented{width:100%}.app .diary-toolbar .segmented button{flex:1;min-height:42px;padding-inline:4px;font-size:13px}}

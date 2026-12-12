@@ -47,6 +47,7 @@ sys.exit('Unsupported Docker operation: '+repr(args[:6]))
  before,marker,rest=published.partition(b'<style id="boutique-studio-theme">')
  css,end,after=rest.partition(b'</style>')
  assert marker and end and b'.app .sidebar' in css and b'<' not in css
- assert before+after==(root/'sales-demo/index.html').read_bytes()
+ source=(root/'sales-demo/index.html').read_bytes()
+ assert published==source if marker in source else before+after==source
  backups=list((config/'demo-revisions/appointmentdemo').glob('*/index.html'))
  assert len(backups)==1 and backups[0].read_bytes()==original
