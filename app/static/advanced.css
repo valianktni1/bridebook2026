@@ -10,7 +10,10 @@
 .adv-card{overflow-wrap:anywhere;margin-bottom:20px;max-width:680px}
 .adv-card fieldset[hidden]{display:none}
 .adv-card output{font-weight:700}
-#advanced-info summary{background:#51334b;color:white;text-align:center}
+#advanced-info [hidden]{display:none!important}
+#advanced-info [data-adv-enquire]{width:100%;background:#51334b;color:white;text-align:center}
+#advanced-info [data-adv-fields] form{gap:12px}
+#advanced-info [data-adv-back]{min-height:44px}
 .adv-card input[type=checkbox]{width:20px;vertical-align:middle}
 .stock{max-width:950px;margin:auto;overflow-wrap:anywhere;padding-bottom:6rem}
 .stock header,.stock-row{display:flex;align-items:center;justify-content:space-between;gap:14px}

@@ -5,6 +5,21 @@
       event.preventDefault();
       dialog.showModal();
     });
+    const enquire = dialog.querySelector('[data-adv-enquire]');
+    if (enquire) {
+      const title = dialog.querySelector('#adv-title');
+      const fields = dialog.querySelector('[data-adv-fields]');
+      const overview = dialog.querySelector('[data-adv-overview]');
+      function showForm(open) {
+        overview.hidden = enquire.hidden = open;
+        fields.hidden = !open;
+        title.textContent = open ? 'Enquire about Advanced' : 'Explore Advanced';
+        dialog.scrollTop = 0;
+        title.focus({preventScroll: true});
+      }
+      enquire.onclick = () => showForm(true);
+      dialog.querySelector('[data-adv-back]').onclick = () => showForm(false);
+    }
     dialog.querySelector('[data-adv-close]').onclick = () => dialog.close();
   }
   for (const form of document.querySelectorAll('[data-quote]')) {
