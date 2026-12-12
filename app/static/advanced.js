@@ -42,3 +42,43 @@ document.querySelector('[data-item-form] select[name=dress]')?.addEventListener(
     select.form.elements.namedItem(key).value = select.selectedOptions[0].dataset[key] || '';
   }
 });
+document.querySelector('[data-print]')?.addEventListener('click', () => window.print());
+document.querySelector('[data-orders-search]')?.addEventListener('input', e => {
+  const q = e.target.value.trim().toLowerCase();
+  document.querySelectorAll('[data-order-row]').forEach(row => row.hidden = !row.textContent.toLowerCase().includes(q));
+});
+for (const form of document.querySelectorAll('[data-order-form]')) {
+  const f = form.elements;
+  function refreshOrder() {
+    const stock = f.source.value === 'stock';
+    for (const section of form.querySelectorAll('[data-route]')) {
+      section.hidden = section.disabled = section.dataset.route !== f.source.value;
+    }
+    const newSupplier = form.querySelector('[data-new-supplier]');
+    newSupplier.hidden = f.new_supplier.disabled = stock || f.supplier.value !== 'new';
+    for (const opt of f.stage.options) opt.disabled = stock && opt.index < 3;
+    if (f.stage.selectedIndex < 3 && stock) f.stage.value = 'Arrived';
+    const money = key => Math.round(f[key].valueAsNumber * 100);
+    if (f.stage.value === 'Cancelled') {
+      form.querySelector('output').textContent = 'Cancelled · no refund will be issued automatically.';
+      return;
+    }
+    const balance = money('total') - money('paid');
+    const profit = money('total') - money('cost');
+    form.querySelector('output').textContent = [balance,profit].every(Number.isFinite)
+      ? 'Balance £' + (balance/100).toFixed(2) + ' · Gross profit £' + (profit/100).toFixed(2) : '';
+  }
+  form.addEventListener('change', e => {
+    if (['item','dress'].includes(e.target.name) && e.target.value) {
+      for (const [k,v] of Object.entries(e.target.selectedOptions[0].dataset)) f.namedItem(k).value = v;
+    }
+    refreshOrder();
+  });
+  form.addEventListener('submit', event => {
+    if (f.stage.value === 'Cancelled' && f.source.value === 'stock' && f.stage.querySelector('option[selected]')?.value !== 'Cancelled') {
+      if (!window.confirm('Cancel this order and add one unit back to inventory?')) event.preventDefault();
+    }
+  });
+  form.addEventListener('input', refreshOrder);
+  refreshOrder();
+}

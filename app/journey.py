@@ -66,6 +66,12 @@ async def order_save(request:Request):
   if paid>total:raise ValueError('Payments recorded cannot exceed the order total.')
   old=order_for(c,s['id'],b['id']);revision=int(d.get('revision',0))
   if old and old['revision']!=revision:raise ValueError('Someone else updated this order. Reload before saving.')
+  detail=c.execute("SELECT * FROM order_details WHERE bride_id=? AND shop_id=?",(b['id'],s['id'])).fetchone()
+  if detail:
+   if paid<detail['deposit']:
+    raise ValueError('Payments cannot be less than the deposit. Review the order with the owner.')
+   if detail['source']=='stock' and (stage!=old['stage'] or gown!=old['dress_id']):
+    raise ValueError('The owner can update this stock sale in Advanced orders.')
   values={'bride_id':b['id'],'shop_id':s['id'],'dress_id':gown,'stage':stage,'reference':text(d.get('reference')),'size':text(d.get('order_size'),50),'colour':text(d.get('colour'),80),'expected':future_date(d.get('expected')),'fitting':future_date(d.get('fitting')),'collection':future_date(d.get('collection')),'total':total,'paid':paid,'balance_due':future_date(d.get('balance_due')),'notes':text(d.get('order_notes'),2000),'updated':now(),'revision':revision+1}
   c.execute('INSERT INTO bridal_orders('+','.join(values)+') VALUES('+','.join(':'+k for k in values)+') ON CONFLICT(bride_id) DO UPDATE SET '+','.join(k+'=excluded.'+k for k in values if k not in ('bride_id','shop_id')),values)
   audit(c,core.current(request),'Updated gown order and payment record for '+b['id'],s['id'])

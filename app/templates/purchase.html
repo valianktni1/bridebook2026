@@ -1,0 +1,6 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Purchase order {{ o.po }}</title>
+<style>body{margin:6% auto;padding:0 6%;max-width:760px;font:17px/1.6 sans-serif;color:#342934;overflow-wrap:anywhere}h1{font:40px Georgia}dl{display:grid;grid-template-columns:40% 60%}dt,dd{margin:0;padding:12px 0;border-bottom:1px solid #ddd}button{background:#523748;color:white;padding:14px;border:0}@media print{button{display:none}}</style><script defer src="/static/advanced.js?v=4"></script></head><body>
+<button data-print>Print or save PDF</button><h1>Purchase order {{ o.po }}</h1>
+<p>{{ shop.name }} · {{ shop.email }}<br>{{ shop.address }}</p>
+<h2>{{ o.supplier }}</h2><p>{{ o.contact }} {{ o.email }} {{ o.phone }}</p>
+<dl>{% for k,v in [('Order date',o.ordered),('Supplier reference',o.supplier_ref),('Expected delivery',o.expected),('Designer',o.designer),('Style',o.style),('Size',o.size),('Colour',o.colour),('Quantity',1),('Purchase price',o.cost|pounds)] %}<dt>{{ k }}</dt><dd>{{ v or '—' }}</dd>{% endfor %}</dl></body></html>
