@@ -78,6 +78,9 @@ def render(request,template,**context):
  if u and u['role'] in ('admin','owner'):
   from .advanced import summary
   context['advanced']=summary(u)
+  if template=='studio.html' and context.get('tab')=='overview' and u['role']=='owner' and context['advanced'] and context['advanced']['stage']=='Inventory enabled':
+   from .orders import dashboard
+   with connect() as c:context['order_alerts']=dashboard(c,u['shop_id'])
  return HTMLResponse(env.get_template(template).render(request=request,user=u,csrf=token,base=BASE,version='1.6.0',public_layout=template in ('auth.html','book.html','trial-signup.html','trial-paused.html','email-check.html'),shop_root=root,shop_workspace=template in ('shop.html','studio.html','brief.html','onboarding.html','collection-import.html','readiness.html'),account_url=root+'/account' if u and u['role'] in ('owner','staff') else '/account',logout_url=root+'/logout' if u and u['role'] in ('owner','staff') else '/logout',**context))
 def require_admin(request):
  if not current(request) or current(request)['role']!='admin':raise HTTPException(403,'Administrator access is required.')
@@ -813,3 +816,5 @@ from .advanced import router as advanced_router
 app.include_router(advanced_router)
 from .inventory import router as inventory_router
 app.include_router(inventory_router)
+from .orders import router as orders_router
+app.include_router(orders_router)

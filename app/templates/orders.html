@@ -1,0 +1,81 @@
+{% extends 'base.html' %}
+{% block content %}
+{% set path=shop_root ~ '/orders' %}
+{% macro entry(k,label,value='',kind='text',required=false) %}
+<label>{{ label }}<input name="{{ k }}" type="{{ kind }}" value="{{ value or '' }}" {% if kind=='number' %}min="0" step="0.01" inputmode="decimal"{% else %}maxlength="200"{% endif %} {% if required %}required{% endif %}></label>
+{% endmacro %}
+<section class="stock orders">
+<header><div><span class="eyebrow">Advanced · {{ shop.name }}</span><h1>{{ person.name if person else 'Orders & suppliers' }}</h1></div>
+{% if person or supplier or q.filter or q.directory %}<a href="{{ path }}">All orders</a>{% else %}<a class="button" href="?directory=1">Suppliers</a>{% endif %}</header>
+{% if not person %}
+{% if supplier or q.directory %}
+<article class="panel"><h2>Supplier directory</h2>
+<div class="order-alerts">{% for s in suppliers %}<a href="?supplier={{ s.id }}">{{ s.name }}</a>{% endfor %}<a href="?directory=1">+ Add supplier</a></div>
+<form class="stock-grid" action="{{ path }}/supplier" method="post">{{ hidden() }}
+<input type="hidden" name="revision" value="{{ supplier.revision or 0 }}"><input type="hidden" name="id" value="{{ supplier.id or '' }}">
+{{ entry('name','Supplier or designer',supplier.name,'text',true) }}{{ entry('contact','Contact person',supplier.contact) }}
+{{ entry('email','Email',supplier.email,'email') }}{{ entry('phone','Phone',supplier.phone,'tel') }}
+<label class="wide">Notes and lead times<textarea name="notes" maxlength="2000">{{ supplier.notes or '' }}</textarea></label>
+<button>Save supplier</button></form></article>
+{% else %}
+<form class="stock-find" action="{{ path }}"><label>One order record per customer<select name="customer" required><option value="">Choose a customer</option>{% for p in people %}<option value="{{ p.id }}">{{ p.name }} · {{ p.email }}</option>{% endfor %}</select></label><button>Open order</button></form>
+<div class="order-alerts">{% for label,count in counts.items() %}<a href="?filter={{ label|urlencode }}">{{ label }} · {{ count }}</a>{% endfor %}</div>
+{% endif %}
+<h2>{{ supplier.name ~ ' · Purchase orders' if supplier else q.filter or 'Customer orders' }}</h2>
+<label>Find an order<input type="search" data-orders-search placeholder="Customer, style, supplier or reference"></label>
+{% for r in rows %}
+<a href="?customer={{ r.bride_id }}" class="stock-row" data-order-row><div>
+<small>{{ r.reference }} · {{ r.stage }}</small><h3>{{ r.customer }}</h3>
+{{ r.style or r.gown or 'Style to confirm' }} · {{ r.supplier or ('In store' if r.item_id else 'Profile order') }} {{ r.po or '' }}
+{% if r.expected %}<small>Expected {{ r.expected|pretty_day }}</small>{% endif %}
+{% for flag in r.flags %}<small class="stock-low">{{ flag }}</small>{% endfor %}</div>
+{% if r.stage!='Cancelled' %}<div><small>Balance</small><strong>{{ (r.total-r.paid)|pounds }}</strong></div>{% endif %}</a>
+{% else %}<p>No orders here yet. Open a customer above or start from their appointment.</p>{% endfor %}
+{% else %}
+<p><a href="{{ shop_root }}?tab=brides&amp;bride={{ person.id }}">Customer profile</a> · {{ person.email }}</p>
+{% if o %}
+{% if o.stage=='Cancelled' %}<p class="notice">Cancelled · {{ o.paid|pounds }} recorded paid. Review refunds separately.</p>{% else %}
+<div class="stock-totals"><div>Balance<strong>{{ (o.total-o.paid)|pounds }}</strong></div><div>Paid<strong>{{ o.paid|pounds }}</strong></div><div>Gross profit<strong>{% if o.cost!=none %}{{ (o.total-o.cost)|pounds }}{% if o.total %} · {{ ((o.total-o.cost)*100/o.total)|round(1) }}%{% endif %}{% else %}—{% endif %}</strong></div></div>
+{% endif %}<ol class="order-steps">{% for stage in stages if (stage!='Cancelled' or o.stage=='Cancelled') and (o.source!='stock' or stage not in ['Considering','Ordered','Awaiting arrival']) %}<li {% if stage==o.stage %}aria-current="step"{% endif %}>{{ stage }}</li>{% endfor %}</ol>
+{% if o.po and o.stage!='Cancelled' %}<a class="button outline" href="?customer={{ person.id }}&amp;print=1" target="_blank" rel="noopener">Print purchase order · {{ o.po }} ↗</a>{% endif %}
+{% endif %}
+<form method="post" action="{{ path }}" data-order-form>{{ hidden() }}
+<input type="hidden" name="customer" value="{{ person.id }}"><input type="hidden" name="revision" value="{{ o.revision or 0 }}">
+<input type="hidden" name="visit" value="{{ o.visit_id or q.visit or '' }}">
+<article class="panel"><h2>Order details</h2>
+{% if o.visit_id or q.visit %}<a href="{{ shop_root }}?tab=diary&amp;visit={{ o.visit_id or q.visit }}">Linked appointment →</a>{% endif %}
+<div class="stock-grid">
+<label>Fulfilment<select name="source">{% for k,label in [('supplier','Order from supplier'),('stock','Sell one from stock')] if not o.source or o.source==k %}<option value="{{ k }}">{{ label }}</option>{% endfor %}</select></label>
+<label>Progress<select name="stage">{% for s in stages %}<option {% if s==o.stage %}selected{% endif %}>{{ s }}</option>{% endfor %}</select></label>
+{{ entry('reference','Order reference (auto if blank)',o.reference) }}
+{{ entry('event_day','Wedding or event',o.event_day or person.wedding,'date') }}
+</div>
+<fieldset data-route="supplier" class="stock-grid"><legend>Special order</legend>
+<label>Supplier<select name="supplier" required><option value="">Choose supplier</option><option value="new">+ New supplier</option>{% for s in suppliers %}<option value="{{ s.id }}" {% if o.supplier_id==s.id %}selected{% endif %}>{{ s.name }}</option>{% endfor %}</select></label>
+<label data-new-supplier hidden>New supplier name<input name="new_supplier" maxlength="200" disabled required></label>
+{{ entry('po','Purchase order number (auto if blank)',o.po) }}{{ entry('supplier_ref','Supplier reference',o.supplier_ref) }}
+{{ entry('ordered','Date ordered',o.ordered,'date') }}{{ entry('expected','Expected delivery',o.expected,'date') }}
+<label class="wide">Collection style (optional)<select name="dress"><option value="">Enter manually</option>{% for d in dresses %}<option value="{{ d.id }}" data-style="{{ d.name }}" data-designer="{{ d.designer }}" data-total="{{ d.price/100 }}" data-size="{{ d.size }}" data-colour="{{ d.colour }}" {% if o.dress_id==d.id %}selected{% endif %}>{{ d.name }} · {{ d.designer }}</option>{% endfor %}</select></label>
+</fieldset>
+<fieldset data-route="stock" class="stock-grid"><legend>In-store sale</legend>
+<label class="wide">Inventory item<select name="item" required><option value="">Choose item</option>{% for i in items if not o.item_id or i.id==o.item_id %}<option value="{{ i.id }}" data-style="{{ i.name }}" data-designer="{{ i.designer }}" data-size="{{ i.size }}" data-colour="{{ i.colour }}" data-cost="{{ i.cost/100 }}" data-total="{{ i.retail/100 }}" {% if i.id==o.item_id %}selected{% endif %}>{{ i.code }} · {{ i.name }} · {{ i.size }} {{ i.colour }} · {{ i.qty }} available</option>{% endfor %}</select></label>
+<small class="wide">Saving a sale deducts one unit. The stock item cannot be exchanged on this order. Cancelling returns it to stock. Only cancel after checking the item has been returned.</small>
+{% if o and not o.source %}<label class="wide"><input type="checkbox" name="stock_confirm" value="yes" required> This item has not already been deducted.</label>{% endif %}
+</fieldset>
+<div class="stock-grid">
+{{ entry('style','Style or item',o.style or o.gown,'text',true) }}{{ entry('designer','Designer',o.designer or o.brand) }}
+{{ entry('size','Size',o.size) }}{{ entry('colour','Colour',o.colour) }}
+</div></article>
+<article class="panel"><h2>Fit & collection</h2><div class="stock-grid">
+<label>Measurements with units<textarea maxlength="2000" name="measurements">{{ o.measurements or '' }}</textarea></label>
+<label>Alterations and instructions<textarea maxlength="2000" name="alterations">{{ o.alterations or '' }}</textarea></label>
+{{ entry('fitting','Next fitting reminder',o.fitting,'date') }}{{ entry('collection','Collection date',o.collection,'date') }}</div>
+<small>Dates here are reminders. Book appointments separately in the diary.</small></article>
+<article class="panel"><h2>Order figures</h2><p>Record payments taken elsewhere. Include the deposit in total paid. Saving does not collect money or send a purchase order.</p>
+<div class="stock-grid">
+{% for k,label in [('total','Agreed selling price'),('cost','Purchase cost'),('deposit','Deposit received'),('paid','Total paid including deposit')] %}
+{{ entry(k,label ~ ' (£)',((o[k] or 0)/100)|string,'number',true) }}{% endfor %}
+{{ entry('balance_due','Balance due',o.balance_due,'date') }}
+<output aria-live="polite"></output></div>
+<button type="submit">Save order</button></article></form>
+{% endif %}</section>{% endblock %}

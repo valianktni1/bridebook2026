@@ -42,3 +42,17 @@
 .stock-row img,.stock-letter{width:40px;height:56px}
 .stock-row h3{font-size:19px}
 }
+.orders [hidden]{display:none!important}
+.orders fieldset{min-width:0;border:1px solid #ddd0cd;border-radius:14px;padding:14px}
+.orders legend{padding:0 6px;font-weight:600}
+.orders .stock-grid>*{min-width:0}
+.orders input[type=checkbox]{width:20px}
+.orders .stock-totals div:first-child{grid-column:auto}
+.orders .stock-totals strong{font-size:18px}
+.order-alerts,.order-steps{display:flex;flex-wrap:wrap;gap:8px;padding:0;list-style:none}
+.order-alerts a,.order-steps li{border-radius:12px;padding:9px 12px;background:#f3e9dc;color:#4c3543}
+.order-steps [aria-current]{background:#51334b;color:white}
+.orders textarea{min-height:100px}
+.orders output{font-weight:bold}
+.orders select{max-width:100%}
+@media(max-width:620px){.orders header{flex-wrap:wrap}.orders .stock-totals div:nth-child(2){grid-column:auto}.orders .stock-row{flex-wrap:wrap}.orders .stock-row>div:first-child{min-width:55%}}
