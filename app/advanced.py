@@ -1,4 +1,4 @@
-"""Enquiries and manual renewal quotes. No entitlement or invoice changes."""
+"""Enquiries and manual renewal quotes. Inventory access is explicit. No invoice changes."""
 import re
 from datetime import date, datetime
 from decimal import Decimal
@@ -52,10 +52,12 @@ def inbox(request: Request):
     from . import main as core
     core.require_admin(request)
     with connect() as c:
+        available=c.execute("""SELECT id,name FROM shops WHERE active=1 AND NOT EXISTS
+            (SELECT 1 FROM advanced_requests r WHERE r.shop_id=shops.id AND r.stage!='Declined') ORDER BY name""").fetchall()
         rows=c.execute("""SELECT r.*, s.name AS account, t.monthly AS rate FROM advanced_requests r
             JOIN shops s ON s.id=r.shop_id LEFT JOIN boutique_trials t ON t.shop_id=r.shop_id
             ORDER BY (r.stage='New') DESC,r.created DESC""").fetchall()
-    return core.render(request,'advanced-admin.html',tab='advanced',rows=rows,stages=STAGES,
+    return core.render(request,'advanced-admin.html',tab='advanced',rows=rows,available=available,stages=STAGES,
                        notice='Enquiry updated.' if request.query_params.get('saved') else None)
 
 
@@ -81,10 +83,44 @@ async def update(request: Request):
             raise ValueError('Choose the next monthly renewal date in the future.')
     with transaction() as c:
         row=c.execute('SELECT * FROM advanced_requests WHERE id=?',(data.get('id'),)).fetchone()
-        if not row or row['stage']=='Declined' or str(row['revision'])!=data.get('revision'):
+        if not row or row['stage'] not in STAGES or row['stage']=='Declined' or str(row['revision'])!=data.get('revision'):
             raise HTTPException(409,'Reload the enquiry before updating it.')
         c.execute('UPDATE advanced_requests SET stage=?,base=?,extra=?,renewal=?,revision=revision+1 WHERE id=?',
                   (stage,base,extra,renewal,row['id']))
         detail=f' · {base}p + {extra}p from {renewal}' if renewal else ''
         audit(c,core.current(request),'Advanced enquiry · '+stage+detail,row['shop_id'])
+    return core.redirect('/admin/advanced?saved=1')
+
+
+@router.post('/admin/inventory-access')
+async def access(request: Request):
+    from . import main as core
+    core.require_admin(request)
+    data = await core.form(request)
+    operation = data.get('operation')
+    with transaction() as c:
+        if operation == 'prepare':
+            shop = c.execute('SELECT * FROM shops WHERE id=? AND active=1',(data.get('shop'),)).fetchone()
+            if not shop or c.execute("SELECT 1 FROM advanced_requests WHERE shop_id=? AND stage!='Declined'",(shop['id'],)).fetchone():
+                raise HTTPException(409,'Check the current boutique list.')
+            c.execute("""INSERT INTO advanced_requests(id,shop_id,name,email,contact,plan,created,stage)
+                VALUES(?,?,?,?,?,?,?,'Contacted')""",
+                (uid(),shop['id'],shop['name'],shop['email'],'Admin quote','Confirm current monthly fee',now()))
+            audit(c,core.current(request),'Prepared Advanced quote',shop['id'])
+        else:
+            if operation not in ('enable','disable') or data.get('confirm')!='yes':
+                raise ValueError('Confirm this access change.')
+            row = c.execute('SELECT * FROM advanced_requests WHERE id=?',(data.get('id'),)).fetchone()
+            enable = operation=='enable'
+            expected = 'Price agreed' if enable else 'Inventory enabled'
+            if not row or row['stage']!=expected or str(row['revision'])!=data.get('revision'):
+                raise HTTPException(409,'Reload the enquiry and check the price.')
+            if enable:
+                if date.fromisoformat(row['renewal'])<=datetime.now(TZ).date():
+                    raise ValueError('Update the next renewal date before enabling inventory.')
+                c.execute("UPDATE advanced_requests SET stage='Inventory enabled',revision=revision+1 WHERE id=?",(row['id'],))
+            else:
+                c.execute("""UPDATE advanced_requests SET stage='Contacted',base=NULL,extra=NULL,
+                    renewal=NULL,revision=revision+1 WHERE id=?""",(row['id'],))
+            audit(c,core.current(request),f"Inventory {operation} · {row['base']}p + {row['extra']}p from {row['renewal']}",row['shop_id'])
     return core.redirect('/admin/advanced?saved=1')

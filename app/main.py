@@ -811,3 +811,5 @@ from .readiness import router as readiness_router
 app.include_router(readiness_router)
 from .advanced import router as advanced_router
 app.include_router(advanced_router)
+from .inventory import router as inventory_router
+app.include_router(inventory_router)

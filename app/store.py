@@ -12,6 +12,16 @@ CREATE TABLE IF NOT EXISTS advanced_requests(
  email TEXT NOT NULL, contact TEXT NOT NULL, plan TEXT NOT NULL, created INTEGER NOT NULL,
  stage TEXT NOT NULL DEFAULT 'New', base INTEGER, extra INTEGER, renewal TEXT, revision INTEGER NOT NULL DEFAULT 0);
 CREATE UNIQUE INDEX IF NOT EXISTS advanced_open ON advanced_requests(shop_id) WHERE stage!='Declined';
+CREATE TABLE IF NOT EXISTS inventory_items(
+ id TEXT PRIMARY KEY,shop_id TEXT NOT NULL REFERENCES shops(id),dress_id TEXT REFERENCES dresses(id),
+ code TEXT COLLATE NOCASE NOT NULL,name TEXT NOT NULL,designer TEXT NOT NULL,size TEXT NOT NULL,
+ colour TEXT NOT NULL,location TEXT NOT NULL,kind TEXT NOT NULL,cost INTEGER NOT NULL,retail INTEGER NOT NULL,
+ threshold INTEGER NOT NULL,qty INTEGER NOT NULL CHECK(qty>=0),archived INTEGER NOT NULL DEFAULT 0,
+ revision INTEGER NOT NULL DEFAULT 0,UNIQUE(shop_id,code));
+CREATE TABLE IF NOT EXISTS inventory_moves(
+ id INTEGER PRIMARY KEY,item_id TEXT NOT NULL REFERENCES inventory_items(id),actor TEXT NOT NULL,
+ created INTEGER NOT NULL,action TEXT NOT NULL,previous INTEGER NOT NULL,balance INTEGER NOT NULL,note TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS inventory_history ON inventory_moves(item_id,id);
 CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,email TEXT NOT NULL,name TEXT NOT NULL,role TEXT NOT NULL CHECK(role IN ('admin','owner','staff','bride')),shop_id TEXT REFERENCES shops(id),password TEXT,active INTEGER DEFAULT 1,phone TEXT DEFAULT '',wedding TEXT DEFAULT '',notes TEXT DEFAULT '',created INTEGER NOT NULL);
 CREATE UNIQUE INDEX IF NOT EXISTS user_email_shop ON users(email,coalesce(shop_id,''));
 CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id),csrf TEXT NOT NULL,expires INTEGER NOT NULL);

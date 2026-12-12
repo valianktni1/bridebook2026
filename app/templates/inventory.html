@@ -1,0 +1,51 @@
+{% extends 'base.html' %}
+{% block content %}
+{% set path=shop_root ~ '/inventory' %}
+{% macro token() %}{{ hidden() }}{% if item %}<input type="hidden" name="id" value="{{ item.id }}"><input type="hidden" name="revision" value="{{ item.revision }}">{% endif %}{% endmacro %}
+<section class="stock">
+<header><div><span class="eyebrow">{{ shop.name }} · Advanced</span><h1>Inventory</h1></div>
+{% if item or create %}<a href="{{ path }}">← All stock</a>{% else %}<a class="button" href="{{ path }}?new=1">+ Add item</a>{% endif %}</header>
+{% if not item and not create %}
+<div class="stock-totals"><a href="{{ path }}">Units on hand<strong>{{ units }}</strong></a><a href="?view=low">Low stock<strong>{{ low }} items</strong></a><div>At cost<strong>{{ value|pounds }}</strong></div></div>
+<form class="stock-find" action="{{ path }}"><label>Search inventory<input type="search" name="q" value="{{ term }}" placeholder="Scan a code or type a name" maxlength="200"></label>
+<label>Show<select name="view">{% for k,label in [('all','Active'),('low','Low stock'),('archived','Archived')] %}<option value="{{ k }}" {% if view==k %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label><button>Find</button></form>
+<p>Each size and colour has its own code. A scanner that types into the search field works here.</p>
+{% for i in items %}
+<a class="stock-row" href="?item={{ i.id }}">
+{% if i.image %}<img loading="lazy" src="/image/{{ i.dress_id }}" alt="">{% else %}<span class="stock-letter">{{ i.name[:1] }}</span>{% endif %}
+<div><small>{{ i.designer }} · {{ i.code }}</small><h3>{{ i.name }}</h3>{{ [i.kind,i.size,i.colour,i.location]|select|join(' · ') }}</div>
+<div><strong>{{ i.qty }} units</strong>{% if i.archived %}<small>Archived</small>{% elif i.qty<=i.threshold %}<small class="stock-low">{{ 'Low stock' if i.qty else 'Out of stock' }}</small>{% endif %}</div></a>
+{% else %}<article class="panel"><h2>{{ 'No matches' if term else 'No items here yet' }}</h2><p>{{ 'Try another search or check the archived list.' if term else 'Add a sample from your dress collection or enter a separate item.' }}</p></article>{% endfor %}
+<p>Agreed monthly total from {{ advanced.renewal|pretty_day }} · {{ advanced.base|pounds }} + {{ advanced.extra|pounds }} = <b>{{ (advanced.base+advanced.extra)|pounds }}</b>. Invoiced manually.</p>
+{% else %}
+{% if item %}
+<article class="panel">
+<small>{{ item.designer }} · {{ item.code }} · {{ item.kind }}</small><h2>{{ item.name }}</h2>
+<p>{{ [item.size,item.colour,item.location]|select|join(' · ') }}</p>
+<strong>{{ item.qty }} on hand</strong> · Cost {{ item.cost|pounds }} · Retail {{ item.retail|pounds }}
+{% if not item.archived %}
+<form class="stock-grid" method="post" action="{{ path }}">{{ token() }}
+<label>Stock movement<select name="action">{% for a in actions %}<option>{{ a }}</option>{% endfor %}</select></label>
+<label>Units<input name="qty" type="number" min="0" max="999999" required></label>
+<small class="wide">For a stocktake, enter the total counted. For other movements, enter only the units received or removed. A sale records stock only.</small>
+<label class="wide">Optional reference<input name="note" maxlength="200"></label><button>Record movement</button></form>
+{% endif %}
+{% if not item.qty %}<form method="post" action="{{ path }}">{{ token() }}<button class="outline" name="action" value="{{ 'Restore' if item.archived else 'Archive' }}">{{ 'Restore' if item.archived else 'Archive' }} item</button></form>{% endif %}
+</article>
+{% endif %}
+{% if not item or not item.archived %}
+<details class="panel" {% if not item %}open{% endif %}><summary>{{ 'Edit details' if item else 'New stock item' }}</summary>
+<form method="post" action="{{ path }}" class="stock-grid" data-item-form>{{ token() }}
+<label class="wide">Dress collection link (optional)<select name="dress"><option value="">Standalone item</option>{% for d in dresses %}<option value="{{ d.id }}" data-name="{{ d.name }}" data-designer="{{ d.designer }}" data-size="{{ d.size }}" data-retail="{{ d.price/100 }}" {% if item and item.dress_id==d.id %}selected{% endif %}>{{ d.designer }} · {{ d.name }} · {{ d.size }}</option>{% endfor %}</select></label>
+<small class="wide">Choosing a dress copies its name, designer, size and retail price. Changes here stay separate from the public collection.</small>
+{% for k,label in [('name','Item or style name'),('code','Stock code or barcode'),('designer','Designer or supplier'),('size','Size'),('colour','Colour'),('location','Rail or location')] %}
+<label>{{ label }}<input name="{{ k }}" maxlength="200" value="{{ item[k] if item else '' }}" {% if k in ['name','code'] %}required{% endif %}></label>{% endfor %}
+<label>Type<select name="kind">{% for k in kinds %}<option {% if item and item.kind==k %}selected{% endif %}>{{ k }}</option>{% endfor %}</select></label>
+{% for k,label in [('cost','Unit cost (£)'),('retail','Retail price (£)')] %}<label>{{ label }}<input type="number" required name="{{ k }}" min="0" max="999999.99" step=".01" value="{{ item[k]/100 if item else '0.00' }}"></label>{% endfor %}
+<label>Low stock at or below<input name="threshold" type="number" required min="0" max="999999" value="{{ item.threshold if item else 0 }}"></label>
+{% if not item %}<label>Opening quantity<input name="qty" type="number" required min="0" max="999999" value="1"></label>{% endif %}
+<button class="wide" name="action" value="{{ 'Edit' if item else 'Create' }}">Save item</button></form></details>
+{% endif %}
+{% if item %}<article class="panel"><h2>Stock history</h2>{% for h in history %}<p><b>{{ h.action }} · {{ h.previous }} → {{ h.balance }}</b><br>{{ h.created|stamp }} · {{ h.actor }}<br>{{ h.note }}</p>{% endfor %}</article>{% endif %}
+{% endif %}
+</section>{% endblock %}
