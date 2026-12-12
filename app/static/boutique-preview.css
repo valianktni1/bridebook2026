@@ -1,0 +1,85 @@
+/* Loaded only inside an opted-in staff workspace. Retain each shop's colour variables. */
+.boutique-preview .sidebar {background:linear-gradient(165deg,var(--plum),color-mix(in srgb,var(--plum),black 32%))}
+.boutique-preview .sidebar nav a {border-radius:10px;min-height:44px}
+.boutique-preview .sidebar nav a.selected {box-shadow:inset 3px 0 #e5c398}
+.boutique-preview .studio-heading {align-items:center;margin-bottom:22px}
+.boutique-preview .studio-heading h1 {margin:5px 0;font-size:clamp(36px,4vw,50px)}
+.boutique-preview .studio-heading p,.boutique-preview .welcome-panel :is(h2,p,.eyebrow),
+.boutique-preview .daily-actions .eyebrow,.boutique-preview .diary-preview .eyebrow {display:none}
+.boutique-preview .studio :is(button,.button) {border-radius:10px;min-height:44px}
+.boutique-preview .studio :is(.panel,.studio-stat,.welcome-panel) {
+  border-radius:16px;box-shadow:0 4px 18px #30152208;overflow-wrap:anywhere;min-width:0
+}
+.boutique-preview .studio .studio-stat {
+  background:white;padding:16px 18px;min-height:0;border-width:1px;border-top:3px solid var(--plum)
+}
+.boutique-preview .studio-stat strong {margin:5px 0;font:600 30px/1.25 var(--sans);font-variant-numeric:tabular-nums}
+.boutique-preview .studio-stat.gold {border-top-color:#b18b4c}
+.boutique-preview .studio-stat.sage {border-top-color:#638476}
+.boutique-preview .overview-aside {display:flex;flex-direction:column;gap:16px;min-width:0}
+.boutique-preview .overview-aside>* {margin:0;width:100%;min-width:0}
+.boutique-preview .daily-actions {padding:20px;background:white}
+.boutique-preview .daily-actions .section-heading {flex-wrap:wrap}
+.boutique-preview .daily-actions h2 {font-size:28px}
+.boutique-preview .daily-actions .task-row {flex-wrap:wrap}
+.boutique-preview .welcome-panel {padding:15px;text-align:center}
+.boutique-preview .next-visit {background:linear-gradient(125deg,var(--gold),white);border:1px solid var(--line)}
+.boutique-preview .next-visit .section-heading {flex-wrap:wrap;gap:8px}
+.boutique-preview .visit-row:hover {background:var(--paper)}
+.boutique-preview .studio :focus-visible {outline:3px solid var(--plum);outline-offset:2px}
+.boutique-preview .topbar {gap:10px}
+.exit-preview {white-space:nowrap;font-weight:600}
+.quick-nav {display:none}
+.bride-results,.reactions,.journey-strip {display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.journey-strip {padding:0;list-style:none}
+.journey-strip li {padding:6px 12px;border-radius:20px;background:var(--paper);font-size:14px}
+.journey-strip [aria-current] {background:var(--plum);color:white}
+.consultation,.visit-review {padding:18px;border-radius:14px;background:var(--gold);overflow-wrap:anywhere}
+.boutique-preview #visit-editor h3 {font-size:24px;margin:20px 0 12px}
+.boutique-preview .reactions button:last-child {background:var(--plum);color:white}
+.now-line {position:absolute;left:0;right:0;z-index:5;border-top:2px solid #b5324a;pointer-events:none}
+@media(min-width:761px) and (max-width:1180px){
+  .boutique-preview .overview-grid {grid-template-columns:1fr}
+  .boutique-preview .studio-stats {grid-template-columns:1fr 1fr}
+}
+@media(max-width:760px){
+  .boutique-preview #main {padding:16px 10px calc(100px + env(safe-area-inset-bottom))}
+  .boutique-preview .desktop-add,.boutique-preview .topbar .version {display:none}
+  .boutique-preview .overview-grid {display:flex;flex-direction:column;gap:14px}
+  .boutique-preview .overview-grid>* {width:100%;min-width:0;margin:0}
+  .boutique-preview .studio .studio-stat {padding:10px}
+  .boutique-preview .studio-stats {gap:8px;margin-bottom:14px}
+  .boutique-preview .studio-stat small {display:none}
+  .boutique-preview .studio-stat span {font-size:13px}
+  .boutique-preview .studio-stat strong {font-size:24px}
+  .quick-nav {
+    position:fixed;inset:auto 0 0;z-index:40;display:grid;grid-template-columns:repeat(5,1fr);
+    background:white;border-top:1px solid var(--line);padding:7px 4px calc(7px + env(safe-area-inset-bottom));
+    box-shadow:0 -6px 22px #3015220a
+  }
+  .quick-nav a,.boutique-preview .quick-nav button {
+    display:grid;place-items:center;min-height:48px;padding:0;border:0;
+    font:600 14px var(--sans);text-decoration:none;color:var(--plum);border-radius:12px
+  }
+  .quick-nav [aria-current] {background:var(--rose)}
+  .quick-nav a:nth-child(3) {background:var(--plum);color:white}
+  .boutique-preview :is(input,select,textarea) {font-size:16px;scroll-margin-bottom:90px}
+}
+.month-picker,.gown-view {width:min(94vw,620px);max-height:90dvh;border:0;border-radius:20px;padding:18px;color:var(--ink);background:var(--paper)}
+.month-picker::backdrop,.gown-view::backdrop {background:#221420aa}
+.month-controls {display:flex;justify-content:space-between;gap:4px;margin-bottom:16px}
+.month-grid {display:grid;grid-template-columns:repeat(7,1fr);text-align:center;gap:3px}
+.month-grid a {display:grid;background:white;border-radius:7px;text-decoration:none;padding:5px 0}
+.month-grid a[aria-current] {background:var(--plum);color:white}
+.month-grid small {font-size:12px;font-weight:bold}
+.gown-view[open] {position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;border-radius:0;text-align:center}
+.gown-view img {width:min(100%,500px);height:65dvh;object-fit:contain}
+.gown-view article {margin:20px auto}
+@media(max-width:760px) {
+  .boutique-preview .setup-reminder {padding:10px;gap:6px}
+  .boutique-preview .studio-heading {margin-bottom:12px}
+  .boutique-preview .studio-heading .eyebrow {display:none}
+  .boutique-preview .studio-heading h1 {font-size:32px}
+  .boutique-preview .studio-heading .heading-actions {margin-top:8px}
+  .boutique-preview .month-controls button {padding:6px 9px}
+}

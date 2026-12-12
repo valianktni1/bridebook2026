@@ -1,7 +1,11 @@
 {% extends 'base.html' %}
 {% from 'studio_macros.html' import action,icon,avatar,badge,token,visit_row,type_options,profile_fields,dress_choices,dialog_head with context %}
 {% block content %}
-<div class="studio" data-studio-root="{{ shop_root }}" data-selected-date="{{ selected }}" data-view="{{ view }}">
+<script defer src="/static/boutique-preview.js?v=1"></script>
+<div class="studio" data-tab="{{ tab }}" data-today="{{ today }}" data-start="{{ plan.start }}" data-studio-root="{{ shop_root }}" data-selected-date="{{ selected }}" data-view="{{ view }}">
+{% if tab=="diary" %}
+<template id="month-counts">{ {% for day, rows in appointments|rejectattr("status","equalto","cancelled")|groupby("date") %}{{ day|tojson }}:{{ rows|length }}{{ "," if not loop.last }}{% endfor %} }</template>
+{% endif %}
 <header class="studio-heading"><div><span class="eyebrow">{{ shop.name }} · BOUTIQUE STUDIO</span><h1>{{ {'overview':'A lovely day starts here.','diary':'Your appointment diary.','brides':'Every bride. Beautifully remembered.','dresses':'A collection to fall for.','waitlist':'A little room for possibility.','messages':'Thoughtful messages. Delivered.','settings':'Make the boutique yours.','website':'A warm welcome on your website.','invoices':'Your Ivory Digital invoices.'}.get(tab) }}</h1><p>{{ 'A little less organising. A little more making her feel wonderful.' if tab=='overview' else 'Your brides, your team and every little detail, together.' }}</p></div><div class="heading-actions">{% if tab in ['overview','diary'] %}<a class="button" href="{{ shop_root }}?tab=diary&amp;date={{ selected }}&amp;new=1" data-open-dialog="visit-editor">{{ icon('plus') }} New appointment</a>{% elif tab=='brides' %}<a class="button" href="{{ shop_root }}?tab=brides&amp;new_bride=1" data-open-dialog="bride-editor">{{ icon('plus') }} Add a bride</a>{% elif tab=='waitlist' %}<a class="button" href="{{ shop_root }}?tab=waitlist&amp;new_wait=1" data-open-dialog="waitlist-editor">{{ icon('plus') }} Add to waitlist</a>{% endif %}{% if tab in ['diary','brides','waitlist'] %}<a class="button outline" href="{{ shop_root }}/export/{{ 'appointments' if tab=='diary' else tab }}">{{ icon('download') }} Export</a>{% endif %}</div></header>
 {% if tab=='overview' %}
 {% include 'daily-actions.html' %}
