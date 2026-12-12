@@ -3,10 +3,8 @@ import re
 from datetime import date, datetime
 from decimal import Decimal
 from fastapi import APIRouter, HTTPException, Request
-from . import main as core
 from .store import connect, transaction, queue, audit, uid, now
 from .booking import email, TZ
-from .trials import status
 
 router = APIRouter()
 STAGES = ('New', 'Contacted', 'Price agreed', 'Declined')
@@ -22,6 +20,8 @@ def summary(user):
 
 @router.post('/shop/{slug}/advanced')
 async def enquire(request: Request, slug: str):
+    from . import main as core
+    from .trials import status
     user = core.current(request)
     shop = request.state.portal_shop
     if not user or user['role'] != 'owner' or user['shop_id'] != shop['id']:
@@ -49,6 +49,7 @@ async def enquire(request: Request, slug: str):
 
 @router.get('/admin/advanced')
 def inbox(request: Request):
+    from . import main as core
     core.require_admin(request)
     with connect() as c:
         rows=c.execute("""SELECT r.*, s.name AS account, t.monthly AS rate FROM advanced_requests r
@@ -66,6 +67,7 @@ def pence(value):
 
 @router.post('/admin/advanced')
 async def update(request: Request):
+    from . import main as core
     core.require_admin(request)
     data=await core.form(request)
     stage=data.get('stage')
