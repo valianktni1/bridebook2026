@@ -43,6 +43,10 @@ sys.exit('Unsupported Docker operation: '+repr(args[:6]))
  docker.chmod(0o755)
  result=subprocess.run(['bash',str(root/'scripts/publish-sales-demo.sh')],env={**os.environ,'PATH':str(binary)+os.pathsep+os.environ['PATH'],'DATA_DIR':str(data),'CONFIG_DIR':str(config),'LEADWEBSITES_CONTAINER':'leadwebsites'},capture_output=True)
  assert result.returncode==0,result.stderr
- assert (demo/'index.html').read_bytes()==(root/'sales-demo/index.html').read_bytes()
+ published=(demo/'index.html').read_bytes()
+ before,marker,rest=published.partition(b'<style id="boutique-studio-theme">')
+ css,end,after=rest.partition(b'</style>')
+ assert marker and end and b'.app .sidebar' in css and b'<' not in css
+ assert before+after==(root/'sales-demo/index.html').read_bytes()
  backups=list((config/'demo-revisions/appointmentdemo').glob('*/index.html'))
  assert len(backups)==1 and backups[0].read_bytes()==original

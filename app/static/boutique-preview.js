@@ -1,19 +1,29 @@
-// Opt-in for one staff tab only. No personal or appointment data in storage.
+// Default for all shops. Classic layout is a per-tab fallback. No personal or appointment data in storage.
 (() => {
   const root = document.querySelector('[data-studio-root]');
   if (!root) return;
   const {studioRoot, tab, today, selectedDate, start} = root.dataset;
   const key = 'boutique-layout:' + studioRoot;
   const url = new URL(location.href);
+  const preference = url.searchParams.get('studio_preview');
+  let classic = preference === '0';
   try {
-    if (url.searchParams.has('studio_preview')) {
-      if (url.searchParams.get('studio_preview') === '1') sessionStorage.setItem(key, '1');
-      else sessionStorage.removeItem(key);
+    if (preference === '0') sessionStorage.setItem(key, 'classic');
+    else if (preference === '1') sessionStorage.removeItem(key);
+    else classic = sessionStorage.getItem(key) === 'classic';
+    if (preference !== null) {
       url.searchParams.delete('studio_preview');
       history.replaceState(history.state, '', url);
     }
-    if (!sessionStorage.getItem(key)) return;
-  } catch { return; }
+  } catch { /* Storage may be disabled. Keep the new workspace as default. */ }
+  const toggle = document.createElement('a');
+  toggle.textContent = classic ? 'New layout' : 'Classic layout';
+  toggle.className = 'exit-preview';
+  const destination = new URL(url);
+  destination.searchParams.set('studio_preview', classic ? '1' : '0');
+  toggle.href = destination.href;
+  document.querySelector('.topbar')?.append(toggle);
+  if (classic) return;
 
   const find = (s, el = root) => el.querySelector(s);
   function node(tag, text, name = '') {
@@ -33,10 +43,6 @@
   css.href = '/static/boutique-preview.css?v=1';
   document.head.append(css);
   document.body.classList.add('boutique-preview');
-  const back = node('a','Exit preview','exit-preview');
-  url.searchParams.set('studio_preview','0');
-  back.href = url.href;
-  find('.topbar',document).append(back);
   const titles = {overview:'Your day',brides:'Brides',dresses:'Dress collection',
     waitlist:'Waiting list',messages:'Messages',settings:'Boutique settings',
     website:'Website booking form',invoices:'Invoices'};

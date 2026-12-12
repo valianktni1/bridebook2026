@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% from 'studio_macros.html' import action,icon,avatar,badge,token,visit_row,type_options,profile_fields,dress_choices,dialog_head with context %}
 {% block content %}
-<script defer src="/static/boutique-preview.js?v=1"></script>
+<script defer src="/static/boutique-preview.js?v=2"></script>
 <div class="studio" data-tab="{{ tab }}" data-today="{{ today }}" data-start="{{ plan.start }}" data-studio-root="{{ shop_root }}" data-selected-date="{{ selected }}" data-view="{{ view }}">
 {% if tab=="diary" %}
 <template id="month-counts">{ {% for day, rows in appointments|rejectattr("status","equalto","cancelled")|groupby("date") %}{{ day|tojson }}:{{ rows|length }}{{ "," if not loop.last }}{% endfor %} }</template>

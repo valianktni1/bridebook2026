@@ -1,0 +1,24 @@
+/* Scoped to trial signup, guided setup and public booking. Keep brand variables. */
+:is(.trial-landing,.setup-layout,.booking-page) :is(.panel,.setup-steps,.booking-wizard,.booking-success,.booking-intro) {
+  border-radius:16px;
+  box-shadow:0 4px 18px #30152208;
+  border:1px solid var(--line);
+}
+.trial-landing .trial-signup-form,.setup-layout .setup-steps,.booking-page .booking-wizard {
+  border-top:3px solid var(--plum);
+  background:linear-gradient(165deg,var(--paper),white 13rem);
+}
+.trial-landing .trial-lead,.setup-heading .setup-progress-label,.booking-page .booking-brand strong {
+  color:var(--plum);font-weight:600;
+}
+:is(.trial-landing,.setup-layout,.booking-page) :is(.button,button:not(.icon-button),input:not([type=radio],[type=checkbox],[type=color],[type=hidden]),select,textarea) {
+  border-radius:10px;
+}
+:is(.trial-landing,.setup-layout,.booking-page) :is(.button,button[type=submit],.wizard-actions button) {min-height:44px}
+:is(.trial-landing,.setup-layout,.booking-page) :is(input,select,textarea):focus-visible {
+  outline:2px solid var(--plum);outline-offset:2px
+}
+@media(max-width:760px) {
+  :is(.trial-landing,.setup-layout,.booking-page) :is(input,select,textarea) {font-size:16px}
+  :is(.trial-landing,.setup-layout,.booking-page) :is(.panel,.booking-step) {padding-inline:15px}
+}
