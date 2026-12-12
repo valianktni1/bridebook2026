@@ -75,6 +75,9 @@ def render(request,template,**context):
     from .trials import status as trial_status
     context['trial_info']=trial_status(c,shop['id'])
    if u and u['role'] in ('owner','admin'):context.setdefault('setup_progress',progress(c,shop))
+ if u and u['role'] in ('admin','owner'):
+  from .advanced import summary
+  context['advanced']=summary(u)
  return HTMLResponse(env.get_template(template).render(request=request,user=u,csrf=token,base=BASE,version='1.6.0',public_layout=template in ('auth.html','book.html','trial-signup.html','trial-paused.html','email-check.html'),shop_root=root,shop_workspace=template in ('shop.html','studio.html','brief.html','onboarding.html','collection-import.html','readiness.html'),account_url=root+'/account' if u and u['role'] in ('owner','staff') else '/account',logout_url=root+'/logout' if u and u['role'] in ('owner','staff') else '/logout',**context))
 def require_admin(request):
  if not current(request) or current(request)['role']!='admin':raise HTTPException(403,'Administrator access is required.')
@@ -97,7 +100,7 @@ async def form(request):
  if origin and origin!='null' and origin!=BASE and origin!=str(request.base_url).rstrip('/'):raise HTTPException(403,'This form must be submitted from Bridebook.')
  if u and u['role']!='admin' and u['shop_id']:
   parts=request.url.path.strip('/').split('/')
-  allowed=request.url.path in ('/login','/forgot','/activate','/account') or request.url.path.endswith(('/logout','/account','/forgot')) or len(parts)==2 and parts[0]=='shop' or len(parts)==3 and parts[0]=='shop' and parts[2]=='trial'
+  allowed=request.url.path in ('/login','/forgot','/activate','/account') or request.url.path.endswith(('/logout','/account','/forgot')) or len(parts)==2 and parts[0]=='shop' or len(parts)==3 and parts[0]=='shop' and parts[2] in ('trial','advanced')
   if not allowed:
    from .trials import writable
    with connect() as c:writable(c,u['shop_id'])
@@ -806,3 +809,5 @@ app.include_router(collection_import_router)
 
 from .readiness import router as readiness_router
 app.include_router(readiness_router)
+from .advanced import router as advanced_router
+app.include_router(advanced_router)

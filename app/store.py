@@ -7,6 +7,11 @@ BASE=os.environ.get('PUBLIC_URL','https://bridebook.ivorydigital.uk').rstrip('/'
 ADMIN='admin@ivorydigital.uk'
 SCHEMA='''
 CREATE TABLE IF NOT EXISTS shops(id TEXT PRIMARY KEY,name TEXT NOT NULL,slug TEXT UNIQUE NOT NULL,email TEXT NOT NULL,phone TEXT DEFAULT '',address TEXT DEFAULT '',active INTEGER DEFAULT 1,rooms INTEGER DEFAULT 2,buffer INTEGER DEFAULT 15,hours TEXT NOT NULL,created INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS advanced_requests(
+ id TEXT PRIMARY KEY, shop_id TEXT NOT NULL REFERENCES shops(id), name TEXT NOT NULL,
+ email TEXT NOT NULL, contact TEXT NOT NULL, plan TEXT NOT NULL, created INTEGER NOT NULL,
+ stage TEXT NOT NULL DEFAULT 'New', base INTEGER, extra INTEGER, renewal TEXT, revision INTEGER NOT NULL DEFAULT 0);
+CREATE UNIQUE INDEX IF NOT EXISTS advanced_open ON advanced_requests(shop_id) WHERE stage!='Declined';
 CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,email TEXT NOT NULL,name TEXT NOT NULL,role TEXT NOT NULL CHECK(role IN ('admin','owner','staff','bride')),shop_id TEXT REFERENCES shops(id),password TEXT,active INTEGER DEFAULT 1,phone TEXT DEFAULT '',wedding TEXT DEFAULT '',notes TEXT DEFAULT '',created INTEGER NOT NULL);
 CREATE UNIQUE INDEX IF NOT EXISTS user_email_shop ON users(email,coalesce(shop_id,''));
 CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id),csrf TEXT NOT NULL,expires INTEGER NOT NULL);

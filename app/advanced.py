@@ -1,0 +1,88 @@
+"""Enquiries and manual renewal quotes. No entitlement or invoice changes."""
+import re
+from datetime import date, datetime
+from decimal import Decimal
+from fastapi import APIRouter, HTTPException, Request
+from . import main as core
+from .store import connect, transaction, queue, audit, uid, now
+from .booking import email, TZ
+from .trials import status
+
+router = APIRouter()
+STAGES = ('New', 'Contacted', 'Price agreed', 'Declined')
+
+
+def summary(user):
+    with connect() as c:
+        if user['role'] == 'admin':
+            return c.execute("SELECT count(*) FROM advanced_requests WHERE stage='New'").fetchone()[0]
+        return c.execute("SELECT stage,base,extra,renewal FROM advanced_requests WHERE shop_id=? AND stage!='Declined'",
+                         (user['shop_id'],)).fetchone()
+
+
+@router.post('/shop/{slug}/advanced')
+async def enquire(request: Request, slug: str):
+    user = core.current(request)
+    shop = request.state.portal_shop
+    if not user or user['role'] != 'owner' or user['shop_id'] != shop['id']:
+        raise HTTPException(403)
+    data = await core.form(request)
+    name = str(data.get('name','')).strip()
+    contact = email(str(data.get('email','')))
+    if not name or len(name)>150 or not name.isprintable() or not contact.isprintable() or data.get('interest') != 'yes':
+        raise ValueError('Check your boutique name and confirm you would like to enquire.')
+    sid = shop['id']
+    with transaction() as c:
+        if not c.execute("SELECT 1 FROM advanced_requests WHERE shop_id=? AND stage!='Declined'", (sid,)).fetchone():
+            trial = status(c,sid)
+            plan = 'Manual account · check invoice' if not trial else (
+                f"Active · £{trial['monthly']/100:.2f}/month" if trial['state']=='active' else 'Trial · no active monthly charge')
+            c.execute("""INSERT INTO advanced_requests(id,shop_id,name,email,contact,plan,created)
+                         VALUES(?,?,?,?,?,?,?)""",(uid(),sid,name,contact,user['name'],plan,now()))
+            body = (f"Boutique: {name}\nAccount: {shop['name']} ({sid})\nContact: {user['name']}\n"
+                    f"Email: {contact}\nSubscription: {plan}\nReceived: {datetime.now(TZ):%d %b %Y %H:%M %Z}\n"
+                    "The owner has requested information about Advanced features and pricing.")
+            queue(c,'sales@ivorydigital.uk','Ivory Digital Bridal – Advanced Upgrade Enquiry',body)
+            audit(c,user,'Requested Advanced information',sid)
+    return core.redirect('/shop/'+shop['slug']+'?tab=overview&advanced=received')
+
+
+@router.get('/admin/advanced')
+def inbox(request: Request):
+    core.require_admin(request)
+    with connect() as c:
+        rows=c.execute("""SELECT r.*, s.name AS account, t.monthly AS rate FROM advanced_requests r
+            JOIN shops s ON s.id=r.shop_id LEFT JOIN boutique_trials t ON t.shop_id=r.shop_id
+            ORDER BY (r.stage='New') DESC,r.created DESC""").fetchall()
+    return core.render(request,'advanced-admin.html',tab='advanced',rows=rows,stages=STAGES,
+                       notice='Enquiry updated.' if request.query_params.get('saved') else None)
+
+
+def pence(value):
+    if not re.fullmatch(r'[0-9]{1,6}(?:\.[0-9]{1,2})?',str(value)):
+        raise ValueError('Enter an amount in pounds, for example 20.00.')
+    return int(Decimal(value)*100)
+
+
+@router.post('/admin/advanced')
+async def update(request: Request):
+    core.require_admin(request)
+    data=await core.form(request)
+    stage=data.get('stage')
+    if stage not in STAGES:
+        raise ValueError('Choose a valid stage.')
+    base=extra=renewal=None
+    if stage=='Price agreed':
+        base,extra=pence(data.get('base')),pence(data.get('extra'))
+        renewal=data.get('renewal','')
+        if not re.fullmatch(r'\d{4}-\d{2}-\d{2}',renewal) or date.fromisoformat(renewal)<=datetime.now(TZ).date():
+            raise ValueError('Choose the next monthly renewal date in the future.')
+    with transaction() as c:
+        row=c.execute('SELECT * FROM advanced_requests WHERE id=?',(data.get('id'),)).fetchone()
+        if not row or row['stage']=='Declined' or str(row['revision'])!=data.get('revision'):
+            raise HTTPException(409,'Reload the enquiry before updating it.')
+        c.execute('UPDATE advanced_requests SET stage=?,base=?,extra=?,renewal=?,revision=revision+1 WHERE id=?',
+                  (stage,base,extra,renewal,row['id']))
+        detail=f' · {base}p + {extra}p from {renewal}' if renewal else ''
+        audit(c,core.current(request),'Advanced enquiry · '+stage+detail,row['shop_id'])
+    return core.redirect('/admin/advanced?saved=1')
