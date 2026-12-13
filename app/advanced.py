@@ -59,7 +59,10 @@ def inbox(request: Request):
             ORDER BY (r.stage='New') DESC,r.created DESC""").fetchall()
         from .guides import progress
         guides={r['id']:progress(c,r['id']) for r in rows if r['stage']=='Inventory enabled'}
-    return core.render(request,'advanced-admin.html',tab='advanced',guides=guides,rows=rows,available=available,stages=STAGES,
+        from .stripe_setup import mode, record
+        from .checkout import account
+        states = {r['id']: ('Connected' if account(r['shop_id']) else 'Setup started' if record(c,r['shop_id']) else 'Awaiting boutique setup') for r in rows if r['id'] in guides}
+    return core.render(request,'advanced-admin.html',stripe_mode=mode(),stripe_states=states,tab='advanced',guides=guides,rows=rows,available=available,stages=STAGES,
                        notice='Enquiry updated.' if request.query_params.get('saved') else None)
 
 

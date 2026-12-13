@@ -11,6 +11,7 @@
 <h2>{{ row.account }}</h2>
 {% if row.id in guides %}{% set g=guides[row.id] %}
 <h3>Owner setup</h3>
+{% if g.payments_access %}<p>Stripe · {{ stripe_states[row.id] if stripe_mode else "Platform configuration pending" }}</p>{% endif %}
 {% for key,label in [('stock','Stock walkthrough'),('payments','Payment preview')] %}
 {% if key=='stock' or g.preview %}<p>{{ label }} · {{ g[key].count }}/5 steps reviewed
 {% if g[key].count==5 %} · Complete{% elif g[key].paused %} · Paused at step {{ g[key].step }}{% endif %}</p>{% endif %}

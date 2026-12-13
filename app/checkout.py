@@ -26,7 +26,10 @@ def account(sid):
             return value
     except (ValueError,AttributeError,TypeError):
         pass
-    return None
+    from .stripe_setup import record
+    with connect() as c:
+        row = record(c, sid)
+    return row["account"] if row and row["ready"] else None
 
 
 def visit(c,token):
