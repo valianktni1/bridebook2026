@@ -1,5 +1,6 @@
 {% extends 'base.html' %}
 {% block content %}
+<script defer src="/static/scan.js?v=1"></script>
 {% set path=shop_root ~ '/inventory' %}
 {% macro token() %}{{ hidden() }}{% if item %}<input type="hidden" name="id" value="{{ item.id }}"><input type="hidden" name="revision" value="{{ item.revision }}">{% endif %}{% endmacro %}
 <section class="stock">
@@ -9,7 +10,7 @@
 <div class="stock-totals"><a href="{{ path }}">Units on hand<strong>{{ units }}</strong></a><a href="?view=low">Low stock<strong>{{ low }} items</strong></a><div>At cost<strong>{{ value|pounds }}</strong></div></div>
 <form class="stock-find" action="{{ path }}"><label>Search inventory<input type="search" name="q" value="{{ term }}" placeholder="Scan a code or type a name" maxlength="200"></label>
 <label>Show<select name="view">{% for k,label in [('all','Active'),('low','Low stock'),('archived','Archived')] %}<option value="{{ k }}" {% if view==k %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label><button>Find</button></form>
-<p>Each size and colour has its own code. A scanner that types into the search field works here.</p>
+<button type="button" data-scan>Scan barcode or QR</button><p>Each size and colour has its own code. A scanner that types into the search field works here.</p>
 {% for i in items %}
 <a class="stock-row" href="?item={{ i.id }}">
 {% if i.image %}<img loading="lazy" src="/image/{{ i.dress_id }}" alt="">{% else %}<span class="stock-letter">{{ i.name[:1] }}</span>{% endif %}
@@ -22,6 +23,11 @@
 <article class="panel">
 <small>{{ item.designer }} · {{ item.code }} · {{ item.kind }}</small><h2>{{ item.name }}</h2>
 <p>{{ [item.size,item.colour,item.location]|select|join(' · ') }}</p>
+<form action="{{ path }}/labels" class="stock-find" method="get" target="_blank" rel="noopener">
+<input type="hidden" name="item" value="{{ item.id }}">
+<label>Label format<select name="fmt">{% if item.code.isascii() and item.code.isprintable() and item.code|length<=20 %}<option value="barcode">Barcode · Code 128</option>{% endif %}<option value="qr">QR code</option></select></label>
+<label>Copies<input type="number" name="copies" min="1" max="100" value="1" required></label>
+<button>Print labels (PDF)</button></form>
 <strong>{{ item.qty }} on hand</strong> · Cost {{ item.cost|pounds }} · Retail {{ item.retail|pounds }}
 {% if not item.archived %}
 <form class="stock-grid" method="post" action="{{ path }}">{{ token() }}
