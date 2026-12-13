@@ -71,7 +71,7 @@ def create_session(f,acct):
             'client_reference_id':f['visit'],'line_items[0][quantity]':1,'line_items[0][price_data][currency]':'gbp',
             'line_items[0][price_data][unit_amount]':f['amount']-f['paid'],
             'line_items[0][price_data][product_data][name]':'Appointment fee'}
-    headers={'Stripe-Account':acct,'Authorization':'Bearer '+os.environ['IVORY_STRIPE_KEY'],
+    headers={'Stripe-Version':'2025-03-31.basil','Stripe-Account':acct,'Authorization':'Bearer '+os.environ['IVORY_STRIPE_KEY'],
              'Idempotency-Key':f"ivory-{f['visit']}-{f['revision']}"}
     req=ApiRequest('https://api.stripe.com/v1/checkout/sessions',urlencode(values).encode(),headers)
     try:
