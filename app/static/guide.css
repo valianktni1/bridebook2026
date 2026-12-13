@@ -1,0 +1,24 @@
+.guide{max-width:640px;margin:1rem auto 4rem;overflow-wrap:anywhere;line-height:1.55}
+.guide .panel{padding:clamp(16px,4vw,32px);display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+.guide h1{font:normal clamp(28px,5vw,40px)/1.12 Georgia,serif;margin:0 0 6px}
+.guide .pick,.guide .meter,.guide .controls{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.guide .controls{flex-wrap:wrap;border-top:1px solid #dedad8;padding-top:20px}
+.guide .controls button{flex:auto}
+.guide .pick{justify-content:flex-start;cursor:pointer;padding:14px;border:1px solid #dedad8;border-radius:12px;font-size:16px}
+.guide .pick:has(:checked),.guide .soft{background:#edf4fa;color:#193b57;border-color:#7199b8}
+.guide .soft{padding:16px;border-radius:12px}
+.guide .pick input{width:20px;height:20px;flex:none;accent-color:#24557b;margin:0}
+.guide progress{width:100%;height:10px;accent-color:#24557b;margin:10px 0 22px}
+.guide section{border-bottom:1px solid #dedad8;padding:6px 0 16px}
+.guide section a{float:right;margin-left:10px;text-decoration:underline}
+.guide h3{font-size:17px;margin:0 0 8px}
+.guide [hidden]{display:none!important}
+.guide summary{cursor:pointer}
+.guide input,.guide select{font-size:16px}
+.guide .panel label.pick{flex-direction:row;align-items:center;justify-content:flex-start;padding:12px;margin:0;min-height:50px}
+.guide .panel label.pick input{margin:0;width:20px;min-height:20px}
+.guide .panel .controls button,.guide .panel button{margin:0}
+.guide .panel [data-show][hidden]{display:none!important}
+.guide .panel input[type=number]{width:100%;box-sizing:border-box}
+.guide .meter{font-size:15px}
+@media(max-width:600px){.guide{margin-top:0}.guide .panel{gap:12px}.guide .soft{padding:12px;margin:10px 0}.guide progress{margin-bottom:14px}}

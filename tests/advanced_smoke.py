@@ -194,9 +194,53 @@ with TestClient(m.app,follow_redirects=False) as client:
     assert client.get(label).status_code==403
     client.cookies.set('bb_shop_rose','owner')
     print('Stock lines and label checks passed')
+    guide='/shop/rose/guide/'
+    stock=guide+'stock'
+    pay=guide+'payments'
+    switch='/admin/advanced/preview'
+    assert 'Set up your stock' in client.get('/shop/rose?tab=overview').text
+    assert client.get(pay).status_code==403
+    assert client.get(stock).status_code==200
+    assert post(stock,step=1,revision=0,action='next')==303
+    assert post(stock,step=1,revision=0,action='next')==409
+    assert post(stock,step=2,revision=1,action='pause')==303
+    assert 'Step 2 of 5' in client.get(stock).text
+    assert 'Set up your stock' not in client.get('/shop/rose?tab=overview').text
+    assert 'Paused at step 2' in client.get('/admin/advanced').text
+    assert post(switch,id=row['id'],revision=2,preview='yes')==303
+    assert client.get('/shop/lily/guide/payments').status_code==403
+    client.cookies.set('bb_shop_rose','staff')
+    assert client.get(stock).status_code==403 and client.get(pay).status_code==403
+    assert post(pay,step=1,revision=0,action='next',method='later')==403
+    client.cookies.set('bb_shop_rose','owner')
+    assert post(pay,step=3,revision=0,action='next',deposit='percent',amount='110')==400
+    assert post(pay,step=2,revision=0,action='next',fee='some',fee_foreign='20')==400
+    for n,answers in enumerate([dict(method='both'),dict(fee='some',fee_type='25',credit='yes'),
+                               dict(deposit='percent',amount='50'),dict(week='yes',custom="yes",reminder_days=5,when='after')],1):
+        assert f'Step {n} of 5' in client.get(pay).text
+        assert post(pay,step=n,revision=n-1,action='next',**answers)==303
+    assert '£25.00' in client.get(pay).text
+    assert post(pay,step=5,revision=4,action='test')==303
+    assert '£750.00' in client.get(pay+'?tested=1').text
+    assert post(pay,step=5,revision=5,action='finish')==303
+    assert '5/5 steps reviewed' in client.get('/admin/advanced').text
+    assert post(switch,id=row['id'],revision=3,preview='no')==303
+    assert client.get(pay).status_code==403
+    assert post(switch,id=row['id'],revision=4,preview='yes')==303
+    assert '£25.00' in client.get(pay).text
+    assert post(pay,step=5,revision=6,action='finish')==409
+    assert post(pay,step=3,revision=8,action='next',review='yes',deposit='fixed',amount='300')==303
+    assert 'Step 5 of 5' in client.get(pay).text
+    assert '£1,175.00' in client.get(pay+'?tested=1').text
+    assert post(stock,step=2,revision=2,action='next')==303
+    for n in (3,4,5):
+        assert post(stock,step=n,revision=n,action='finish' if n==5 else 'next')==303
+    assert 'Stock walkthrough · 5/5' in client.get('/admin/advanced').text
+    print('Guided setup checks passed')
     print('Orders and supplier checks passed')
-    assert post(admin,id=row['id'],revision=2,operation='disable',confirm='yes')==303
+    assert post(admin,id=row['id'],revision=5,operation='disable',confirm='yes')==303
     assert client.get(path).status_code==403
+    assert client.get(pay).status_code==403 and client.get(stock).status_code==403
     assert move('Delivery',8,1)==403
     assert client.get(orders).status_code==403
     with m.connect() as c:
