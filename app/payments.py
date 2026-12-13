@@ -213,6 +213,9 @@ def desk(request:Request,slug:str):
     with connect() as c:
         shop,key,g=authorised(c,request)
         sid=shop['id']
+        from .stripe_setup import mode, record
+        stripe_mode = mode()
+        started = bool(record(c, sid))
         rules=g.get('published',{})
         visits=c.execute(VISITS+' WHERE f.shop_id=? ORDER BY a.date DESC',(sid,)).fetchall()
         types=c.execute("SELECT id,name FROM types WHERE shop_id=? AND active=1 ORDER BY name",(sid,)).fetchall()
@@ -222,7 +225,7 @@ def desk(request:Request,slug:str):
                              WHERE p.shop_id=? ORDER BY p.created DESC,p.rowid DESC""",(sid,)).fetchall()
     from .guides import METHODS,FEES,DEPOSITS,TIMES
     return main.render(request,'payments.html',shop=shop,types=types,methods=METHODS,fees=FEES,deposits=DEPOSITS,times=TIMES,tab='payments',visits=visits,orders=orders,dues=dues,
-        rules=rules,draft=g.get('payments',{}),connected=bool(account(sid)),history=history,
+        rules=rules,draft=g.get('payments',{}),connected=bool(account(sid)),stripe_mode=stripe_mode,stripe_started=started,history=history,
         notice='Saved.' if request.query_params.get('saved') else None)
 
 

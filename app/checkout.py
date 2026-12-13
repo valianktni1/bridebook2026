@@ -15,9 +15,9 @@ def account(sid):
     secret=os.getenv('IVORY_CONNECT_SECRET','')
     if key.startswith('sk_test_') and urlsplit(BASE).hostname=='bridebook.ivorydigital.uk':
         return None
-    if key.startswith('sk_live_') and os.getenv('IVORY_STRIPE_LIVE')!='enabled':
+    if key.startswith(('sk_live_', 'rk_live_')) and os.getenv('IVORY_STRIPE_LIVE')!='enabled':
         return None
-    if not (key.startswith(('sk_test_','sk_live_')) and secret.startswith('whsec_')):
+    if not (key.startswith(('sk_test_', 'sk_live_', 'rk_live_')) and secret.startswith('whsec_')):
         return None
     try:
         mapping=json.loads(os.getenv('IVORY_CONNECT_ACCOUNTS','{}'))
@@ -26,7 +26,10 @@ def account(sid):
             return value
     except (ValueError,AttributeError,TypeError):
         pass
-    return None
+    from .stripe_setup import record
+    with connect() as c:
+        row = record(c, sid)
+    return row["account"] if row and row["ready"] else None
 
 
 def visit(c,token):
@@ -68,7 +71,7 @@ def create_session(f,acct):
             'client_reference_id':f['visit'],'line_items[0][quantity]':1,'line_items[0][price_data][currency]':'gbp',
             'line_items[0][price_data][unit_amount]':f['amount']-f['paid'],
             'line_items[0][price_data][product_data][name]':'Appointment fee'}
-    headers={'Stripe-Account':acct,'Authorization':'Bearer '+os.environ['IVORY_STRIPE_KEY'],
+    headers={'Stripe-Version':'2025-03-31.basil','Stripe-Account':acct,'Authorization':'Bearer '+os.environ['IVORY_STRIPE_KEY'],
              'Idempotency-Key':f"ivory-{f['visit']}-{f['revision']}"}
     req=ApiRequest('https://api.stripe.com/v1/checkout/sessions',urlencode(values).encode(),headers)
     try:
@@ -126,7 +129,7 @@ async def webhook(request:Request):
         f=c.execute(VISITS+" WHERE f.session=? AND f.session!=''",(obj['id'],)).fetchone()
         if not f:
             return {'ok':True}
-        if event.get('account')!=f['account'] or obj.get('client_reference_id')!=f['visit'] or event.get('livemode')!=os.environ.get('IVORY_STRIPE_KEY','').startswith('sk_live_'):
+        if event.get('account')!=f['account'] or obj.get('client_reference_id')!=f['visit'] or event.get('livemode')!=os.environ.get('IVORY_STRIPE_KEY','').startswith(('sk_live_', 'rk_live_')):
             raise HTTPException(400)
         if event['type']=='checkout.session.completed':
             if obj.get('currency')!='gbp' or obj.get('payment_status')!='paid' or obj.get('amount_total')!=f['amount']-f['paid']:

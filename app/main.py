@@ -824,6 +824,8 @@ from .branding import router as branding_router
 from .onboarding import router as onboarding_router
 app.include_router(branding_router)
 app.include_router(onboarding_router)
+from .stripe_setup import router as stripe_setup_router
+app.include_router(stripe_setup_router)
 
 from .trials import router as trial_router
 app.include_router(trial_router)

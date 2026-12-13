@@ -21,6 +21,12 @@
 <div class="guide">
 <a href="{{ shop_root }}/onboarding?step=visits">← Appointment setup</a>
 <h1>Payments</h1>
+<section class="panel"><h2>Stripe connection</h2>
+{% if connected %}<p>Your boutique is connected to Stripe.</p>
+{% elif stripe_mode %}<p>Complete your boutique’s details with Stripe to receive appointment payments.</p>
+<form action="{{ url }}/stripe" method="post">{{ hidden() }}<button>{{ 'Continue Stripe setup' if stripe_started else 'Connect Stripe' }}</button></form>
+{% else %}<p>Ivory Digital is preparing online payments. Offline payment tools are available.</p>{% endif %}
+{% if stripe_started %}<a href="{{ url }}/stripe/return">Refresh connection status</a>{% endif %}</section>
 <section class="panel">
 <span class="eyebrow">New online bookings</span>
 <h2>{{ 'Booking fees on' if guides.charging else 'Appointments are free' }}</h2>
