@@ -1,0 +1,78 @@
+{% extends 'base.html' %}
+{% block content %}
+<link rel="stylesheet" href="/static/guide.css">
+<script src="/static/guide.js" defer></script>
+{% set preview=module=='payments' %}
+{% set url=shop_root ~ '/guide/' ~ module %}
+{% macro money(name,value,label) %}
+<label>{{ label }}<input name="{{ name }}" type="number" min="0" max="999999.99" step="0.01" inputmode="decimal" placeholder="0.00" value="{{ '%.2f'|format(value/100) if value else '' }}"></label>
+{% endmacro %}
+{% macro options(name,choices,selected) %}
+{% for k,v in choices.items() %}<label class="pick"><input type="radio" name="{{ name }}" value="{{ k }}" {% if k==selected %}checked{% endif %}>{{ v }}</label>{% endfor %}
+{% endmacro %}
+<div class="guide">
+<a href="{{ shop_root }}?tab=overview">← Your day</a>
+<p class="eyebrow">{{ shop.name }} · {{ 'Payment preview' if preview else 'Stock walkthrough' }}</p>
+{% if preview %}<p class="soft">Preview only. No payments, booking changes or emails.</p>{% endif %}
+<div class="meter"><strong>Step {{ step }} of 5</strong> <span>{{ d.done|length }} reviewed</span></div>
+<progress value="{{ d.done|length }}" max="5" aria-label="Steps reviewed"></progress>
+{% if error %}<p role="alert">{{ 'Your appointment types have changed. Review these fees again.' if error=='types' else 'Please review this step before finishing.' }}</p>{% endif %}
+<form class="panel" action="{{ url }}" method="post">
+{{ hidden() }}{% if request.query_params.get('review')=='yes' %}<input type="hidden" name="review" value="yes">{% endif %}<input type="hidden" name="revision" value="{{ d.revision }}"><input type="hidden" name="step" value="{{ step }}">
+<h1>{{ pay[step-1] if preview else stock[step-1][0] }}</h1>
+{% if not preview %}
+<p>{{ stock[step-1][1] }}</p>
+<a class="button outline" target="_blank" rel="noopener" href="{{ shop_root }}{{ stock[step-1][2] }}">{{ stock[step-1][3] }} ↗</a>
+<p><small>Opens in a new tab. Return here to continue. This guide tracks what you’ve reviewed. You can do the tasks later.</small></p>
+{% elif step==1 %}
+{{ options('method',methods,d.method or 'later') }}
+{% elif step==2 %}
+{{ options('fee',fees,d.fee or 'free') }}
+<div data-show="fee:all">{{ money('flat',d.flat,'Appointment fee (£)') }}</div>
+<div data-show="fee:some"><p>Leave blank for free appointments.</p>
+{% for t in types %}{{ money('fee_' ~ t.id,d.get('amounts',{}).get(t.id),t.name ~ ' (£)') }}
+{% else %}<p>Add an appointment type in Boutique settings first.</p>{% endfor %}</div>
+<label class="pick" data-show="fee:some,all"><input type="checkbox" name="credit" value="yes" {% if d.credit %}checked{% endif %}>Deduct the fee from a dress purchase</label>
+{% elif step==3 %}
+{{ options('deposit',deposits,d.deposit or 'none') }}
+<div data-show="deposit:fixed,percent">{{ money('amount',d.amount,'Deposit amount (£) or percentage (%)') }}
+<p class="soft" data-example aria-live="polite"></p></div>
+{% elif step==4 %}
+<p>Choose any that suit you. Leave all unticked for no reminders.</p>
+{% for k,v in times.items() %}<label class="pick"><input name="{{ k }}" type="checkbox" value="yes" {% if k in d.get('reminders',['week','due']) %}checked{% endif %}>{{ v }}</label>{% endfor %}
+<div data-show="custom:yes"><label>Days<input type="number" name="reminder_days" min="1" max="365" value="{{ d.offset|default(0)|abs or 1 }}"></label>
+<label>Timing<select name="when"><option value="before">Before the due date</option><option value="after" {% if d.offset|default(0)>0 %}selected{% endif %}>After the due date</option></select></label></div>
+<details><summary>Preview an example email</summary><p>Hello Ellie, just a little reminder from {{ shop.name }} that your £250 balance is due on 12 June. If you’ve already paid, thank you. Please get in touch if you have any questions.</p></details>
+{% else %}
+{% for title in pay[:4] %}<section><a href="?step={{ loop.index }}&amp;review=yes">Edit <span>step {{ loop.index }}</span></a>
+<h3>{{ title }}</h3>
+{% if loop.index not in d.done %}Still to review
+{% elif loop.index==1 %}{{ methods[d.method] }}
+{% elif loop.index==2 %}{{ fees[d.fee] }}
+{% if d.fee=='all' %} · {{ d.flat|pounds }}{% elif d.fee=='some' %}{% for t in types %}<div>{{ t.name }} · {{ d.amounts.get(t.id,0)|pounds }}</div>{% endfor %}{% endif %}
+{% if d.credit %}<p>Credit towards the dress</p>{% endif %}
+{% elif loop.index==3 %}{{ deposits[d.deposit] }} {% if d.deposit=='percent' %}{{ d.amount/100 }}%{% elif d.deposit=='fixed' %}{{ d.amount|pounds }}{% endif %}
+{% else %}{% for key in d.reminders %}<div>{{ times[key] }}{% if key=='custom' %} · {{ d.offset|abs }} days {{ 'before' if d.offset<0 else 'after' }}{% endif %}</div>{% else %}No reminders{% endfor %}{% endif %}
+</section>{% endfor %}
+{% if tested and d.deposit %}
+{% set due=[150000,d.amount]|min if d.deposit=='fixed' else (15*d.amount if d.deposit=='percent' else 0) %}
+<div class="soft" role="status"><strong>Example dress · £1,500</strong>
+<p>{% if d.deposit=='individual' %}Choose the deposit at the sale.{% else %}Deposit {{ due|pounds }} · Remaining {{ (150000-due)|pounds }} before any appointment credit.{% endif %}</p>
+<p>Booking fees for this example</p>
+{% for t in types %}{% set fee=d.flat if d.fee=='all' else d.amounts.get(t.id,0) %}
+<p>{{ t.name }} · {{ fee|pounds }}{% if fee and d.credit %}<br>{{ 'After fee credit, before your chosen deposit' if d.deposit=='individual' else 'After deposit and fee credit' }} {{ [0,150000-due-fee]|max|pounds }}{% if due+fee>150000 %} · Credit exceeds the balance. Review before agreeing a payment.{% endif %}{% endif %}</p>
+{% else %}No active appointment types yet.{% endfor %}
+No transaction was made.</div>{% endif %}
+<button class="outline" name="action" value="test">Test with a £1,500 dress</button>
+{% endif %}
+<div class="controls">
+{% if step>1 %}<button formnovalidate class="outline" name="action" value="back">← Back</button>{% endif %}
+<button name="action" value="{{ 'next' if step<5 else 'finish' }}">{{ 'Save and review →' if step<5 and request.query_params.get('review')=='yes' else 'Save and continue →' if step<5 else ('Save my preferences' if preview else 'Finish walkthrough') }}</button>
+</div>
+<button class="outline" name="action" value="pause">Save and finish later</button>
+{% if step==1 %}<button formnovalidate class="outline" name="action" value="later">Maybe later</button>{% endif %}
+</form>
+<p>Return anytime from the menu. <a href="mailto:sales@ivorydigital.uk?subject=Ivory%20Bridal%20setup%20help">Need a hand? Contact Mark</a></p>
+{% if guides.preview %}<a href="{{ shop_root }}/guide/{{ 'stock' if preview else 'payments' }}">{{ 'Stock walkthrough' if preview else 'Payment preview' }}</a>{% endif %}
+</div>
+{% endblock %}

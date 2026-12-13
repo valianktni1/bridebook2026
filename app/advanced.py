@@ -14,7 +14,7 @@ def summary(user):
     with connect() as c:
         if user['role'] == 'admin':
             return c.execute("SELECT count(*) FROM advanced_requests WHERE stage='New'").fetchone()[0]
-        return c.execute("SELECT stage,base,extra,renewal FROM advanced_requests WHERE shop_id=? AND stage!='Declined'",
+        return c.execute("SELECT id,stage,base,extra,renewal FROM advanced_requests WHERE shop_id=? AND stage!='Declined'",
                          (user['shop_id'],)).fetchone()
 
 
@@ -57,7 +57,9 @@ def inbox(request: Request):
         rows=c.execute("""SELECT r.*, s.name AS account, t.monthly AS rate FROM advanced_requests r
             JOIN shops s ON s.id=r.shop_id LEFT JOIN boutique_trials t ON t.shop_id=r.shop_id
             ORDER BY (r.stage='New') DESC,r.created DESC""").fetchall()
-    return core.render(request,'advanced-admin.html',tab='advanced',rows=rows,available=available,stages=STAGES,
+        from .guides import progress
+        guides={r['id']:progress(c,r['id']) for r in rows if r['stage']=='Inventory enabled'}
+    return core.render(request,'advanced-admin.html',tab='advanced',guides=guides,rows=rows,available=available,stages=STAGES,
                        notice='Enquiry updated.' if request.query_params.get('saved') else None)
 
 
