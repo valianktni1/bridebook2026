@@ -22,7 +22,7 @@ def mode():
         return None
     if key.startswith('sk_test_') and urlsplit(BASE).hostname != 'bridebook.ivorydigital.uk':
         return 'test'
-    if key.startswith('sk_live_') and os.getenv('IVORY_STRIPE_LIVE') == 'enabled' and BASE.startswith('https://'):
+    if key.startswith(('sk_live_', 'rk_live_')) and os.getenv('IVORY_STRIPE_LIVE') == 'enabled' and BASE.startswith('https://'):
         return 'live'
     return None
 
