@@ -50,6 +50,8 @@ def tick():
    remaining=dt.timestamp()-now()
    if 0<remaining<=a['reminder_hours']*3600:
     queue(c,a['email'],'Your bridal visit is coming up',f"A reminder of your confirmed visit on {a['date']} at {a['time']} (UK time). Your details: {BASE}/login",a['shop_id'],a['bride_id'],appointment=a['id'],category='reminder');c.execute('UPDATE appointments SET reminded=1 WHERE id=?',(a['id'],))
+  from .payments import reminders
+  reminders(c)
   from .trials import tick as trial_tick
   trial_tick(c)
   from .journey import workflow_tick

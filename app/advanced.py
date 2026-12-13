@@ -122,6 +122,9 @@ async def access(request: Request):
                     raise ValueError('Update the next renewal date before enabling inventory.')
                 c.execute("UPDATE advanced_requests SET stage='Inventory enabled',revision=revision+1 WHERE id=?",(row['id'],))
             else:
+                from .store import settings
+                if settings(c,'advanced-guide:'+row['id'],{}).get('enabled_payments'):
+                    raise ValueError('Disable payment access first.')
                 c.execute("""UPDATE advanced_requests SET stage='Contacted',base=NULL,extra=NULL,
                     renewal=NULL,revision=revision+1 WHERE id=?""",(row['id'],))
             audit(c,core.current(request),f"Inventory {operation} · {row['base']}p + {row['extra']}p from {row['renewal']}",row['shop_id'])

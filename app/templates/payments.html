@@ -1,0 +1,86 @@
+{% extends 'base.html' %}
+{% block content %}
+<link rel="stylesheet" href="/static/guide.css">
+<script src="/static/instalments.js" defer></script>
+{% set url=shop_root ~ '/payments' %}
+{% macro token(kind,target,revision) %}
+{{ hidden() }}<input type="hidden" name="kind" value="{{ kind }}"><input type="hidden" name="revision" value="{{ revision }}"><input type="hidden" name="target" value="{{ target }}">
+{% endmacro %}
+{% macro record(kind,target,revision,remaining,paid,cancelled=false,deposit=0) %}
+{% if paid or (remaining and not cancelled) %}
+<form action="{{ url }}" method="post" class="panel">
+{{ token(kind,target,revision) }}
+<label>Amount (£)<input type="number" min=".01" step=".01" name="value" required></label>
+<label>Received or refunded by<select name="method"><option>Cash</option><option>Bank transfer</option><option>Card terminal</option></select></label>
+<label class="pick"><input type="checkbox" name="receipt" value="yes"> Email a receipt</label>
+<label class="pick"><input required type="checkbox" name="confirm" value="yes"> I’ve already handled this money outside the app.</label>
+{% if remaining and not cancelled %}<button name="action" value="payment">Record payment</button>{% if kind=='order' and not deposit %}<button name="action" value="deposit" class="outline">Record as deposit</button>{% endif %}{% endif %}
+{% if paid %}<button class="outline" name="action" value="refund">Record external refund</button>{% endif %}
+</form>{% endif %}
+{% endmacro %}
+<div class="guide">
+<a href="{{ shop_root }}/onboarding?step=visits">← Appointment setup</a>
+<h1>Payments</h1>
+<section class="panel">
+<span class="eyebrow">New online bookings</span>
+<h2>{{ 'Booking fees on' if guides.charging else 'Appointments are free' }}</h2>
+{% if guides.charging %}
+<p>{{ rules.terms }}</p>
+<form method="post" action="{{ url }}/settings">{{ hidden() }}<input type="hidden" name="revision" value="{{ guides.version }}">
+<button name="operation" value="free" class="outline">Turn off booking fees</button></form>
+{% endif %}
+<p>Changes apply to future public bookings. Staff can still add visits for free. Previous fees stay on record.</p>
+<a class="button" href="{{ shop_root }}/guide/payments?step=1">{{ 'Edit payment settings' if rules else 'Set up payments' }}</a>
+<a href="{{ shop_root }}/guide/payments?step=2">Choose which appointments have a fee</a>
+<small>{{ 'Stripe configured for appointment fees' if connected else 'Stripe not connected · Collect payments directly and record them here.' }}</small>
+</section>
+{% if draft and 5 in draft.done %}
+<details class="panel" {% if request.query_params.get('review') %}open{% endif %}>
+<summary>Apply your saved choices</summary>
+<p>{{ methods[draft.method] }} · {{ fees[draft.fee] }} {% if draft.flat %} · {{ draft.flat|pounds }}{% endif %}</p>
+{% if draft.fee=='some' %}{% for t in types %}<div>{{ t.name }} · {{ draft.amounts.get(t.id,0)|pounds }}</div>{% endfor %}{% endif %}
+<p>{{ 'Credit paid fees towards dress purchases' if draft.credit else 'No dress credit' }}</p>
+<p>Deposit suggestion · {{ deposits[draft.deposit] }} {% if draft.deposit=='percent' %}{{ draft.amount/100 }}%{% elif draft.deposit=='fixed' %}{{ draft.amount|pounds }}{% endif %}</p>
+<p>Plan reminder emails · {% for k in draft.reminders %}{{ times[k] }}{% if k=='custom' %} ({{ draft.offset|abs }} days {{ 'before' if draft.offset<0 else 'after' }}){% endif %}{{ ', ' if not loop.last }}{% else %}Off{% endfor %}</p>
+<form method="post" action="{{ url }}/settings">{{ hidden() }}<input type="hidden" name="revision" value="{{ guides.version }}">
+{% if draft.fee!='free' %}<label>How to pay and your cancellation or refund policy<input name="terms" required maxlength="350" value="{{ rules.terms or '' }}" placeholder="Explain when payment is due and whether it is refundable"></label>
+<small>Shown publicly. Never enter private bank or card details.</small>{% endif %}
+{% if draft.fee!='free' and draft.method in ['online','both'] and not connected %}<p role="alert">Stripe isn’t connected. <a href="{{ shop_root }}/guide/payments?step=1&amp;review=yes">Switch to offline payments</a> or contact Mark.</p>{% endif %}
+<label class="pick"><input type="checkbox" required name="confirm" value="yes"> Apply these settings to new bookings and reminders for current payment plans.</label>
+<button name="operation" value="publish" {% if draft.fee!='free' and draft.method in ['online','both'] and not connected %}disabled{% endif %}>Apply settings</button></form>
+</details>{% endif %}
+<h2>Appointment fees</h2>
+{% for f in visits %}
+<details class="panel"><summary>{{ f.name }} · {{ f.date }} · {{ f.status }} · {{ (f.amount-f.paid)|pounds }} due</summary>
+<p>Fee {{ f.amount|pounds }} · Paid {{ f.paid|pounds }} {{ '· Credited to order' if f.credited }}</p><p>{{ f.terms }}</p>
+{% if f.session %}Stripe checkout pending. Check Stripe before changing this visit.
+{% elif not f.credited %}{{ record('visit',f.visit,f.revision,0 if f.method=='online' else f.amount-f.paid,f.paid,f.status=='cancelled') }}{% endif %}
+</details>
+{% else %}<p>Fees from new paid booking requests appear here.</p>{% endfor %}
+<h2>Dress orders</h2>
+<p>Record money you’ve taken, including the deposit. Don’t re-enter amounts already recorded on an order. Plans send reminders only when enabled. They do not debit customers.</p>
+{% for o in orders %}
+<details class="panel"><summary>{{ o.name }} · {{ o.reference }} · {{ o.stage }} · {{ (o.total-o.paid)|pounds }} left</summary>
+<p>Total {{ o.total|pounds }} · Paid {{ o.paid|pounds }} · Deposit recorded {{ o.deposit|pounds }}</p>
+{% if o.suggestion %}<p>Suggested deposit {{ o.suggestion|pounds }}</p>{% endif %}
+{% if o.stage!='Cancelled' %}
+{% for f in visits if f.bride_id==o.bride_id and f.credit and not f.credited and f.paid==f.amount and f.status!='cancelled' %}
+<form method="post" action="{{ url }}">{{ token('order',o.bride_id,o.revision) }}
+<input type="hidden" name="visit" value="{{ f.visit }}"><label class="pick"><input type="checkbox" name="confirm" required value="yes"> Apply {{ f.amount|pounds }} paid on the {{ f.date }} visit once to this order.</label><button name="action" value="credit">Apply credit</button></form>
+{% endfor %}
+{% endif %}
+{{ record('order',o.bride_id,o.revision,o.total-o.paid,o.paid,o.stage=='Cancelled',o.deposit) }}
+{% for d in dues if d.bride==o.bride_id %}<p>{{ d.day }} · {{ d.part|pounds }} · {{ 'Paid' if o.paid>=d.threshold else 'Outstanding' }}</p>{% endfor %}
+{% if o.stage!='Cancelled' %}
+<details><summary>Replace or clear instalment plan</summary>
+<form method="post" action="{{ url }}" data-plan class="panel">{{ token('order',o.bride_id,o.revision) }}
+<p>Enter future dates in order. The total must equal {{ (o.total-o.paid)|pounds }}. Leave all rows empty to clear the plan.</p>
+<div data-rows><div><label>Due date<input type="date" name="due_day"></label><label>Amount (£)<input type="number" name="due_amount" min="0.01" step="0.01"></label></div></div>
+<button type="button" class="outline" data-more>+ Add instalment</button>
+<label class="pick"><input type="checkbox" required name="confirm" value="yes"> Replace any existing plan and balance due date.</label>
+<button name="action" value="plan">Save plan</button></form></details>{% endif %}
+</details>{% else %}<a href="{{ shop_root }}/orders">Open customer orders</a>{% endfor %}
+<h2>Payment history</h2><p>Shows activity recorded through Payments. Existing order balances are carried forward.</p>
+{% for p in history %}<p>{{ p.created|stamp }} · {{ p.name }} · {{ 'Dress' if p.target=='order' else 'Visit' }} · {{ p.method }} · {{ 'Refund ' if p.amount<0 }}{{ p.amount|abs|pounds }} · {{ p.id[:12] }}</p>{% else %}<p>New transactions recorded here will appear in this list.</p>{% endfor %}
+</div>
+{% endblock %}

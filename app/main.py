@@ -168,6 +168,9 @@ async def guard(request,call_next):
  response.headers['X-Content-Type-Options']='nosniff';response.headers['Referrer-Policy']='no-referrer';response.headers['Cache-Control']='no-store'
  frame='*' if path.startswith('/book/') else "'none'"
  response.headers['Content-Security-Policy']=f"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; frame-ancestors {frame}; form-action 'self'; base-uri 'self'; object-src 'none'"
+ if path.startswith('/pay/'):
+  response.headers['Content-Security-Policy']=response.headers['Content-Security-Policy'].replace("form-action 'self'", "form-action 'self' https://checkout.stripe.com")
+  response.headers['X-Robots-Tag']='noindex, nofollow'
  if not path.startswith('/book/'):response.headers['X-Frame-Options']='DENY'
  if COOKIE_SECURE:response.headers['Strict-Transport-Security']='max-age=31536000'
  return response
@@ -576,6 +579,8 @@ async def appointment_action(request:Request):
   elif action=='reschedule':edit_booking(c,shop,row,{**d,'type_id':row['type_id'],'guests':row['guests'],'notes':row['notes'],'status':'requested'},current(request))
   elif action in ('confirmed','attended','cancelled','no-show'):
    if row['status'] not in ('requested','confirmed'):raise ValueError('This appointment has already been completed or cancelled. Create a new visit if needed.')
+   from .payments import check_visit
+   check_visit(c,row['id'],action,row['type_id'])
    c.execute('UPDATE appointments SET status=?,updated=?,revision=revision+1 WHERE id=?',(action,now(),row['id']))
    if action in ('cancelled','attended','no-show'):c.execute("UPDATE outbox SET status='cancelled' WHERE appointment_id=? AND status='queued'",(row['id'],))
    if action in ('confirmed','cancelled'):queue(c,bride['email'],f'Bridal appointment {action}',f"Your visit on {row['date']} at {row['time']} UK time is {action}.\n\nYour boutique: {shop['name']} · {shop['email']}\nYour account: {BASE}/login",shop['id'],bride['id'],appointment=row['id'])
@@ -650,7 +655,9 @@ def public_booking(request:Request,slug:str):
   types=c.execute('SELECT * FROM types WHERE shop_id=? AND active=1 AND public=1 ORDER BY duration DESC',(shop['id'],)).fetchall();type_id=request.query_params.get('type_id',types[0]['id'] if types else '');day=request.query_params.get('date',(today()+timedelta(days=1)).isoformat());times=slots(c,shop,type_id,day);dresses=c.execute('SELECT * FROM dresses WHERE shop_id=? AND active=1 ORDER BY name',(shop['id'],)).fetchall()
  with connect() as c:team=c.execute("SELECT id,name FROM users WHERE shop_id=? AND role IN ('owner','staff') AND active=1 ORDER BY name",(shop['id'],)).fetchall()
  from .profiles import SOURCES
- return render(request,'book.html',team=team,sources=SOURCES,shop=shop,types=types,type_id=type_id,day=day,times=times,dresses=dresses,today=today().isoformat(),maxdate=(today()+timedelta(days=365)).isoformat(),success=False)
+ from .payments import policy,quote,fee
+ with connect() as c:rules=policy(c,shop['id'])
+ return render(request,'book.html',rules=rules,fee=fee,quote=quote,team=team,sources=SOURCES,shop=shop,types=types,type_id=type_id,day=day,times=times,dresses=dresses,today=today().isoformat(),maxdate=(today()+timedelta(days=365)).isoformat(),success=False)
 @app.post('/book/{slug}')
 async def public_submit(request:Request,slug:str):
  d=await form(request)
@@ -661,13 +668,22 @@ async def public_submit(request:Request,slug:str):
  with transaction() as c:
   shop=c.execute('SELECT * FROM shops WHERE slug=? AND active=1',(slug,)).fetchone()
   if not shop:raise HTTPException(404,'Boutique not found.')
-  create_booking(c,shop,d)
- return redirect('/book/'+slug+'/thanks')
+  visit=create_booking(c,shop,d)
+  charge=c.execute('SELECT * FROM booking_fees WHERE visit=?',(visit,)).fetchone()
+ if charge and charge['method']!='offline':
+  return redirect('/book/'+slug+'/thanks?checkout='+charge['token'])
+ return redirect('/book/'+slug+'/thanks'+('?fee=1' if charge else ''))
 @app.get('/book/{slug}/thanks')
 def booking_thanks(request:Request,slug:str):
  with connect() as c:shop=c.execute('SELECT * FROM shops WHERE slug=? AND active=1',(slug,)).fetchone()
  if not shop:raise HTTPException(404,'Boutique not found.')
- return render(request,'book.html',success=True,shop=shop)
+ token=request.query_params.get('checkout')
+ if token:
+  with connect() as c:
+   charge=c.execute("SELECT * FROM booking_fees WHERE shop_id=? AND token=? AND method!='offline'",(shop['id'],token)).fetchone()
+  if not charge:raise HTTPException(404)
+  return render(request,'book.html',success=True,shop=shop,fee_pending=True,payment_link='/pay/'+charge['token'],due=charge['amount'])
+ return render(request,'book.html',success=True,shop=shop,fee_pending=request.query_params.get('fee')=='1')
 @app.get('/bride')
 def bride_page(request:Request):
  u=current(request)
@@ -696,6 +712,8 @@ async def bride_cancel(request:Request):
   if not row:raise HTTPException(404,'Active appointment not found.')
   from .journey import editable
   editable(c,u,row['id'])
+  from .payments import check_visit
+  check_visit(c,row['id'],'cancelled',row['type_id'])
   c.execute("UPDATE appointments SET status='cancelled',updated=?,revision=revision+1 WHERE id=?",(now(),row['id']));c.execute("UPDATE outbox SET status='cancelled' WHERE appointment_id=? AND status='queued'",(row['id'],));s=c.execute('SELECT * FROM shops WHERE id=?',(u['shop_id'],)).fetchone();queue(c,s['email'],'A bride has cancelled a visit',f"A visit on {row['date']} at {row['time']} has been cancelled. Check your shop diary: {BASE}/shop/{s['slug']}",s['id'],appointment=row['id']);audit(c,u,'Bride cancelled appointment '+row['id'])
  return redirect('/bride?notice=Your+appointment+has+been+cancelled')
 @app.post('/bride/waitlist')
@@ -819,6 +837,10 @@ from .advanced import router as advanced_router
 app.include_router(advanced_router)
 from .guides import router as guide_router
 app.include_router(guide_router)
+from .payments import router as payment_router
+from .checkout import router as checkout_router
+app.include_router(payment_router)
+app.include_router(checkout_router)
 from .inventory import router as inventory_router
 app.include_router(inventory_router)
 from .orders import router as orders_router

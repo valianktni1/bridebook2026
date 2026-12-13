@@ -6,6 +6,7 @@
 <label>{{ label }}<input name="{{ k }}" type="{{ kind }}" value="{{ value or '' }}" {% if kind=='number' %}min="0" step="0.01" inputmode="decimal"{% else %}maxlength="200"{% endif %} {% if required %}required{% endif %}></label>
 {% endmacro %}
 <section class="stock orders">
+{% if guides and guides.payments_access %}<a class="button outline" href="{{ shop_root }}/payments">Payments, deposits &amp; plans</a>{% endif %}
 <header><div><span class="eyebrow">Advanced · {{ shop.name }}</span><h1>{{ person.name if person else 'Orders & suppliers' }}</h1></div>
 {% if person or supplier or q.filter or q.directory %}<a href="{{ path }}">All orders</a>{% else %}<a class="button" href="?directory=1">Suppliers</a>{% endif %}</header>
 {% if not person %}
