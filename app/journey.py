@@ -68,6 +68,9 @@ async def order_save(request:Request):
   if old and old['revision']!=revision:raise ValueError('Someone else updated this order. Reload before saving.')
   detail=c.execute("SELECT * FROM order_details WHERE bride_id=? AND shop_id=?",(b['id'],s['id'])).fetchone()
   if detail:
+   linked=c.execute('SELECT 1 FROM order_stock_lines WHERE shop_id=? AND bride_id=?',(s['id'],b['id'])).fetchone()
+   if linked and (total!=old['total'] or (stage=='Cancelled')!=(old['stage']=='Cancelled')):
+    raise ValueError('Use Advanced orders to change the price or cancel or reopen an order with stock items.')
    if paid<detail['deposit']:
     raise ValueError('Payments cannot be less than the deposit. Review the order with the owner.')
    if detail['source']=='stock' and (stage!=old['stage'] or gown!=old['dress_id']):

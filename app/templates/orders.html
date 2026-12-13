@@ -1,5 +1,6 @@
 {% extends 'base.html' %}
 {% block content %}
+<script defer src="/static/scan.js?v=1"></script>
 {% set path=shop_root ~ '/orders' %}
 {% macro entry(k,label,value='',kind='text',required=false) %}
 <label>{{ label }}<input name="{{ k }}" type="{{ kind }}" value="{{ value or '' }}" {% if kind=='number' %}min="0" step="0.01" inputmode="decimal"{% else %}maxlength="200"{% endif %} {% if required %}required{% endif %}></label>
@@ -45,7 +46,7 @@
 <article class="panel"><h2>Order details</h2>
 {% if o.visit_id or q.visit %}<a href="{{ shop_root }}?tab=diary&amp;visit={{ o.visit_id or q.visit }}">Linked appointment →</a>{% endif %}
 <div class="stock-grid">
-<label>Fulfilment<select name="source">{% for k,label in [('supplier','Order from supplier'),('stock','Sell one from stock')] if not o.source or o.source==k %}<option value="{{ k }}">{{ label }}</option>{% endfor %}</select></label>
+<label>Fulfilment<select name="source">{% for k,label in [('supplier','Order from supplier'),('stock','Sell from stock')] if not o.source or o.source==k %}<option value="{{ k }}">{{ label }}</option>{% endfor %}</select></label>
 <label>Progress<select name="stage">{% for s in stages %}<option {% if s==o.stage %}selected{% endif %}>{{ s }}</option>{% endfor %}</select></label>
 {{ entry('reference','Order reference (auto if blank)',o.reference) }}
 {{ entry('event_day','Wedding or event',o.event_day or person.wedding,'date') }}
@@ -59,6 +60,7 @@
 </fieldset>
 <fieldset data-route="stock" class="stock-grid"><legend>In-store sale</legend>
 <label class="wide">Inventory item<select name="item" required><option value="">Choose item</option>{% for i in items if not o.item_id or i.id==o.item_id %}<option value="{{ i.id }}" data-style="{{ i.name }}" data-designer="{{ i.designer }}" data-size="{{ i.size }}" data-colour="{{ i.colour }}" data-cost="{{ i.cost/100 }}" data-total="{{ i.retail/100 }}" {% if i.id==o.item_id %}selected{% endif %}>{{ i.code }} · {{ i.name }} · {{ i.size }} {{ i.colour }} · {{ i.qty }} available</option>{% endfor %}</select></label>
+{% if not o.item_id %}<button type="button" class="outline" data-scan="primary">Scan main item</button>{% endif %}
 <small class="wide">Saving a sale deducts one unit. The stock item cannot be exchanged on this order. Cancelling returns it to stock. Only cancel after checking the item has been returned.</small>
 {% if o and not o.source %}<label class="wide"><input type="checkbox" name="stock_confirm" value="yes" required> This item has not already been deducted.</label>{% endif %}
 </fieldset>
@@ -71,10 +73,30 @@
 <label>Alterations and instructions<textarea maxlength="2000" name="alterations">{{ o.alterations or '' }}</textarea></label>
 {{ entry('fitting','Next fitting reminder',o.fitting,'date') }}{{ entry('collection','Collection date',o.collection,'date') }}</div>
 <small>Dates here are reminders. Book appointments separately in the diary.</small></article>
+<article class="panel" data-lines>
+<h2>Additional stock</h2>
+<p>Add dresses or accessories from this boutique. Saving takes these units out of stock straight away, including on supplier orders. Removing a saved item or cancelling returns it. Supplier purchase orders only include the main item.</p>
+<input type="hidden" name="line_version" value="1">
+{% macro stock_line(selected='',units=1) %}
+<div class="stock-grid" data-line>
+<label>Stock item<select required name="extra_item"><option value="">Choose an item</option>
+{% for i in items if not i.archived or i.id==selected %}
+{% set price=lines.get(i.id,i) %}
+<option value="{{ i.id }}" data-code="{{ i.code }}" data-retail="{{ price.retail }}" data-cost="{{ price.cost }}" {% if i.id==selected %}selected{% endif %}>{{ i.name }} · {{ i.code }} · {{ i.size }} {{ i.colour }} · {{ price.retail|pounds }} · {{ i.qty }} left</option>
+{% endfor %}</select></label>
+<label>Units<input name="extra_units" type="number" min="1" max="999" required value="{{ units }}"></label>
+<span data-subtotal></span><button type="button" class="outline" data-remove>Remove</button>
+</div>
+{% endmacro %}
+<template data-line-template>{{ stock_line() }}</template>
+<div data-list>{% for id,line in lines.items() %}{{ stock_line(id,line.units) }}{% endfor %}</div>
+<button type="button" class="outline" data-add>+ Add stock item</button>
+<button type="button" data-scan>Scan to add</button>
+</article>
 <article class="panel"><h2>Order figures</h2><p>Record payments taken elsewhere. Include the deposit in total paid. Saving does not collect money or send a purchase order.</p>
 <div class="stock-grid">
-{% for k,label in [('total','Agreed selling price'),('cost','Purchase cost'),('deposit','Deposit received'),('paid','Total paid including deposit')] %}
-{{ entry(k,label ~ ' (£)',((o[k] or 0)/100)|string,'number',true) }}{% endfor %}
+{% for k,label in [('total','Main item selling price'),('cost','Main item cost'),('deposit','Deposit received'),('paid','Total paid including deposit')] %}
+{{ entry(k,label ~ ' (£)',((o.get('main_'+k,o[k]) or 0)/100)|string,'number',true) }}{% endfor %}
 {{ entry('balance_due','Balance due',o.balance_due,'date') }}
 <output aria-live="polite"></output></div>
 <button type="submit">Save order</button></article></form>

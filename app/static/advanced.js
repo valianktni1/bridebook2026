@@ -49,6 +49,45 @@ document.querySelector('[data-orders-search]')?.addEventListener('input', e => {
 });
 for (const form of document.querySelectorAll('[data-order-form]')) {
   const f = form.elements;
+  const list = form.querySelector('[data-list]');
+  function addLine(id = '') {
+    const existing = id && [...list.querySelectorAll('select')].find(el => el.value === id);
+    if (existing) {
+      const units = existing.closest('[data-line]').querySelector('input');
+      if (units.valueAsNumber >= 999) return false;
+      units.stepUp();
+    } else {
+      if (list.children.length >= 100) return false;
+      const row = form.querySelector('[data-line-template]').content.cloneNode(true);
+      const select = row.querySelector('select');
+      select.value = id;
+      if (id && !select.value) return false;
+      list.append(row);
+      if (!id) select.focus();
+    }
+    refreshOrder();
+    return true;
+  }
+  form.querySelector('[data-add]').onclick = () => {
+    if (!addLine()) window.alert('Maximum 100 additional lines.');
+  };
+  form.addEventListener('stock-scan', e => {
+    const options = form.querySelector('template[data-line-template]').content.querySelectorAll('option');
+    const match = [...options].find(opt => opt.dataset.code === e.detail);
+    if (!match) return;
+    if (e.target.dataset.scan === 'primary') {
+      f.namedItem('item').value = match.value;
+      if (!f.namedItem('item').value) return;
+      f.namedItem('item').dispatchEvent(new Event('change',{bubbles:true}));
+      e.preventDefault();
+    } else if (addLine(match.value)) e.preventDefault();
+  });
+  list.addEventListener('click', e => {
+    if (e.target.matches('[data-remove]')) {
+      e.target.closest('[data-line]').remove();
+      refreshOrder();
+    }
+  });
   function refreshOrder() {
     const stock = f.source.value === 'stock';
     for (const section of form.querySelectorAll('[data-route]')) {
@@ -59,14 +98,29 @@ for (const form of document.querySelectorAll('[data-order-form]')) {
     for (const opt of f.stage.options) opt.disabled = stock && opt.index < 3;
     if (f.stage.selectedIndex < 3 && stock) f.stage.value = 'Arrived';
     const money = key => Math.round(f[key].valueAsNumber * 100);
+    let total = money('total'), cost = money('cost');
+    const seen = new Set();
+    for (const row of list.children) {
+      const select = row.querySelector('select');
+      const units = row.querySelector('input').valueAsNumber;
+      const price = select.selectedOptions[0]?.dataset;
+      select.setCustomValidity(seen.has(select.value) ? 'Increase units on the existing line instead.' : '');
+      seen.add(select.value);
+      const subtotal = Number(price?.retail) * units;
+      row.querySelector('[data-subtotal]').textContent = Number.isFinite(subtotal) ? '£' + (subtotal/100).toFixed(2) : '';
+      if (select.value) {
+        total += subtotal;
+        cost += Number(price.cost) * units;
+      }
+    }
     if (f.stage.value === 'Cancelled') {
       form.querySelector('output').textContent = 'Cancelled · no refund will be issued automatically.';
       return;
     }
-    const balance = money('total') - money('paid');
-    const profit = money('total') - money('cost');
+    const balance = total - money('paid');
+    const profit = total - cost;
     form.querySelector('output').textContent = [balance,profit].every(Number.isFinite)
-      ? 'Balance £' + (balance/100).toFixed(2) + ' · Gross profit £' + (profit/100).toFixed(2) : '';
+      ? 'Total £' + (total/100).toFixed(2) + ' · Balance £' + (balance/100).toFixed(2) + ' · Gross profit £' + (profit/100).toFixed(2) : '';
   }
   form.addEventListener('change', e => {
     if (['item','dress'].includes(e.target.name) && e.target.value) {
@@ -75,8 +129,8 @@ for (const form of document.querySelectorAll('[data-order-form]')) {
     refreshOrder();
   });
   form.addEventListener('submit', event => {
-    if (f.stage.value === 'Cancelled' && f.source.value === 'stock' && f.stage.querySelector('option[selected]')?.value !== 'Cancelled') {
-      if (!window.confirm('Cancel this order and add one unit back to inventory?')) event.preventDefault();
+    if (f.stage.value === 'Cancelled' && (f.source.value === 'stock' || list.children.length) && f.stage.querySelector('option[selected]')?.value !== 'Cancelled') {
+      if (!window.confirm('Cancel this order and return all its in-store items to inventory?')) event.preventDefault();
     }
   });
   form.addEventListener('input', refreshOrder);

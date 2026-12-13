@@ -121,3 +121,49 @@ async def change(request: Request, slug: str):
                      VALUES(?,?,?,?,?,?,?)""",(ident,request.state.user['name'],now(),action,old,balance,field(data,'note')))
         audit(c,request.state.user,f'Inventory {action} {ident} · {old} to {balance}',sid)
     return core.redirect('/shop/'+slug+'/inventory?'+urlencode({'item':ident,'saved':1}))
+
+
+@router.get('/shop/{slug}/inventory/labels')
+def labels(request:Request,slug:str,item:str,fmt:str='barcode',copies:int=1):
+    """A4, two columns of 90 x 42 mm cut-out labels. Never expose unit cost."""
+    from io import BytesIO
+    from fastapi.responses import Response
+    from reportlab.graphics.barcode import createBarcodeDrawing
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.units import mm
+    from reportlab.pdfgen.canvas import Canvas
+    with connect() as c:
+        shop=owner(request,c)
+        row=c.execute('SELECT * FROM inventory_items WHERE shop_id=? AND id=?',
+                      (shop['id'],item)).fetchone()
+        if not row:
+            raise HTTPException(404)
+    code=row['code']
+    if not 1<=copies<=100 or fmt not in ('barcode','qr'):
+        raise ValueError('Choose a label format and 1 to 100 copies.')
+    if fmt=='barcode':
+        if not (code.isascii() and code.isprintable() and len(code)<=20):
+            raise ValueError('Choose QR for long or non-ASCII codes.')
+        symbol=createBarcodeDrawing('Code128',value=code,barWidth=.27*mm,barHeight=14*mm,quiet=True)
+    else:
+        symbol=createBarcodeDrawing('QR',value=code,width=27*mm,height=27*mm)
+    buf=BytesIO()
+    pdf=Canvas(buf,pagesize=A4)
+    for index in range(copies):
+        if index and index%12==0:
+            pdf.showPage()
+        pdf.saveState()
+        pdf.translate((15+90*(index%2))*mm,(232-42*((index%12)//2))*mm)
+        pdf.setLineWidth(.25)
+        pdf.setStrokeGray(.8)
+        pdf.rect(0,0,90*mm,42*mm)
+        symbol.drawOn(pdf,(90*mm-symbol.width)/2,6*mm)
+        for y,label,size in [(37,row['name'],10),(33,' · '.join(filter(None,[row['size'],row['colour']])),8),(2,code,9)]:
+            pdf.setFont('Helvetica',size)
+            while pdf.stringWidth(label)>84*mm:
+                label=label[:-4]+'...'
+            pdf.drawCentredString(45*mm,y*mm,label)
+        pdf.restoreState()
+    pdf.save()
+    return Response(buf.getvalue(),media_type='application/pdf',headers={
+        'Content-Disposition':'inline; filename="stock-labels.pdf"','Cache-Control':'private, no-store'})

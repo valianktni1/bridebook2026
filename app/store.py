@@ -29,6 +29,11 @@ CREATE TABLE IF NOT EXISTS order_details(
  event_day TEXT NOT NULL,cost INTEGER NOT NULL,deposit INTEGER NOT NULL,po TEXT NOT NULL,
  supplier_ref TEXT NOT NULL,ordered TEXT NOT NULL);
 CREATE UNIQUE INDEX IF NOT EXISTS supplier_po ON order_details(shop_id,po COLLATE NOCASE) WHERE po!='';
+CREATE TABLE IF NOT EXISTS order_stock_lines(
+ bride_id TEXT NOT NULL REFERENCES order_details(bride_id) ON DELETE CASCADE,
+ shop_id TEXT NOT NULL REFERENCES shops(id),item_id TEXT NOT NULL REFERENCES inventory_items(id),
+ units INTEGER NOT NULL CHECK(units BETWEEN 1 AND 999),retail INTEGER NOT NULL,cost INTEGER NOT NULL,
+ PRIMARY KEY(bride_id,item_id));
 CREATE TABLE IF NOT EXISTS inventory_moves(
  id INTEGER PRIMARY KEY,item_id TEXT NOT NULL REFERENCES inventory_items(id),actor TEXT NOT NULL,
  created INTEGER NOT NULL,action TEXT NOT NULL,previous INTEGER NOT NULL,balance INTEGER NOT NULL,note TEXT NOT NULL);

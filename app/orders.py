@@ -75,6 +75,50 @@ def notes(data,key):
     return val
 
 
+def stock_lines(c,sid,bid):
+    return {r['item_id']:r for r in c.execute(
+        'SELECT * FROM order_stock_lines WHERE shop_id=? AND bride_id=?',(sid,bid))}
+
+
+def save_lines(c,sid,bid,raw,old,stage,user,ref):
+    previous=stock_lines(c,sid,bid)
+    if raw.get('line_version')!='1':
+        if previous or raw.getlist('extra_item'):
+            raise HTTPException(409,'Reload the order before changing its stock lines.')
+        return 0,0
+    ids=raw.getlist('extra_item')
+    amounts=raw.getlist('extra_units')
+    if len(ids)!=len(amounts) or len(ids)>100:
+        raise ValueError('Use up to 100 additional stock lines.')
+    wanted={}
+    for ident,n in zip(ids,amounts):
+        if not ident or ident in wanted or not n.isascii() or not n.isdigit() or len(n)>3 or int(n)<1:
+            raise ValueError('Choose each stock code once and enter 1 to 999 units.')
+        wanted[ident]=int(n)
+    if stage=='Cancelled' and wanted!={k:r['units'] for k,r in previous.items()}:
+        raise ValueError('Keep the original items when cancelling. Stock is returned automatically.')
+    retail=cost=0
+    for ident in sorted(previous.keys() | wanted.keys()):
+        item=scoped(c,'inventory_items',sid,ident)
+        before=previous.get(ident)
+        units=wanted.get(ident,0)
+        taken=before['units'] if before and old['stage']!='Cancelled' else 0
+        delta=taken-(units if stage!='Cancelled' else 0)
+        if delta:
+            movement(c,user,item,delta,ref)
+        if units:
+            price=before or item
+            retail+=units*price['retail']
+            cost+=units*price['cost']
+            c.execute("""INSERT INTO order_stock_lines(bride_id,shop_id,item_id,units,retail,cost)
+                VALUES(?,?,?,?,?,?) ON CONFLICT(bride_id,item_id) DO UPDATE SET units=excluded.units""",
+                (bid,sid,ident,units,price['retail'],price['cost']))
+        else:
+            c.execute('DELETE FROM order_stock_lines WHERE shop_id=? AND bride_id=? AND item_id=?',
+                      (sid,bid,ident))
+    return retail,cost
+
+
 @router.get('/shop/{slug}/orders')
 def orders(request:Request,slug:str):
     from . import main as core
@@ -89,6 +133,11 @@ def orders(request:Request,slug:str):
         supplier=scoped(c,'trade_suppliers',sid,q['supplier']) if q.get('supplier') else None
         person=customer(c,sid,bid,q.get('visit')) if bid else None
         order=c.execute(QUERY+' AND o.bride_id=?',(sid,bid)).fetchone() if bid else None
+        lines=stock_lines(c,sid,bid) if order else {}
+        if order:
+            order=dict(order)
+            for k,price in [('total','retail'),('cost','cost')]:
+                order['main_'+k]=(order[k] or 0)-sum(x[price]*x['units'] for x in lines.values())
         if 'print' in q:
             if not order or not order['supplier'] or not order['po'] or order['stage']=='Cancelled':
                 raise HTTPException(404)
@@ -96,8 +145,8 @@ def orders(request:Request,slug:str):
         items=dresses=rows=[]
         counts={}
         if person:
-            items=c.execute('SELECT * FROM inventory_items WHERE shop_id=? AND (archived=0 OR id=?) ORDER BY name',
-                            (sid,order['item_id'] if order else '')).fetchall()
+            items=[i for i in c.execute('SELECT * FROM inventory_items WHERE shop_id=? ORDER BY name',(sid,))
+                   if not i['archived'] or i['id'] in lines or (order and order['item_id']==i['id'])]
             dresses=c.execute('SELECT * FROM dresses WHERE shop_id=? ORDER BY name',(sid,)).fetchall()
         else:
             all_rows=[dict(r,flags=alerts(r)) for r in c.execute(QUERY+' ORDER BY o.updated DESC',(sid,))]
@@ -105,7 +154,7 @@ def orders(request:Request,slug:str):
             rows=[r for r in all_rows if (not q.get('filter') or q['filter'] in r['flags'])
                   and (not supplier or r['supplier_id']==supplier['id'])]
     return core.render(request,'orders.html',tab='orders',shop=shop,people=people,person=person,
-        suppliers=suppliers,supplier=supplier,items=items,dresses=dresses,rows=rows,counts=counts,
+        suppliers=suppliers,supplier=supplier,items=items,lines=lines,dresses=dresses,rows=rows,counts=counts,
         o=dict(order) if order else {},stages=ORDER_STAGES,q=q,notice='Saved.' if q.get('saved') else '')
 
 
@@ -170,8 +219,6 @@ async def save(request:Request,slug:str):
         if old and old['visit_id'] and visit!=old['visit_id']:
             raise ValueError('Keep the original appointment link.')
         deposit,paid,total,cost=[pence(data.get(k) or '0') for k in ('deposit','paid','total','cost')]
-        if not deposit<=paid<=total:
-            raise ValueError('Total paid must include the deposit and cannot exceed the selling price.')
         ref=field(data,'reference') or 'ORD-'+uid()[:10].upper()
         item_id=supplier=po=''
         dress=field(data,'dress')
@@ -216,7 +263,13 @@ async def save(request:Request,slug:str):
                     style=field(data,'style',True),designer=field(data,'designer'),measurements=notes(data,'measurements'),
                     alterations=notes(data,'alterations'),event_day=day(data,'event_day'),cost=cost,deposit=deposit,
                     po=po,supplier_ref=field(data,'supplier_ref'),ordered=day(data,'ordered'))
-        save_record(c,'bridal_orders',shared)
         save_record(c,'order_details',detail)
+        extra,extra_cost=save_lines(c,sid,bid,await request.form(),old,stage,request.state.user,ref)
+        shared['total']+=extra
+        if not deposit<=paid<=shared['total']:
+            raise ValueError('Total paid must include the deposit and cannot exceed the selling price.')
+        if extra_cost:
+            c.execute('UPDATE order_details SET cost=cost+? WHERE shop_id=? AND bride_id=?',(extra_cost,sid,bid))
+        save_record(c,'bridal_orders',shared)
         audit(c,request.state.user,'Order '+ref+' · '+stage,sid)
     return core.redirect(f'/shop/{slug}/orders?customer={bid}&saved=1')

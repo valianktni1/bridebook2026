@@ -3,4 +3,4 @@
 <button data-print>Print or save PDF</button><h1>Purchase order {{ o.po }}</h1>
 <p>{{ shop.name }} · {{ shop.email }}<br>{{ shop.address }}</p>
 <h2>{{ o.supplier }}</h2><p>{{ o.contact }} {{ o.email }} {{ o.phone }}</p>
-<dl>{% for k,v in [('Order date',o.ordered),('Supplier reference',o.supplier_ref),('Expected delivery',o.expected),('Designer',o.designer),('Style',o.style),('Size',o.size),('Colour',o.colour),('Quantity',1),('Purchase price',o.cost|pounds)] %}<dt>{{ k }}</dt><dd>{{ v or '—' }}</dd>{% endfor %}</dl></body></html>
+<dl>{% for k,v in [('Order date',o.ordered),('Supplier reference',o.supplier_ref),('Expected delivery',o.expected),('Designer',o.designer),('Style',o.style),('Size',o.size),('Colour',o.colour),('Quantity',1),('Purchase price',o.main_cost|pounds)] %}<dt>{{ k }}</dt><dd>{{ v or '—' }}</dd>{% endfor %}</dl></body></html>

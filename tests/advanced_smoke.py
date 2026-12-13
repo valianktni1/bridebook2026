@@ -150,12 +150,56 @@ with TestClient(m.app,follow_redirects=False) as client:
     assert client.get(orders).status_code==403
     assert post(orders,**special)==403
     client.cookies.set('bb_shop_rose','owner')
+    # Multi-line sale and supplier order, including cross-shop and stale form attempts.
+    assert post(path,**dict(create,kind='Accessory',name='Veil',code='VL-2',qty=5,retail='25',cost='10'))==303
+    with m.connect() as c:
+        veil=c.execute("SELECT id FROM inventory_items WHERE code='VL-2'").fetchone()[0]
+        other=c.execute("SELECT id FROM inventory_items WHERE shop_id='lily'").fetchone()[0]
+    def left():
+        with m.connect() as c:
+            return c.execute('SELECT qty FROM inventory_items WHERE id=?',(veil,)).fetchone()[0]
+    label=path+'/labels?item='+veil
+    for fmt in ['barcode','qr']:
+        pdf=client.get(label+'&copies=13&fmt='+fmt)
+        assert pdf.status_code==200 and pdf.content.startswith(b'%PDF')
+    assert client.get(label+'&copies=101').status_code==400
+    assert client.get(path+'/labels?item='+other).status_code==404
+    multi=dict(sale,customer='four',visit='',stage='Arrived',revision=0,line_version='1',
+               extra_item=[veil],extra_units=['2'])
+    assert post(orders,**dict(multi,extra_item=[other]))==404
+    assert post(orders,**dict(multi,extra_item=[veil,veil],extra_units=['1','1']))==400
+    assert post(orders,**dict(multi,extra_units=['6']))==400
+    assert post(orders,**dict(multi,paid='300'))==400
+    assert qty()==2 and left()==5
+    assert post(orders,**multi)==303 and qty()==1 and left()==3
+    assert post(orders,**multi)==409
+    assert '£199.00' in client.get(orders+'?customer=four').text
+    assert post(orders,**dict(multi,revision=1,line_version=''))==409
+    with m.transaction() as c:
+        c.execute('UPDATE inventory_items SET retail=3000 WHERE id=?',(veil,))
+    multi.update(revision=1,extra_units=['3'])
+    assert post(orders,**multi)==303 and qty()==1 and left()==2
+    assert '£224.00' in client.get(orders+'?customer=four').text
+    multi.update(revision=2,stage='Cancelled')
+    assert post(orders,**multi)==303 and qty()==2 and left()==5
+    assert post(orders,**dict(multi,revision=3))==303 and qty()==2 and left()==5
+    combo=dict(special,revision=1,line_version='1',extra_item=[veil],extra_units=['1'])
+    assert post(orders,**combo)==303 and left()==4
+    assert post('/shop/rose/gown-order',bride_id='two',revision=2,stage='Cancelled',total='429',paid='80')==400
+    assert left()==4
+    assert '£170.00' in client.get(orders+'?customer=two&print=1').text
+    assert '£349.00' in client.get(orders+'?customer=two').text
+    assert post(orders,**dict(special,revision=2,line_version='1'))==303 and left()==5
+    client.cookies.set('bb_shop_rose','staff')
+    assert client.get(label).status_code==403
+    client.cookies.set('bb_shop_rose','owner')
+    print('Stock lines and label checks passed')
     print('Orders and supplier checks passed')
     assert post(admin,id=row['id'],revision=2,operation='disable',confirm='yes')==303
     assert client.get(path).status_code==403
     assert move('Delivery',8,1)==403
     assert client.get(orders).status_code==403
     with m.connect() as c:
-        assert c.execute('SELECT count(*) FROM inventory_moves WHERE item_id=?',(item['id'],)).fetchone()[0]==11
+        assert c.execute('SELECT count(*) FROM inventory_moves WHERE item_id=?',(item['id'],)).fetchone()[0]==13
         assert not c.execute('SELECT 1 FROM invoices').fetchone()
     print('Inventory checks passed')
