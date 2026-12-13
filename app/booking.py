@@ -79,7 +79,10 @@ def create_booking(c,shop,d,bride=None,actor=None):
     except ValueError:raise ValueError('Your wedding date must be on or after the visit.')
    ident=uid();c.execute("INSERT INTO users(id,email,name,role,shop_id,phone,wedding,created) VALUES(?,?,?,'bride',?,?,?,?)",(ident,address,name,shop['id'],phone,wedding,now()));bride=c.execute('SELECT * FROM users WHERE id=?',(ident,)).fetchone();new_bride=True
  t,sid,room,g=booking_values(c,shop,d,bride_id=bride['id'])
+ from .payments import prepare,add_fee
+ rules,amount=prepare(c,shop,t,d) if actor is None else ({},0)
  ident=uid();status=('confirmed' if d.get('status')=='confirmed' else 'requested') if actor else ('confirmed' if shop['auto_confirm'] else 'requested')
+ if amount:status='requested'
  c.execute('INSERT INTO appointments(id,shop_id,bride_id,staff_id,type_id,date,time,duration,room,guests,status,notes,created,exclusive,updated) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',(ident,shop['id'],bride['id'],sid,t['id'],d['date'],d['time'],t['duration'],room,g,status,text(d.get('notes'),2000),now(),int(exclusive_visit(shop,t,d['date'])),now()))
  dresses=checked_dresses(c,shop['id'],d.get('dress_ids',[]));c.executemany('INSERT INTO visit_favourites VALUES(?,?)',[(ident,x) for x in dresses])
  # Unverified requests never overwrite an existing customer's profile or global favourites.
@@ -91,6 +94,8 @@ def create_booking(c,shop,d,bride=None,actor=None):
   c.execute("UPDATE waitlist SET status='booked' WHERE id=?",(wait['id'],))
  link=invite(c,bride) if not bride['password'] else BASE+'/login'
  wording='Your visit is confirmed.' if status=='confirmed' else "Your request is reserved while the boutique reviews it. It is not confirmed yet."
+ if amount:
+  wording+=' '+add_fee(c,shop,ident,rules,amount)
  queue(c,bride['email'],f"Bridal appointment {'confirmed' if status=='confirmed' else 'request received'} · {shop['name']}",f"Thank you. {t['name']} on {d['date']} at {d['time']} (UK time). {wording}\n\nYour private booking area: {link}\n\nContact {shop['email']} if you need help.",shop['id'],bride['id'],appointment=ident)
  queue(c,shop['email'],'New bridal appointment '+status,f"A visit has been {status} in your diary for {d['date']} at {d['time']}. Open {BASE}/shop/{shop['slug']} to review it.",shop['id'],appointment=ident)
  audit(c,actor or bride,'Created appointment '+ident,shop['id']);return ident
@@ -101,6 +106,8 @@ def edit_booking(c,shop,row,d,actor):
  values={**dict(row),**d};t,sid,room,g=booking_values(c,shop,values,row['id'],row['bride_id'])
  status=d.get('status',row['status'])
  if status not in ('requested','confirmed'):raise ValueError('Choose requested or confirmed for this visit.')
+ from .payments import check_visit
+ check_visit(c,row['id'],status,t['id'])
  c.execute('UPDATE appointments SET date=?,time=?,type_id=?,duration=?,staff_id=?,room=?,guests=?,notes=?,exclusive=?,status=?,updated=?,revision=revision+1,reminded=0,attendance_confirmed=0 WHERE id=?',(values['date'],values['time'],t['id'],t['duration'],sid,room,g,text(values.get('notes'),2000),int(exclusive_visit(shop,t,values['date'])),status,now(),row['id']))
  if 'favourites_present' in d:
   ids=checked_dresses(c,shop['id'],d.get('dress_ids',[]));c.execute('DELETE FROM visit_favourites WHERE appointment_id=?',(row['id'],));c.executemany('INSERT INTO visit_favourites VALUES(?,?)',[(row['id'],x) for x in ids])

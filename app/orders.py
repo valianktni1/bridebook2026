@@ -270,6 +270,8 @@ async def save(request:Request,slug:str):
             raise ValueError('Total paid must include the deposit and cannot exceed the selling price.')
         if extra_cost:
             c.execute('UPDATE order_details SET cost=cost+? WHERE shop_id=? AND bride_id=?',(extra_cost,sid,bid))
+        from .payments import guard_order
+        guard_order(c,sid,old,paid,shared['total'],stage)
         save_record(c,'bridal_orders',shared)
         audit(c,request.state.user,'Order '+ref+' · '+stage,sid)
     return core.redirect(f'/shop/{slug}/orders?customer={bid}&saved=1')

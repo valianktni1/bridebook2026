@@ -237,8 +237,112 @@ with TestClient(m.app,follow_redirects=False) as client:
         assert post(stock,step=n,revision=n,action='finish' if n==5 else 'next')==303
     assert 'Stock walkthrough · 5/5' in client.get('/admin/advanced').text
     print('Guided setup checks passed')
+    from app import payments as pm
+    from app import checkout
+    from unittest.mock import patch
+    import hashlib,hmac,json
+    desk='/shop/rose/payments'
+    gate='/admin/advanced/payments'
+    savepay=desk+'/settings'
+    setup='/shop/rose/onboarding?step=visits'
+    assert client.get(desk).status_code==403
+    assert 'Do you charge for appointments?' not in client.get(setup).text
+    assert post(gate,id=row['id'],revision=5,enable='yes',confirm='yes')==303
+    assert 'Do you charge for appointments?' in client.get(setup).text
+    assert 'Appointments are free' in client.get(desk).text
+    client.cookies.set('bb_shop_rose','staff')
+    assert client.get(desk).status_code==403
+    client.cookies.set('bb_shop_rose','owner')
+    assert post(pay,step=1,revision=10,action='next',method='offline')==303
+    assert post(pay,step=5,revision=11,action='finish')==303
+    publish=dict(revision=12,operation='publish',terms='Pay by bank transfer. Refundable until 48 hours before.',confirm='yes')
+    assert post(savepay,**publish)==303
+    assert 'Booking fees on' in client.get(desk).text
+    assert '£25.00' in client.get('/book/rose').text
+    with m.transaction() as c:
+        c.execute("UPDATE shops SET auto_confirm=1 WHERE id='rose'")
+        c.execute("INSERT INTO types(id,shop_id,name,duration) VALUES('free','rose','Free fitting',60)")
+        shop=c.execute("SELECT * FROM shops WHERE id='rose'").fetchone()
+        day=next(dt for n in range(2,15) if m.slots(c,shop,'type',dt:=(pm.today()+timedelta(days=n)).isoformat()))
+        tm=m.slots(c,shop,'type',day)[0]
+        ticket=pm.quote(pm.policy(c,'rose'),'type')
+    def book(kind,customer,**kw):
+        with TestClient(m.app,follow_redirects=False) as guest:
+            return guest.post('/book/rose',data=dict(name='Test Bride',email=customer+'@example.org',phone='0123456789',privacy='on',
+                        csrf=m.public_token('/book/rose'),type_id=kind,date=day,time=tm,**kw))
+    assert book('type','two').status_code==400
+    assert book('type','two',quote_type=ticket,accept_fee='yes').status_code==303
+    with m.connect() as c:
+        f=c.execute(pm.VISITS).fetchone()
+        assert f['paid']==0 and f['amount']==2500 and f['status']=='requested'
+    cash=dict(kind='visit',target=f['visit'],revision=0,method='Cash',value='25',action='payment',confirm='yes',receipt='yes')
+    assert post(gate,id=row['id'],revision=6,enable='no',confirm='yes')==400
+    assert post('/shop/rose/appointment-action',id=f['visit'],action='confirmed')==400
+    assert post(desk,**dict(cash,value='26'))==400
+    assert post(desk,**cash)==303 and post(desk,**cash)==409
+    with m.connect() as c:
+        assert c.execute(pm.VISITS).fetchone()['status']=='confirmed'
+        rev=c.execute("SELECT revision FROM bridal_orders WHERE bride_id='two'").fetchone()[0]
+    credit=dict(kind='order',target='two',visit=f['visit'],action='credit',confirm='yes')
+    assert post(desk,**credit,revision=rev)==303
+    assert post(desk,**credit,revision=rev+1)==400
+    due=(pm.today()+timedelta(days=7)).isoformat()
+    plan=dict(kind='order',target='two',action='plan',confirm='yes',due_day=due,revision=rev+1)
+    assert post(desk,**plan,due_amount='10')==400
+    assert post(desk,**plan,due_amount='294')==303
+    with m.transaction() as c:
+        pm.reminders(c)
+        pm.reminders(c)
+        assert c.execute("SELECT count(*) FROM outbox WHERE category='dress-reminder'").fetchone()[0]==1
+    assert post(desk,**dict(cash,kind='order',target='two',value=294,revision=rev+2))==303
+    assert post(desk,**dict(cash,kind='order',target='two',value=10,revision=rev+3,action='refund'))==303
+    assert post(desk,**dict(cash,kind='order',target='two',value=10,revision=rev+4))==303
+    assert post(savepay,operation='free',revision=13)==303
+    assert 'data-terms' not in client.get('/book/rose').text
+    assert book('free','freebride').status_code==303
+    with m.connect() as c:
+        assert c.execute("SELECT status FROM appointments WHERE type_id='free'").fetchone()[0]=='confirmed'
+        assert c.execute('SELECT count(*) FROM booking_fees').fetchone()[0]==1
+        assert not c.execute("SELECT 1 FROM outbox WHERE category='dress-reminder' AND status='queued'").fetchone()
+    # No network or real credentials: exercise card flow and signed Connect callbacks.
+    assert post(pay,step=1,revision=14,action='next',method='online')==303
+    assert post(pay,step=2,revision=15,action='next',fee='all',flat='25')==303
+    assert post(pay,step=5,revision=16,action='finish')==303
+    assert post(savepay,**dict(publish,revision=17))==400
+    with patch.object(checkout,'BASE','https://testserver'), patch.dict(os.environ,IVORY_STRIPE_KEY='sk_test_mock',IVORY_CONNECT_SECRET='whsec_mock',IVORY_CONNECT_ACCOUNTS='{"rose":"acct_Rose"}'):
+        assert post(savepay,**dict(publish,revision=17))==303
+        with m.connect() as c:
+            ticket=pm.quote(pm.policy(c,'rose'),'type')
+            day=(pm.today()+timedelta(days=9)).isoformat()
+            tm=m.slots(c,shop,'type',day)[0]
+        response=book('type','online',accept_fee='yes',quote_type=ticket)
+        assert response.status_code==303 and 'Continue to payment' in client.get(response.headers['location']).text
+        with m.connect() as c:
+            f=c.execute(pm.VISITS+" WHERE f.method='online'").fetchone()
+        link='/pay/'+f['token']
+        assert client.get(link).status_code==200
+        with patch.object(checkout,'create_session',return_value={'id':'cs_mock','url':'https://checkout.stripe.com/example'}) as create_session:
+            for _ in range(2):
+                assert client.post(link,data={'csrf':m.public_token(link)}).status_code==303
+            assert create_session.call_count==1
+        event=dict(type='checkout.session.completed',livemode=False,account='acct_Rose',data={'object':dict(
+            id='cs_mock',client_reference_id=f['visit'],currency='gbp',payment_status='paid',amount_total=2500)})
+        def hook(event,key=b'whsec_mock'):
+            ts=str(m.now())
+            body=json.dumps(event).encode()
+            sig=hmac.new(key,ts.encode()+b'.'+body,hashlib.sha256).hexdigest()
+            return client.post('/stripe/connected',content=body,headers={'stripe-signature':f't={ts},v1={sig}'}).status_code
+        assert hook(event,b'wrong')==400
+        assert hook(dict(event,account='acct_Another'))==400
+        assert hook(event)==hook(event)==200
+        with m.connect() as c:
+            assert c.execute("SELECT count(*) FROM shop_payments WHERE method='Stripe'").fetchone()[0]==1
+            assert c.execute(pm.VISITS+" WHERE f.method='online'").fetchone()['status']=='confirmed'
+    assert post(gate,id=row['id'],revision=6,enable='no',confirm='yes')==303
+    assert client.get(desk).status_code==403 and client.get(pay).status_code==403
+    print('Payment checks passed')
     print('Orders and supplier checks passed')
-    assert post(admin,id=row['id'],revision=5,operation='disable',confirm='yes')==303
+    assert post(admin,id=row['id'],revision=7,operation='disable',confirm='yes')==303
     assert client.get(path).status_code==403
     assert client.get(pay).status_code==403 and client.get(stock).status_code==403
     assert move('Delivery',8,1)==403

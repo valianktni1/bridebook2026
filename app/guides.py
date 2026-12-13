@@ -25,7 +25,8 @@ def state(c, ident):
 
 def progress(c, ident):
     data=state(c,ident)
-    return dict(preview=data.get('preview',False), **{
+    return dict(preview=data.get('preview',False),payments_access=data.get('enabled_payments',False),
+        charging=data.get('published',{}).get('fee','free')!='free',version=data.get('payments',{}).get('revision',0), **{
         k:dict(count=len(d.get('done',[])),step=d.get('step',1),paused=d.get('paused',False))
         for k in ('stock','payments') for d in [data.get(k,{})]})
 
@@ -42,6 +43,8 @@ async def toggle(request:Request):
         guide=state(c,row['id'])
         if data.get('preview') not in ('yes','no'):
             raise HTTPException(400)
+        if guide.get('enabled_payments'):
+            raise ValueError('Manage payment access from Advanced enquiries.')
         guide['preview']=data['preview']=='yes'
         if 'payments' in guide:
             guide['payments']['revision']+=1
@@ -162,6 +165,8 @@ async def save(request:Request,slug:str,module:str):
         put(c,'advanced-guide:'+ident,guide)
         if action=='finish':
             audit(c,request.state.user,'Completed '+module+' guide',shop['id'])
+    if action=='finish' and module=='payments' and guide.get('enabled_payments'):
+        return main.redirect(f'/shop/{slug}/payments?review=1')
     if action in ('pause','later','finish'):
         return main.redirect(f'/shop/{slug}?tab=overview&guide={module}&result={action}')
     return main.redirect(path+('?tested=1' if action=='test' else ''))

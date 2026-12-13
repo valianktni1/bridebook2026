@@ -34,6 +34,20 @@ CREATE TABLE IF NOT EXISTS order_stock_lines(
  shop_id TEXT NOT NULL REFERENCES shops(id),item_id TEXT NOT NULL REFERENCES inventory_items(id),
  units INTEGER NOT NULL CHECK(units BETWEEN 1 AND 999),retail INTEGER NOT NULL,cost INTEGER NOT NULL,
  PRIMARY KEY(bride_id,item_id));
+CREATE TABLE IF NOT EXISTS booking_fees(
+ visit TEXT PRIMARY KEY REFERENCES appointments(id), shop_id TEXT NOT NULL REFERENCES shops(id),
+ amount INTEGER NOT NULL,paid INTEGER NOT NULL DEFAULT 0,credit INTEGER NOT NULL,credited INTEGER NOT NULL DEFAULT 0,
+ terms TEXT NOT NULL,auto INTEGER NOT NULL,token TEXT UNIQUE NOT NULL,method TEXT NOT NULL,
+ session TEXT NOT NULL DEFAULT '',account TEXT NOT NULL DEFAULT '',checkout TEXT NOT NULL DEFAULT '',
+ revision INTEGER NOT NULL DEFAULT 0,CHECK(paid>=0 AND paid<=amount));
+CREATE UNIQUE INDEX IF NOT EXISTS fee_sessions ON booking_fees(session) WHERE session!='';
+CREATE TABLE IF NOT EXISTS shop_payments(
+ id TEXT PRIMARY KEY,shop_id TEXT NOT NULL REFERENCES shops(id),bride TEXT NOT NULL REFERENCES users(id),
+ target TEXT NOT NULL,amount INTEGER NOT NULL,method TEXT NOT NULL,actor TEXT NOT NULL,created INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS payment_history ON shop_payments(shop_id,bride,target);
+CREATE TABLE IF NOT EXISTS dress_dues(
+ shop_id TEXT NOT NULL REFERENCES shops(id),bride TEXT NOT NULL REFERENCES users(id),day TEXT NOT NULL,
+ threshold INTEGER NOT NULL,part INTEGER NOT NULL,PRIMARY KEY(shop_id,bride,day));
 CREATE TABLE IF NOT EXISTS inventory_moves(
  id INTEGER PRIMARY KEY,item_id TEXT NOT NULL REFERENCES inventory_items(id),actor TEXT NOT NULL,
  created INTEGER NOT NULL,action TEXT NOT NULL,previous INTEGER NOT NULL,balance INTEGER NOT NULL,note TEXT NOT NULL);

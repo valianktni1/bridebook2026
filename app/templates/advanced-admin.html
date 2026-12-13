@@ -15,10 +15,15 @@
 {% if key=='stock' or g.preview %}<p>{{ label }} · {{ g[key].count }}/5 steps reviewed
 {% if g[key].count==5 %} · Complete{% elif g[key].paused %} · Paused at step {{ g[key].step }}{% endif %}</p>{% endif %}
 {% endfor %}
+<form method="post" action="/admin/advanced/payments">{{ hidden() }}
+<input type="hidden" name="id" value="{{ row.id }}"><input type="hidden" name="revision" value="{{ row.revision }}">
+<label><input type="checkbox" required name="confirm" value="yes"> Confirm agreed access. Fees start off. Subscription billing stays manual.</label>
+<button name="enable" value="{{ 'no' if g.payments_access else 'yes' }}">{{ 'Disable' if g.payments_access else 'Enable' }} payment tools</button></form>
+{% if not g.payments_access %}
 <form method="post" action="/admin/advanced/preview">{{ hidden() }}
 <input type="hidden" name="id" value="{{ row.id }}"><input type="hidden" name="revision" value="{{ row.revision }}">
 <p>Owner preview only. No checkout, charges or emails. Hiding it keeps the draft.</p>
-<button name="preview" value="{{ 'no' if g.preview else 'yes' }}">{{ 'Hide' if g.preview else 'Show' }} payment preview</button></form>
+<button name="preview" value="{{ 'no' if g.preview else 'yes' }}">{{ 'Hide' if g.preview else 'Show' }} payment preview</button></form>{% endif %}
 {% endif %}
 <p>{{ row.contact }} · {{ row.email }}{% if row.name!=row.account %}<br>Enquiring as {{ row.name }}{% endif %}<br>{{ row.plan }} · Ref {{ row.shop_id }}</p>
 {% if row.renewal %}
