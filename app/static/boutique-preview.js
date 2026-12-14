@@ -79,7 +79,7 @@
     find('.diary-preview h2').textContent = 'Appointments';
     find('.studio-stat.gold span').firstChild.textContent = 'Pending requests';
     find('.overview-grid.bottom .panel').id = 'pending-requests';
-    find('.studio-stat.gold').href = '#pending-requests';
+    find('.studio-stat.gold').href = studioRoot+'?tab=diary&view=agenda&scope=all&status=requested';
     find('.studio-stat').href = studioRoot + '?tab=diary&view=day&date=' + selectedDate;
     const next = find('.next-visit');
     if (next) {
@@ -260,6 +260,9 @@
       e.preventDefault();
       const params = new URLSearchParams({tab:'diary',view:root.dataset.view,date:slot.dataset.date,
         edit:moving,proposed:slot.dataset.time,stylist:slot.dataset.staff||''});
+      for(const key of ['staff','status','room','type','q','scope']){
+        if(url.searchParams.has(key))params.set(key,url.searchParams.get(key));
+      }
       location.assign(studioRoot+'?'+params);
     });
   }

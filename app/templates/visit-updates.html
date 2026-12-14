@@ -1,0 +1,9 @@
+{% if visit.updates_for_team %}
+<section class="panel gold">
+ <h3>New details for this visit</h3>
+ <p>Sent with a repeat request. Check these details with the bride before changing her profile.</p>
+ <dl>{% for label,value in visit.updates_for_team.items() %}
+  <dt>{{ label }}</dt><dd class="preserve">{{ value }}</dd>
+ {% endfor %}</dl>
+</section>
+{% endif %}

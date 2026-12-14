@@ -1,0 +1,58 @@
+/* Shared booking form, trial and staff controls. */
+.booking-page .booking-intro{padding:20px 28px;margin-bottom:14px}
+.booking-intro h1{font-size:42px;margin:0}
+.booking-intro p{margin:6px 0 0}
+.booking-page .booking-stepper{margin:0;border:none;border-radius:0;padding:8px}
+.booking-stepper button,.booking-stepper button:disabled{color:var(--ink);opacity:1;font-size:14px;min-height:44px;flex-direction:row;gap:6px}
+.booking-stepper button:disabled{cursor:default}
+.booking-page .visit-type-option em,.booking-page .visit-type-option small{font-size:14px;line-height:1.35;color:var(--ink)}
+.booking-page .visit-type-options{margin:0 0 18px}
+.booking-page .wizard-note{font-size:14px}
+.booking-page .booking-step{scroll-margin-top:64px}
+.booking-page .review-card dd,.preserve{overflow-wrap:anywhere;white-space:pre-wrap}
+.booking-page .review-card dt{font-size:14px}
+.booking-page a,.person-result a{overflow-wrap:anywhere}
+.visit-alternatives,.person-result{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.visit-alternatives button,.review-edit button{min-height:44px}
+.person-result{justify-content:space-between;border-bottom:1px solid var(--line);padding:14px 0}
+.multi-login,.setup-link{margin-block:14px}
+.multi-login summary,.setup-link summary{cursor:pointer;min-height:44px;padding-block:8px}
+.booking-wizard [hidden],.trial-signup-form [hidden]{display:none!important}
+.booking-wizard :focus-visible,.trial-signup-form :focus-visible{outline:2px solid var(--plum);outline-offset:2px}
+.booking-page .visit-type-option:has(input:focus-visible){outline:2px solid var(--plum);outline-offset:2px}
+.booking-page .booking-step .form-grid>*{min-width:0}
+@media(max-width:850px){
+ .public-main .trial-landing{padding:12px 5px}
+ .trial-landing .two-col{display:flex;flex-direction:column;gap:22px}
+ .trial-landing .trial-signup-form{order:-1;width:100%;padding:18px;margin:0}
+ .trial-landing header{margin-bottom:14px}
+ .trial-landing h1{font-size:34px;margin:12px 0}
+ .trial-landing .trial-lead{font-size:17px;margin:6px 0}
+ .trial-signup-form h2{font-size:28px}
+ .trial-signup-form .trial-signup-progress{margin-bottom:16px;flex-wrap:wrap;gap:5px}
+ .trial-signup-form .trial-signup-progress span{padding:6px 9px}
+ .trial-signup-actions{flex-wrap:wrap}
+ .trial-signup-actions button{padding:12px}
+}
+@media(max-width:760px){
+ .booking-page .booking-brand{padding:6px 5px 12px}
+ .booking-page .booking-intro{padding:10px 14px;margin-bottom:10px}
+ .booking-page .booking-intro h1{font-size:28px}
+ .booking-page .booking-stepper{gap:2px;padding:5px}
+ .booking-stepper button,.booking-stepper button:disabled{font-size:12px;line-height:1.25;padding:3px;gap:4px;white-space:normal}
+ .booking-stepper button>span{flex:none;width:20px;height:20px}
+ .booking-page .booking-step{padding:16px 14px}
+ .booking-page .visit-type-options{grid-template-columns:minmax(0,1fr);gap:8px}
+ .booking-page .visit-type-option{padding:12px;display:grid;grid-template-columns:20px minmax(0,1fr);gap:2px 9px;overflow-wrap:anywhere}
+ .booking-page .visit-type-option strong{font-size:16px}
+ .booking-page .visit-type-option input{grid-row:1/4}
+ .booking-page .booking-step h2:not(.sr-only){font-size:30px}
+ .booking-page .wizard-actions{padding:14px;flex-wrap:wrap;justify-content:space-between}
+ .booking-page .wizard-actions button{min-height:44px;font-size:14px;padding:10px 12px;white-space:normal}
+ .booking-page .wizard-actions [data-next-step]{margin-left:auto}
+ .booking-page .wizard-note:not(:empty){display:block;order:-1;width:100%}
+ .booking-page .review-card{padding:15px}
+ .booking-page .review-card dl{display:grid;grid-template-columns:minmax(74px,34%) minmax(0,1fr);gap:10px}
+ .booking-page .review-card dd{margin:0}
+ .booking-page input,.booking-page select,.booking-page textarea,.trial-signup-form input{font-size:16px}
+}

@@ -12,7 +12,9 @@ def money(value):return f'£{value/100:,.2f}'
 def own_visit(c,shop,ident):
  row=c.execute('''SELECT a.*,b.name AS bride_name,b.email,b.phone,b.wedding,b.notes AS bride_private_notes,t.name AS type_name,t.colour,u.name AS stylist FROM appointments a JOIN users b ON b.id=a.bride_id JOIN users u ON u.id=a.staff_id JOIN types t ON t.id=a.type_id WHERE a.id=? AND a.shop_id=?''',(ident,shop['id'])).fetchone()
  if not row:raise HTTPException(404,'Appointment not found.')
- return dict(row)
+ return {**dict(row),'updates_for_team':visit_updates(c,ident),
+         'started':local_visit(row['date'],row['time'])<=datetime.now(TZ),
+         'correctable':bool(c.execute('SELECT 1 FROM attendance_history WHERE appointment_id=?',(ident,)).fetchone())}
 def workspace(request):
  with connect() as c:
   shop=dict(core.shop_for(request,c));sid=shop['id'];tab=request.query_params.get('tab','overview');selected=request.query_params.get('date',today().isoformat());date.fromisoformat(selected)
@@ -37,7 +39,19 @@ def workspace(request):
   for a in appointments:a['profile']=profiles.get(a['bride_id'],{});a['prep_done']=sum(bool(v) for v in json.loads(a['prep']).values())
   waitlist=[dict(r) for r in c.execute('SELECT w.*,u.name,u.email,u.phone,u.wedding,t.name AS type_name FROM waitlist w JOIN users u ON u.id=w.user_id LEFT JOIN types t ON t.id=w.type_id WHERE w.shop_id=? ORDER BY w.created DESC',(sid,))]
   closures=[dict(r) for r in c.execute('SELECT * FROM closures WHERE shop_id=? ORDER BY date',(sid,))];shop['closures']=closures
-  plan=planning(shop,appointments,team,selected,view,staff,status,room,kind,q)
+  all_dates=request.query_params.get('scope')=='all' and view=='agenda' and tab=='diary'
+  plan=planning(shop,appointments,team,selected,view,staff,status,room,kind,q,all_dates)
+  matches=[b for b in brides if q.casefold() in ' '.join((b['name'],b['email'],b['phone'] or '')).casefold()] if q else []
+  from urllib.parse import urlencode
+  filters={'staff':staff,'status':status,'room':room,'type':kind}
+  if q:filters['q']=q
+  if all_dates:filters['scope']='all'
+  diary_filters=urlencode({k:v for k,v in filters.items() if v!='all' or k in ('scope','q')})
+  if diary_filters:diary_filters='&'+diary_filters
+  readiness=None
+  if tab=='overview' and core.current(request)['role'] in ('owner','admin'):
+   from .readiness import summary
+   readiness=summary(c,c.execute('SELECT * FROM shops WHERE id=?',(sid,)).fetchone())
   favourites=[dict(r) for r in c.execute('SELECT f.user_id,d.* FROM favourites f JOIN dresses d ON d.id=f.dress_id WHERE d.shop_id=?',(sid,))]
   visit=None;visit_dresses=[];wait_matches=[]
   if request.query_params.get('visit'):
@@ -70,7 +84,7 @@ def workspace(request):
   if prefill['bride_id'] and not any(b['id']==prefill['bride_id'] for b in brides):raise HTTPException(404,'Bride not found.')
   smtp_ready=bool(settings(c,'smtp',{}).get('enabled'))
   gown_order=order_for(c,sid,bride_detail['id']) if bride_detail else None
- return core.render(request,'studio.html',workflow=workflow,actions=actions,gown_order=gown_order,order_stages=ORDER_STAGES,shop=shop,tab=tab,selected=selected,view=plan['view'],plan=plan,appointments=appointments,brides=brides,bride_detail=bride_detail,team=team,types=types,dresses=dresses,favourites=favourites,waitlist=waitlist,closures=closures,hours=json.loads(shop['hours']),invoices=invoices,messages=messages,activity=activity,stats=stats,today_apps=today_apps,next_visit=next_visit,week_counts=week_counts,visit=visit,visit_dresses=visit_dresses,wait_matches=wait_matches,editing=chosen,prefill=prefill,statuses=STATUS,sources=SOURCES,journeys=JOURNEYS,prep_labels=PREP,staff_filter=staff,status_filter=status,room_filter=room,type_filter=kind,q=q,today=today().isoformat(),maxdate=(today()+timedelta(days=365)).isoformat(),smtp_ready=smtp_ready,notice=request.query_params.get('notice',''))
+ return core.render(request,'studio.html',matches=matches,all_dates=all_dates,diary_filters=diary_filters,readiness=readiness,workflow=workflow,actions=actions,gown_order=gown_order,order_stages=ORDER_STAGES,shop=shop,tab=tab,selected=selected,view=plan['view'],plan=plan,appointments=appointments,brides=brides,bride_detail=bride_detail,team=team,types=types,dresses=dresses,favourites=favourites,waitlist=waitlist,closures=closures,hours=json.loads(shop['hours']),invoices=invoices,messages=messages,activity=activity,stats=stats,today_apps=today_apps,next_visit=next_visit,week_counts=week_counts,visit=visit,visit_dresses=visit_dresses,wait_matches=wait_matches,editing=chosen,prefill=prefill,statuses=STATUS,sources=SOURCES,journeys=JOURNEYS,prep_labels=PREP,staff_filter=staff,status_filter=status,room_filter=room,type_filter=kind,q=q,today=today().isoformat(),maxdate=(today()+timedelta(days=365)).isoformat(),smtp_ready=smtp_ready,notice=request.query_params.get('notice',''))
 
 async def profile_save(request:Request):
  d=await core.form(request)
@@ -159,6 +173,23 @@ def public_availability(request:Request,slug:str):
   if not shop:raise HTTPException(404,'Boutique not found.')
   type_id=request.query_params.get('type_id','');t=c.execute('SELECT * FROM types WHERE id=? AND shop_id=? AND active=1 AND public=1',(type_id,shop['id'])).fetchone();day=request.query_params.get('date','')
   if not t:return {'times':[],'maxGuests':0}
+  if request.query_params.get('next')=='1':
+   start=max(today(),date.fromisoformat(day)+timedelta(days=1))
+   staff=request.query_params.get('staff_id') or 'any'
+   results=[]
+   # Bound a single search to a fortnight. Stop at the first free time on each day.
+   for offset in range(14):
+    candidate=start+timedelta(days=offset)
+    if candidate>today()+timedelta(days=365):break
+    hours=json.loads(shop['hours'])[candidate.weekday()]
+    if not hours['open']:continue
+    day_key=candidate.isoformat()
+    for i in range(((minute(hours['from'])+14)//15)*15,minute(hours['to'])-t['duration']+1,15):
+     if available(c,shop,type_id,day_key,clock(i),staff):
+      results.append({'date':day_key,'time':clock(i),'limit':guest_limit(t,day_key)})
+      break
+    if len(results)==3:break
+   return {'dates':results,'through':min(start+timedelta(days=13),today()+timedelta(days=365)).isoformat()}
   try:times=slots(c,shop,type_id,day,request.query_params.get('staff_id','any'));limit=guest_limit(t,day)
   except ValueError:times=[];limit=0
  return {'times':times,'maxGuests':limit}

@@ -102,7 +102,7 @@ async def move_visit(request:Request,ident:str):
  with transaction() as c:
   a,s=editable(c,u,ident)
   # Only the date, time and guests are customer editable. Never accept staff notes, status, room or bride IDs.
-  edit_booking(c,s,a,{'date':d.get('date',''),'time':d.get('time',''),'staff_id':'any','guests':d.get('guests',a['guests'])},u)
+  edit_booking(c,s,a,{'date':d.get('date',''),'time':d.get('time',''),'staff_id':'any','room':'any','guests':d.get('guests',a['guests'])},u)
  return core.redirect('/bride?notice=Your+visit+has+been+updated')
 @router.post('/bride/attending')
 async def attending(request:Request):
@@ -116,6 +116,10 @@ async def attending(request:Request):
 async def bride_profile(request:Request):
  d=await core.form(request);u=core.current(request)
  with transaction() as c:
+  if 'phone' in d:
+   phone=text(d['phone'],50)
+   if phone and len(phone)<5:raise ValueError('Check your phone number.')
+   if phone:c.execute("UPDATE users SET phone=? WHERE id=?",(phone,u['id']))
   wedding=future_date(d.get('wedding'));c.execute('UPDATE users SET wedding=? WHERE id=?',(wedding,u['id']))
   save_profile(c,u['id'],u['shop_id'],{k:d[k] for k in ('budget','size','style','comfort','contact_method','source') if k in d});audit(c,u,'Updated own bridal preferences',u['shop_id'])
  return core.redirect('/bride?notice=Your+preferences+have+been+saved#preferences')
@@ -165,8 +169,17 @@ async def accept_offer(request:Request):
   o=c.execute("SELECT o.*,w.user_id,w.guests,w.id AS wait_id FROM waitlist_offers o JOIN waitlist w ON w.id=o.wait_id WHERE o.id=? AND o.shop_id=? AND w.user_id=? AND w.status IN ('waiting','contacted') AND o.status='offered' AND o.expires>?",(d.get('id'),u['shop_id'],u['id'],now())).fetchone()
   if not o:raise ValueError('This invitation has expired or is no longer available.')
   a=c.execute('SELECT * FROM appointments WHERE id=? AND shop_id=?',(o['source_visit'],u['shop_id'])).fetchone();s=c.execute('SELECT * FROM shops WHERE id=?',(u['shop_id'],)).fetchone()
-  ident=create_booking(c,s,{'type_id':a['type_id'],'date':a['date'],'time':a['time'],'guests':o['guests']},bride=u)
+  if not a or a['shop_id']!=s['id'] or a['status']!='cancelled' or not s['active']:
+   raise ValueError('This invitation is no longer available.')
+  key='quote_'+a['type_id']
+  from .payments import policy,quote as fee_quote
+  if d.get(key,'')!=fee_quote(policy(c,s['id']),a['type_id']):
+   raise ValueError('The fee has changed. Reopen My visits to check the latest terms before accepting.')
+  ident=create_booking(c,s,{'type_id':a['type_id'],'date':a['date'],'time':a['time'],'guests':o['guests'],
+                            key:d.get(key,''),'accept_fee':d.get('accept_fee','')},bride=u)
+  charge=c.execute('SELECT * FROM booking_fees WHERE visit=?',(ident,)).fetchone()
   c.execute("UPDATE waitlist_offers SET status='accepted' WHERE id=?",(o['id'],));c.execute("UPDATE waitlist SET status='booked' WHERE id=?",(o['wait_id'],))
+ if charge:return core.booking_receipt(s['slug'],ident,charge)
  return core.redirect('/bride?notice=Your+appointment+request+is+in+the+diary')
 for prefix in ('/shop/{slug}','/admin/shops/{slug}'):
  for path,handler in [('workflow',workflow_settings),('gown-order',order_save),('followup',followup_action),('offer-slot',offer_slot)]:router.add_api_route(prefix+'/'+path,handler,methods=['POST'])

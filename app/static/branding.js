@@ -12,5 +12,34 @@ picker.addEventListener('input',()=>update(picker.value));code.addEventListener(
 let objectURL;form.querySelector('[data-brand-logo]').addEventListener('change',event=>{const file=event.target.files[0];if(!file)return;if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>2*1024*1024){event.target.setCustomValidity('Choose a PNG, JPEG or WebP logo smaller than 2 MB.');event.target.reportValidity();return;}event.target.setCustomValidity('');if(objectURL)URL.revokeObjectURL(objectURL);objectURL=URL.createObjectURL(file);let image=preview.querySelector('img');if(!image){image=document.createElement('img');image.className='boutique-logo';image.alt='Your logo preview';image.width=150;image.height=64;preview.querySelector('header').prepend(image);preview.querySelector('.monogram')?.remove();}image.src=objectURL;});
 update(picker.value);
 })();
-// Prevent a review button from silently discarding unsaved setup choices.
-(() => {const content=document.querySelector('.setup-content');if(!content)return;const dirty=new Set();content.querySelectorAll('form:not(.setup-next form)').forEach(f=>{f.addEventListener('input',()=>dirty.add(f));f.addEventListener('change',()=>dirty.add(f));});content.querySelector('.setup-next form')?.addEventListener('submit',e=>{if(dirty.size){e.preventDefault();const f=[...dirty][0];let message=f.querySelector('[data-unsaved-message]');if(!message){message=document.createElement('p');message.dataset.unsavedMessage='';message.setAttribute('role','alert');message.tabIndex=-1;message.textContent='Please save your changes in this section before continuing.';f.prepend(message);}message.focus();}});})();
+// Track unsaved sections, including when leaving setup via Finish later.
+(() => {
+ const root=document.querySelector('.setup-content');
+ if(!root)return;
+ const dirty=new Set();
+ root.querySelectorAll('form').forEach(form=>{
+  if(form.closest('.setup-next'))return;
+  for(const type of ['change','input'])form.addEventListener(type,()=>dirty.add(form));
+  form.addEventListener('setup-saved',()=>dirty.delete(form));
+ });
+ document.addEventListener('submit',event=>{
+  const form=event.target;
+  const other=[...dirty].find(f=>f!==form);
+  if(!other)return;
+  if(!form.closest('.setup-next')&&dirty.has(form)){
+   if(window.confirm('Saving this section will discard changes in another section. Continue?')){
+    form.dataset.discardOthers='yes';return;
+   }
+  }
+  event.preventDefault();
+  const details=other.closest('details');if(details)details.open=true;
+  let warning=other.querySelector('[data-unsaved-message]');
+  if(!warning){
+   warning=document.createElement('p');warning.dataset.unsavedMessage='';warning.role='alert';warning.tabIndex=-1;
+   warning.textContent='Please save your changes in this section before continuing.';other.prepend(warning);
+  }
+  warning.focus();
+ },true);
+ root.addEventListener('setup-saved',event=>{if(event.target.dataset.discardOthers==='yes')dirty.clear();},true);
+ window.addEventListener('beforeunload',event=>{if(dirty.size){event.preventDefault();event.returnValue=true;}});
+})();

@@ -1,6 +1,6 @@
 # Ivory Bridal · Bridebook 2026
 
-Self-hosted bridal appointments service for Ivory Digital. Current app version: **1.6.0**.
+Self-hosted bridal appointments service for Ivory Digital. Current app version: **1.6.1**.
 
 Read [START-HERE.md](START-HERE.md) for the complete TrueNAS/Dockge installation.
 
@@ -14,17 +14,21 @@ git pull --ff-only origin main &&
 bash scripts/update-truenas.sh
 ```
 
-This builds the image while the old app stays online, keeps the previous image, takes a consistent full private backup, recreates the app and checks that `/health` reports **1.6.0**. It preserves the client dataset, passwords and encrypted SMTP configuration. Existing Dockge YAML/image tag `bridebook2026:1.0.0` stays compatible. No new setup password or dataset is required.
+This builds the image while the old app stays online, keeps the previous image, takes a consistent full private backup, recreates the app and checks that `/health` reports **1.6.1**. It preserves the client dataset, passwords and encrypted SMTP configuration. Existing Dockge YAML/image tag `bridebook2026:1.0.0` stays compatible. No new setup password or dataset is required.
 
 The command uses the supplied `compose.yaml`. If you customised your Dockge settings, pass your actual host Compose file as the script's first argument instead: `bash scripts/update-truenas.sh /absolute/path/to/compose.yaml`. Local source changes stop the update for review. Keep private backups private.
 
 See [FEATURE-COVERAGE.md](FEATURE-COVERAGE.md) for what is included and its boundaries. Existing public demo links are unchanged.
 
+## Appointment review · 1.6.1
+
+The live app now separates new details supplied by returning visitors from saved profiles, checks fees on cancellation invitations and offers an attendance correction for changes recorded from this release onwards. Use the diary search to find a bride across dates. The public booking form includes a review step, a dated receipt and a contact link for cancellation requests.
+
 ## Staff availability and operations
 
 Version 1.3.0 adds individual shifts, weekly days off, lunch breaks, holidays and partial-day absences. Booking availability and the day planner respect them. A conflicting existing visit must be moved first. Platform admin and owner controls prevent disabling a booked stylist or removing the last active owner. Upcoming visits can be handed over atomically to another available stylist, with email notices.
 
-CSV exports include complete bride preferences, preparation and shortlists. System & backups now controls verified daily backups and isolated recovery checks. Defaults: 03:00 UK time, 14 daily copies. The updater verifies a fresh restored copy on the NAS after checking app version 1.6.0.
+CSV exports include complete bride preferences, preparation and shortlists. System & backups now controls verified daily backups and isolated recovery checks. Defaults: 03:00 UK time, 14 daily copies. The updater verifies a fresh restored copy on the NAS after checking app version 1.6.1.
 
 Read [TEST-TOMORROW.md](TEST-TOMORROW.md) for Mark’s test checklist and [RECOVERY.md](RECOVERY.md) for scheduling, verification and disaster recovery.
 
@@ -85,7 +89,7 @@ Owners can request continuation once from My trial & continuation, with an optio
 
 Expiry is checked on every write and inside booking creation, not just by a scheduled task. Expired/paused owners can still sign in, view/export records, change their password and request continuation. Editing and new online booking are paused; existing appointments are not cancelled or deleted. Public visitors see boutique contact information, not a billing message. Records are retained for review/export; the service does not automatically delete trial data. The normal administrative privacy/deletion process remains available through Mark.
 
-Deployment: `git pull --ff-only origin main && bash scripts/update-truenas.sh && bash scripts/publish-sales-demo.sh`. The demo publisher requires local app version 1.6.0 and a working signup page before replacing the same appointmentdemo HTML. WordPress trial calls to action are prepared as draft page 388 and `sales-demo/website-trial-page.json` for original page 253; publish them only after confirming the public signup URL works through the live reverse proxy.
+Historical demo instructions for 1.6.0 only. Keep the separate demo unchanged during the 1.6.1 update. The demo publisher requires local app version 1.6.0 and a working signup page before replacing the same appointmentdemo HTML. WordPress trial calls to action are prepared as draft page 388 and `sales-demo/website-trial-page.json` for original page 253; publish them only after confirming the public signup URL works through the live reverse proxy.
 
 ## Import a boutique's existing collection
 

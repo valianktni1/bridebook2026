@@ -84,7 +84,7 @@ def render(request,template,**context):
   if u['role']=='owner' and context['advanced'] and context['advanced']['stage']=='Inventory enabled':
    from .guides import progress as guide_progress
    with connect() as c:context['guides']=guide_progress(c,context['advanced']['id'])
- return HTMLResponse(env.get_template(template).render(request=request,user=u,csrf=token,base=BASE,version='1.6.0',public_layout=template in ('auth.html','book.html','trial-signup.html','trial-paused.html','email-check.html'),shop_root=root,shop_workspace=template in ('shop.html','studio.html','brief.html','onboarding.html','collection-import.html','readiness.html'),account_url=root+'/account' if u and u['role'] in ('owner','staff') else '/account',logout_url=root+'/logout' if u and u['role'] in ('owner','staff') else '/logout',**context))
+ return HTMLResponse(env.get_template(template).render(request=request,user=u,csrf=token,base=BASE,version='1.6.1',public_layout=template in ('auth.html','book.html','trial-signup.html','trial-paused.html','email-check.html'),shop_root=root,shop_workspace=template in ('shop.html','studio.html','brief.html','onboarding.html','collection-import.html','readiness.html'),account_url=root+'/account' if u and u['role'] in ('owner','staff') else '/account',logout_url=root+'/logout' if u and u['role'] in ('owner','staff') else '/logout',**context))
 def require_admin(request):
  if not current(request) or current(request)['role']!='admin':raise HTTPException(403,'Administrator access is required.')
 def shop_for(request,c,ident=None):
@@ -111,7 +111,7 @@ async def form(request):
    from .trials import writable
    with connect() as c:writable(c,u['shop_id'])
  request.state.return_setup=d.get('return_setup','')
- request.state.return_query={k:text(d.get('return_'+k),100) for k in ('date','view','staff','status','room','type') if d.get('return_'+k)}
+ request.state.return_query={k:text(d.get('return_'+k),100) for k in ('date','view','staff','status','room','type','scope','q') if d.get('return_'+k)}
  return d
 @app.middleware('http')
 async def guard(request,call_next):
@@ -193,7 +193,7 @@ async def http_error(request,exc):
 @app.get('/health')
 def health():
  with connect() as c:c.execute('SELECT 1').fetchone()
- return {'status':'ok','version':'1.6.0'}
+ return {'status':'ok','version':'1.6.1'}
 @app.get('/')
 def index(request:Request):
  with connect() as c:ready=c.execute("SELECT 1 FROM users WHERE role='admin'").fetchone()
@@ -234,7 +234,7 @@ async def login(request:Request):
   # Perform a hash even for an unknown account.
   hashlib.scrypt(d.get('password','')[:200].encode(),salt=b'bridebook-timing',n=16384,r=8,p=1)
   raise HTTPException(401,'The administrator email or password is incorrect.' if admin_login else 'The email, password or shop code is incorrect.')
- if len(matches)>1:raise ValueError('Add your shop code to choose which boutique to open.')
+ if len(matches)>1:raise ValueError('Open “I use more than one boutique” and enter the shop code from your welcome email.')
  u=matches[0];raw=secrets.token_urlsafe(32)
  with transaction() as c:
   c.execute('DELETE FROM sessions WHERE expires<?',(now(),));c.execute('INSERT INTO sessions VALUES(?,?,?,?)',(digest(raw),u['id'],secrets.token_urlsafe(32),now()+7*86400));c.execute('DELETE FROM limits WHERE key=?',('login:'+address,));audit(c,u,'Signed in')
@@ -337,6 +337,7 @@ async def admin_user(request:Request):
   elif action=='reset':queue(c,target['email'],'Choose your Bridebook password',f"Choose your password using this one-use link:\n{invite(c,target)}",target['shop_id'],target['id'])
   elif action=='anonymise':
    if target['role']!='bride':raise ValueError('Only bride accounts can be anonymised here.')
+   c.execute('DELETE FROM visit_updates WHERE appointment_id IN (SELECT id FROM appointments WHERE bride_id=?)',(target['id'],))
    c.execute('DELETE FROM bride_profiles WHERE user_id=?',(target['id'],));c.execute('DELETE FROM visit_favourites WHERE appointment_id IN (SELECT id FROM appointments WHERE bride_id=?)',(target['id'],))
    c.execute("UPDATE users SET name='Removed customer',email=?,phone='',wedding='',notes='',password=NULL,active=0 WHERE id=?",(uid()+'@removed.invalid',target['id']));c.execute("UPDATE appointments SET notes='',staff_notes='' WHERE bride_id=?",(target['id'],));c.execute('DELETE FROM outbox WHERE user_id=?',(target['id'],));c.execute('DELETE FROM waitlist WHERE user_id=?',(target['id'],));c.execute('DELETE FROM favourites WHERE user_id=?',(target['id'],));c.execute('DELETE FROM sessions WHERE user_id=?',(target['id'],));c.execute('DELETE FROM tokens WHERE user_id=?',(target['id'],))
   else:raise ValueError('Choose an account action.')
@@ -475,6 +476,7 @@ def shop_url(request,shop,tab='diary',notice='Saved'):
   if key=='date':
    try:date.fromisoformat(value)
    except ValueError:continue
+  if key=='scope' and value!='all':continue
   if key=='view' and value not in ('week','day','agenda'):continue
   url+='&'+key+'='+quote(value)
  return url
@@ -501,6 +503,14 @@ async def shop_settings(request:Request):
   try:email(d.get('email',''))
   except ValueError as exc:raise FormError(str(exc),'email')
   c.execute('UPDATE shops SET name=?,email=?,phone=?,address=?,rooms=?,buffer=?,hours=? WHERE id=?',(text(d.get('name')),email(d.get('email','')),text(d.get('phone'),50),text(d.get('address'),500),rooms,buffer,json.dumps(hours),shop['id']));audit(c,current(request),'Updated boutique hours and details')
+  if d.get('save_next')=='details' and d.get('return_setup')=='details':
+   if not any(h['open'] for h in hours):raise ValueError('Choose at least one open day before continuing.')
+   from .onboarding import progress
+   state=progress(c,shop)
+   state['done']=list(dict.fromkeys([*state['done'],'details']))
+   state['deferred']=False
+   put(c,'onboarding:'+shop['id'],state)
+   request.state.return_setup='visits'
   if 'website' in d:
    from .collection_import import website,enqueue,invalidate
    previous=settings(c,'collection-site:'+shop['id'],'')
@@ -583,10 +593,13 @@ async def appointment_action(request:Request):
   if action=='reschedule' and row['status'] not in ('requested','confirmed'):raise ValueError('Only an active visit can be moved. Create a new appointment instead.')
   if action=='notes':c.execute('UPDATE appointments SET staff_notes=? WHERE id=?',(text(d.get('staff_notes'),5000),row['id']))
   elif action=='reschedule':edit_booking(c,shop,row,{**d,'type_id':row['type_id'],'guests':row['guests'],'notes':row['notes'],'status':'requested'},current(request))
+  elif action=='correct-attendance':
+   correct_attendance(c,shop,row,d.get('notify')=='on')
   elif action in ('confirmed','attended','cancelled','no-show'):
    if row['status'] not in ('requested','confirmed'):raise ValueError('This appointment has already been completed or cancelled. Create a new visit if needed.')
    from .payments import check_visit
    check_visit(c,row['id'],action,row['type_id'])
+   if action in ('attended','no-show'):record_attendance(c,row,action)
    c.execute('UPDATE appointments SET status=?,updated=?,revision=revision+1 WHERE id=?',(action,now(),row['id']))
    if action in ('cancelled','attended','no-show'):c.execute("UPDATE outbox SET status='cancelled' WHERE appointment_id=? AND status='queued'",(row['id'],))
    if action in ('confirmed','cancelled'):queue(c,bride['email'],f'Bridal appointment {action}',f"Your visit on {row['date']} at {row['time']} UK time is {action}.\n\nYour boutique: {shop['name']} · {shop['email']}\nYour account: {BASE}/login",shop['id'],bride['id'],appointment=row['id'])
@@ -676,9 +689,19 @@ async def public_submit(request:Request,slug:str):
   if not shop:raise HTTPException(404,'Boutique not found.')
   visit=create_booking(c,shop,d)
   charge=c.execute('SELECT * FROM booking_fees WHERE visit=?',(visit,)).fetchone()
- if charge and charge['method']!='offline':
-  return redirect('/book/'+slug+'/thanks?checkout='+charge['token'])
- return redirect('/book/'+slug+'/thanks'+('?fee=1' if charge else ''))
+ return booking_receipt(slug,visit,charge)
+
+def booking_receipt(slug,visit,charge):
+ path='/book/'+slug+'/thanks'
+ if charge and charge['method']!='offline':return redirect(path+'?checkout='+charge['token'])
+ proof=public_token('receipt:'+slug+':'+visit)
+ return redirect(path+'?visit='+visit+'&proof='+quote(proof))
+
+def receipt_details(c,shop,visit):
+ row=c.execute('SELECT a.date,a.time,a.duration,a.guests,a.status,t.name AS visit_type,u.name AS stylist FROM appointments a JOIN types t ON a.type_id=t.id LEFT JOIN users u ON u.id=a.staff_id AND u.shop_id=a.shop_id WHERE a.id=? AND a.shop_id=?',(visit,shop['id'])).fetchone()
+ if not row:raise HTTPException(404)
+ return {**dict(row),'finish':clock(minute(row['time'])+row['duration'])}
+
 @app.get('/book/{slug}/thanks')
 def booking_thanks(request:Request,slug:str):
  with connect() as c:shop=c.execute('SELECT * FROM shops WHERE slug=? AND active=1',(slug,)).fetchone()
@@ -688,7 +711,17 @@ def booking_thanks(request:Request,slug:str):
   with connect() as c:
    charge=c.execute("SELECT * FROM booking_fees WHERE shop_id=? AND token=? AND method!='offline'",(shop['id'],token)).fetchone()
   if not charge:raise HTTPException(404)
-  return render(request,'book.html',success=True,shop=shop,fee_pending=True,payment_link='/pay/'+charge['token'],due=charge['amount'])
+  with connect() as c:receipt=receipt_details(c,shop,charge['visit'])
+  pending=charge['paid']<charge['amount'] and receipt['status']=='requested'
+  return render(request,'book.html',success=True,shop=shop,receipt=receipt,fee_pending=pending,payment_link='/pay/'+charge['token'] if pending else '',due=charge['amount']-charge['paid'])
+ visit=request.query_params.get('visit','')
+ if visit:
+  if not valid_token(request.query_params.get('proof',''),'receipt:'+slug+':'+visit):
+   raise ValueError('This receipt has expired. Check your email or sign in to see your visit.')
+  with connect() as c:
+   receipt=receipt_details(c,shop,visit)
+   pending=c.execute('SELECT 1 FROM booking_fees WHERE visit=? AND paid<amount',(visit,)).fetchone()
+  return render(request,'book.html',success=True,shop=shop,receipt=receipt,fee_pending=bool(pending and receipt['status']=='requested'))
  return render(request,'book.html',success=True,shop=shop,fee_pending=request.query_params.get('fee')=='1')
 @app.get('/bride')
 def bride_page(request:Request):
@@ -697,7 +730,10 @@ def bride_page(request:Request):
   shop=shop_for(request,c);apps=c.execute('SELECT a.*,t.name AS type_name FROM appointments a JOIN types t ON t.id=a.type_id WHERE a.bride_id=? ORDER BY a.date DESC,a.time',(u['id'],)).fetchall();dresses=c.execute('SELECT * FROM dresses WHERE shop_id=? AND active=1',(u['shop_id'],)).fetchall();favourites={r[0] for r in c.execute('SELECT dress_id FROM favourites WHERE user_id=?',(u['id'],))};wait=c.execute("SELECT * FROM waitlist WHERE user_id=? AND status IN ('waiting','contacted')",(u['id'],)).fetchone()
   from .journey import profile,preferences,order_for,gown_info
   prefs=preferences(c,shop['id']);p=profile(c,u['id']);gown_order=order_for(c,shop['id'],u['id'])
-  offers=c.execute("SELECT o.*,a.date,a.time,t.name AS type_name FROM waitlist_offers o JOIN waitlist w ON w.id=o.wait_id JOIN appointments a ON a.id=o.source_visit JOIN types t ON t.id=a.type_id WHERE o.shop_id=? AND w.user_id=? AND o.status='offered' AND o.expires>?",(shop['id'],u['id'],now())).fetchall()
+  from .payments import policy,fee,quote as fee_quote
+  rules=policy(c,shop['id'])
+  offers=c.execute("SELECT o.*,a.date,a.time,a.type_id,w.guests,t.name AS type_name FROM waitlist_offers o JOIN waitlist w ON w.id=o.wait_id JOIN appointments a ON a.id=o.source_visit JOIN types t ON t.id=a.type_id WHERE o.shop_id=? AND w.user_id=? AND w.status IN ('waiting','contacted') AND a.status='cancelled' AND o.status='offered' AND o.expires>?",(shop['id'],u['id'],now())).fetchall()
+  offers=[{**dict(o),'amount':fee(rules,o['type_id']),'quote':fee_quote(rules,o['type_id']),'terms':rules.get('terms',''),'credit':rules.get('credit')} for o in offers]
   apps=[{**dict(a),'can_change':a['status'] in ('requested','confirmed') and local_visit(a['date'],a['time']).timestamp()-now()>=prefs['change_hours']*3600} for a in apps]
   dresses=[gown_info(d) for d in dresses]
  return render(request,'bride.html',shop=shop,appointments=apps,dresses=dresses,favourites=favourites,wait=wait,profile=p,workflow=prefs,gown_order=gown_order,offers=offers,today=today().isoformat(),notice=request.query_params.get('notice',''))

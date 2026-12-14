@@ -59,6 +59,52 @@ def booking_values(c,shop,d,exclude='',bride_id=None):
   if any(minute(d['time'])<minute(a['time'])+a['duration'] and minute(d['time'])+t['duration']>minute(a['time']) for a in existing):raise ValueError('There is already a visit for this bride around that time. Open the existing appointment to move it.')
  sid,room=choices[0];return t,sid,room,g
 
+def visit_updates(c,visit_id):
+ row=c.execute('SELECT details FROM visit_updates WHERE appointment_id=?',(visit_id,)).fetchone()
+ return json.loads(row[0]) if row else {}
+
+def keep_visit_updates(c,bride,visit_id,d):
+ # Never mutate an existing profile on the strength of a public email address.
+ from .profiles import profile
+ saved={**dict(bride),**profile(c,bride['id'])}
+ fields={'name':('Name',200),'phone':('Phone',50),'wedding':('Wedding date',10),
+         'budget':('Budget',200),'size':('Size',100),'style':('Style',1000),
+         'comfort':('Comfort or access',1000),'contact_method':('Contact preference',20),
+         'source':('Referral',100)}
+ changes={}
+ for key,(label,limit) in fields.items():
+  value=text(d.get(key),limit)
+  if value and value!=str(saved.get(key) or '').strip():
+   changes[label]=value
+ if changes:
+  c.execute('INSERT INTO visit_updates VALUES(?,?)',(visit_id,json.dumps(changes)))
+
+def record_attendance(c,row,action):
+ if local_visit(row['date'],row['time'])>datetime.now(TZ):
+  raise ValueError('Record attendance only once the appointment has started.')
+ c.execute('INSERT OR REPLACE INTO attendance_history VALUES(?,?)',(row['id'],row['status']))
+
+def correct_attendance(c,shop,row,notify):
+ from .payments import check_visit
+ old=c.execute('SELECT previous FROM attendance_history WHERE appointment_id=?',(row['id'],)).fetchone()
+ if not old or row['status'] not in ('attended','no-show'):
+  raise ValueError('There is no attendance change to reverse for this visit.')
+ # Attendance is historical. Check clashes even for dates that can no longer be booked.
+ start=minute(row['time'])
+ for other in c.execute("SELECT * FROM appointments WHERE shop_id=? AND date=? AND id<>? AND status IN ('requested','confirmed','attended')",(shop['id'],row['date'],row['id'])):
+  same=(row['exclusive'] or other['exclusive'] or row['room']==other['room'] or
+        row['staff_id']==other['staff_id'] or row['bride_id']==other['bride_id'])
+  if same and start<minute(other['time'])+other['duration']+shop['buffer'] and minute(other['time'])<start+row['duration']+shop['buffer']:
+   raise ValueError('Another appointment now overlaps. Review the diary before correcting attendance.')
+ check_visit(c,row['id'],old['previous'],row['type_id'])
+ c.execute('UPDATE appointments SET status=?,updated=?,revision=revision+1 WHERE id=?',(old['previous'],now(),row['id']))
+ c.execute('DELETE FROM attendance_history WHERE appointment_id=?',(row['id'],))
+ if notify:
+  bride=c.execute('SELECT email FROM users WHERE id=?',(row['bride_id'],)).fetchone()
+  queue(c,bride['email'],'Appointment record corrected',
+        f"Your visit on {row['date']} at {row['time']} UK time is marked as {old['previous']}. Please contact {shop['email']} with any questions.",
+        shop['id'],row['bride_id'],appointment=row['id'])
+
 def create_booking(c,shop,d,bride=None,actor=None):
  from .trials import writable
  writable(c,shop['id'])
@@ -86,6 +132,8 @@ def create_booking(c,shop,d,bride=None,actor=None):
  c.execute('INSERT INTO appointments(id,shop_id,bride_id,staff_id,type_id,date,time,duration,room,guests,status,notes,created,exclusive,updated) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',(ident,shop['id'],bride['id'],sid,t['id'],d['date'],d['time'],t['duration'],room,g,status,text(d.get('notes'),2000),now(),int(exclusive_visit(shop,t,d['date'])),now()))
  dresses=checked_dresses(c,shop['id'],d.get('dress_ids',[]));c.executemany('INSERT INTO visit_favourites VALUES(?,?)',[(ident,x) for x in dresses])
  # Unverified requests never overwrite an existing customer's profile or global favourites.
+ if not new_bride and actor is None and 'email' in d:
+  keep_visit_updates(c,bride,ident,d)
  if new_bride:
   save_profile(c,bride['id'],shop['id'],{k:d[k] for k in ('budget','size','style','source','contact_method','phone_type','address1','address2','city','county','postcode','comfort','sms_opt_in') if k in d});c.executemany('INSERT OR IGNORE INTO favourites VALUES(?,?)',[(bride['id'],x) for x in dresses])
  if actor and d.get('wait_id'):
