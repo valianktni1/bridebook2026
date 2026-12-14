@@ -144,8 +144,12 @@ async def guard(request,call_next):
     if not (u['role']=='admin' or owner_shop and owner_shop['active']):continue
     if shop_portal and (u['role'] not in ('owner','staff') or u['shop_id']!=request.state.portal_shop['id']):continue
     valid.append((dict(u),dict(session),name))
+   if path=='/shop' and request.query_params.get('landing')=='1':
+    valid=[entry for entry in valid if entry[0]['role'] in ('owner','staff') and entry[2]=='bb_shop_'+entry[0]['shop_id']]
    if len(valid)==1:request.state.user,request.state.session,request.state.cookie_name=valid[0]
   u=current(request)
+  if path=='/shop' and request.method=='GET' and request.query_params.get('landing')=='1':
+   return JSONResponse({'resume':bool(u and u['role'] in ('owner','staff'))},headers={'Cache-Control':'no-store'})
   if shop_portal:
    tail='/'.join(parts[2:])
    if not u and tail not in ('','forgot'):
@@ -193,7 +197,9 @@ def health():
 @app.get('/')
 def index(request:Request):
  with connect() as c:ready=c.execute("SELECT 1 FROM users WHERE role='admin'").fetchone()
- return redirect(home(current(request)) if current(request) else '/login' if ready else '/setup')
+ if current(request):return redirect(home(current(request)))
+ if not ready:return redirect('/setup')
+ return HTMLResponse(env.get_template('landing.html').render())
 @app.get('/setup')
 def setup_page(request:Request):
  with connect() as c:ready=c.execute("SELECT 1 FROM users WHERE role='admin'").fetchone()
