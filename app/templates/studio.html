@@ -23,12 +23,14 @@
 {% if order_alerts %}<section class="panel"><h2>Orders to check</h2><div class="order-alerts">{% for label,count in order_alerts.items() %}<a href="{{ shop_root }}/orders?filter={{ label|urlencode }}">{{ label }} · {{ count }}</a>{% endfor %}</div></section>{% endif %}
 {% include 'daily-actions.html' %}
 <details class="panel everyday-guide" style="margin:0 0 1rem;padding:1rem">
-  <summary style="cursor:pointer;min-height:44px;line-height:1.5"><strong>Watch your everyday guide</strong> · 2 min 42 sec<br><small>Appointments, visit preparation and follow-ups</small></summary>
+  <summary style="cursor:pointer;min-height:44px;line-height:1.5"><strong>Watch your everyday guide or explore Advanced</strong><br><small>Appointments and follow-ups · Stock, orders and payments</small></summary>
   <video controls playsinline preload="none" aria-label="Ivory Bridal everyday guide" poster="/static/everyday/cover.jpg" style="width:100%;max-width:960px;display:block;margin:1rem auto 0;aspect-ratio:16/9;border-radius:12px;background:#382432">
     <source src="/static/everyday/guide.mp4" type="video/mp4">
     <track kind="captions" src="/static/everyday/en.vtt" srclang="en" label="English">
   </video>
   <p><a href="/static/everyday/guide.mp4" target="_blank" rel="noopener">Open video in a new tab</a></p>
+  <p><a href="https://youtu.be/btltB9QFMHw" target="_blank" rel="noopener noreferrer">Watch the everyday guide on YouTube ↗</a></p>
+  <p><strong>Advanced · optional paid upgrade</strong><br>Stock, dress orders and payments<br><a href="https://youtu.be/j_hTULpMsgA" target="_blank" rel="noopener noreferrer">Watch Advanced on YouTube ↗</a> · 2 min 24 sec</p>
 </details>
 <script src="/static/everyday/player.js" defer></script>
 <div class="studio-stats">{% for label,value,colour,symbol,link,sub in [('Appointments today' if selected==today else 'Visits on selected date',stats.today,'rose','calendar','diary','Every visit, in one place'),('Awaiting your hello',stats.pending,'gold','mail','diary','Requests ready to review'),('On the cancellation list',stats.waiting,'lilac','clock','waitlist','Brides hoping for a space'),('She said yes',stats.yes,'sage','heart','brides','A moment worth celebrating')] %}<a href="{{ shop_root }}?tab={{ link }}" class="studio-stat {{ colour }}"><span>{{ label }}{{ icon(symbol) }}</span><strong>{{ value }}</strong><small>{{ sub }}</small></a>{% endfor %}</div>
