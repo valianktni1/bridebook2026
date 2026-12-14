@@ -84,7 +84,7 @@ function navigate(route,back=false,msg=''){
  }
  const state={route,key,tab,selected,uk,week,step,q,hash:u.hash,changes,visits:db.visits,names:db.names,staff:db.staff,types:db.types,steps:db.steps,photos:bundle.photos};
  const script='('+bundle.client+')('+serial(state)+')';
- const html='<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; connect-src \'none\'; form-action \'none\'; frame-src \'none\'; style-src \'unsafe-inline\'; script-src \'unsafe-inline\'; img-src data: blob:; font-src data:"><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+bundle.css+(body.includes('data-studio-root')&&!changes.classic?bundle.previewCSS:'')+'</style></head>'+body.replace('</body>',()=>bundle.icons+'<script>'+script.replaceAll('</script','<\\/script')+'<\/script></body></html>');
+ const html='<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; connect-src \'none\'; form-action \'none\'; frame-src \'none\'; style-src \'unsafe-inline\'; script-src \'unsafe-inline\'; img-src data: blob:; font-src data:"><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+bundle.css+(body.includes('data-studio-root')&&!changes.classic?bundle.previewCSS:'')+'</style></head>'+body.replace('<\/body>',()=>bundle.icons+'<script>'+script.replaceAll('</script','<\\/script')+'<\/script><\/body><\/html>');
  frame=document.createElement('iframe');frame.title='Willow Bridal · Demo';frame.setAttribute('sandbox','allow-scripts allow-modals allow-forms');frame.srcdoc=html;stage.replaceChildren(frame);
  notify(msg);
 }

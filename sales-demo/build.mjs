@@ -20,5 +20,8 @@ const bundle={css,icons,previewCSS:src('boutique-preview.css'),client,photos,dat
 if(!screens.pages.book.includes('data-booking-flow')||!screens.pages.overview0.includes('v'+bundle.version)||Object.keys(screens.pages).length<125)throw Error('Incomplete demo render');
 if(/localStorage|sessionStorage|indexedDB|document\.cookie|fetch\(['"]https?:/.test(client))throw Error('Unexpected external action or storage');
 const html=read('shell.html').replace('/*BUNDLE*/',()=>JSON.stringify(bundle).replaceAll('<','\\u003c'));
+// The demo host adds its own scripts at the first literal closing body tag.
+if((html.match(/<\/body\s*>/gi)||[]).length!==1||!html.endsWith('</body></html>'))
+ throw Error('Demo would be corrupted by the host script insertion');
 fs.writeFileSync('index.html',html);
 console.log('Built',Buffer.byteLength(html),'bytes from',Object.keys(screens.pages).length,'live templates and states');

@@ -6,6 +6,9 @@ const chunks=[];let size=0;
 for await(const b of process.stdin){size+=b.length;if(size>50*1024*1024)throw Error('Demo exceeds the file limit.');chunks.push(b);}
 const text=Buffer.concat(chunks).toString('utf8');
 if(!text.startsWith('<!doctype html>')||!text.includes('https://bridebook.ivorydigital.uk/signup')||!text.includes('mailto:sales@ivorydigital.uk')||!text.endsWith('</html>')||size<100000)throw Error('The supplied demo did not pass validation. Existing page was not changed.');
+// The hosting service injects its scripts at the first body close, even inside JS strings.
+if((text.match(/<\/body\s*>/gi)||[]).length!==1||!text.endsWith('</body></html>'))
+ throw Error('The demo is incompatible with the hosting script injection. Existing page was not changed.');
 // The release includes the production styles. Publish exactly the reviewed bytes.
 const html = Buffer.from(text,'utf8');
 const data=await fs.realpath(path.resolve(process.env.DATA_DIR||'./data'));

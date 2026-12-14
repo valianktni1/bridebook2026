@@ -19,6 +19,10 @@ def test_demo_replacement_keeps_private_backup_and_existing_metadata(tmp_path):
  assert demo.joinpath('.demo.json').read_bytes()==metadata
  assert config.joinpath('analytics.json').read_bytes()==stats
  assert run(html).returncode==0 and len(list((config/'demo-revisions/appointmentdemo').glob('*/index.html')))==1
+ # The host replaces the first body close, including one in an inline script.
+ broken=html.replace(b'<body>', b'<body><script>const end="</body>"</script>')
+ assert run(broken).returncode!=0
+ assert demo.joinpath('index.html').read_bytes()==html
  assert run(b'bad upload').returncode!=0 and demo.joinpath('index.html').read_bytes()==html
 
 @pytest.mark.skipif(not shutil.which('node'),reason='Node is used in the separate leadwebsites container')
@@ -49,6 +53,11 @@ sys.exit('Unsupported Docker operation: '+repr(args[:6]))
  assert marker and end and b'#stage' in css and b'<' not in css
  source=(root/'sales-demo/index.html').read_bytes()
  assert published==source
+ assert source.lower().count(b'</body>')==1
+ injected=source.replace(b'</body>', b'<script src="/bridal-walkthrough/watch.js?v=1"></script></body>',1)
+ code=injected.split(b'<script>',1)[1].split(b'</script>',1)[0]
+ result=subprocess.run(['node','--check','-'],input=code,capture_output=True)
+ assert result.returncode==0,result.stderr
  assert b'sfzcY-zxz0k' in source and b'www.youtube-nocookie.com/embed/' in source
  assert b"form-action 'none'" in source and b"connect-src 'none'" in source
  assert all(name not in source for name in (b'localStorage',b'sessionStorage',b'indexedDB',b'document.cookie'))
