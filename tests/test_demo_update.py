@@ -46,8 +46,11 @@ sys.exit('Unsupported Docker operation: '+repr(args[:6]))
  published=(demo/'index.html').read_bytes()
  before,marker,rest=published.partition(b'<style id="boutique-studio-theme">')
  css,end,after=rest.partition(b'</style>')
- assert marker and end and b'.app .sidebar' in css and b'<' not in css
+ assert marker and end and b'#stage' in css and b'<' not in css
  source=(root/'sales-demo/index.html').read_bytes()
- assert published==source if marker in source else before+after==source
+ assert published==source
+ assert b'sfzcY-zxz0k' in source and b'www.youtube-nocookie.com/embed/' in source
+ assert b"form-action 'none'" in source and b"connect-src 'none'" in source
+ assert all(name not in source for name in (b'localStorage',b'sessionStorage',b'indexedDB',b'document.cookie'))
  backups=list((config/'demo-revisions/appointmentdemo').glob('*/index.html'))
  assert len(backups)==1 and backups[0].read_bytes()==original

@@ -1,0 +1,110 @@
+<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="strict-origin-when-cross-origin"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; img-src data: blob:; frame-src 'self' about: https://www.youtube-nocookie.com; form-action 'none'; base-uri 'none'; connect-src 'none'">
+<meta name="author" content="Ivory Digital"><title>Ivory Bridal · Interactive boutique demo</title>
+<style id="boutique-studio-theme">
+*{box-sizing:border-box}body{display:flex;flex-direction:column;background:#faf6f7;color:#402b3b;font:14px system-ui,sans-serif;margin:0;height:100vh;height:100dvh}
+header,nav,.tools{display:flex;align-items:center;gap:8px}header{flex:none;justify-content:space-between;padding:7px 16px;background:#fffdfb;border-bottom:1px solid #e5d6df;flex-wrap:wrap}
+b{font-weight:650}header small{color:#675461;margin-left:8px}header button,header a,dialog a,dialog button{font:600 13px system-ui;border:0;color:inherit;background:none;text-decoration:none;cursor:pointer;padding:9px 12px;border-radius:8px;white-space:nowrap}nav{gap:2px;background:#f2e9ee;border-radius:10px;padding:3px}
+[aria-pressed=true],header a{background:#563b50;color:white}button:hover,a:hover{outline:1px solid #986987}button:focus-visible,a:focus-visible{outline:3px solid #bd8c55;outline-offset:1px}
+#stage{flex:1;display:flex;min-height:0}iframe{width:100%;border:0}#stage iframe{flex:1;height:100%}#loading{margin:auto;text-align:center;padding:2rem}
+dialog{width:min(850px,96vw);border:0;border-radius:16px;padding:16px;background:#fffdfb;color:#402b3b}dialog::backdrop{background:#20131edb}dialog iframe{aspect-ratio:16/9;background:#211522;display:block}dialog footer{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap}dialog h2{font:30px Georgia;margin:5px 0 16px}dialog button{float:right}dialog a{text-decoration:underline}
+#toast{position:fixed;bottom:85px;left:50%;transform:translateX(-50%);background:#392433;color:white;padding:13px 19px;border-radius:12px;box-shadow:0 6px 18px #0002;pointer-events:none;max-width:95%;width:max-content;z-index:3}#toast:empty{display:none}
+@media(max-width:1100px){header small{display:none}header,nav,.tools{gap:2px}header button,header a{padding:9px 8px}}
+@media(max-width:825px){header{padding:4px 9px;gap:4px}header b{font-size:12px}header button,header a{font-size:12px;padding:8px 7px}nav{order:3;flex:1 0 100%}nav button{flex:1}header a{padding:7px 9px}header .wide{display:none}}
+@media(max-width:365px){header button,header a{font-size:11px;padding:8px 4px}header b{font-size:11px}}
+</style></head>
+<body>
+<header><div><b>Interactive demo</b><small>Sample data only · Nothing is saved</small></div>
+<nav aria-label="Demo views"><button data-page="/shop/willow">Boutique</button><button data-page="/book/willow">Book a visit</button><button data-page="/bride">Bride’s area</button></nav>
+<div class="tools"><button id="guide">▶ Getting started</button><button id="reset">Reset</button><a href="https://bridebook.ivorydigital.uk/signup" target="_blank" rel="noopener noreferrer" title="Leave the demo to start a real 30-day trial">Free trial ↗</a></div></header>
+<div id="stage"><div id="loading">Opening Willow Bridal…<noscript>Enable JavaScript to try the interactive demo.</noscript></div></div>
+<div id="toast" role="status"></div>
+<dialog id="film"><button id="close">Close ×</button><h2>Getting started</h2><div id="player"></div><footer><a id="watch" href="https://youtu.be/sfzcY-zxz0k" target="_blank" rel="noopener noreferrer">Watch on YouTube ↗</a><a href="mailto:sales@ivorydigital.uk">Contact Ivory Digital ↗</a></footer></dialog>
+<script>
+'use strict';
+const bundle=/*BUNDLE*/;
+const $=s=>document.querySelector(s),stage=$('#stage'),film=$('#film');
+let db,frame,changes={},timer,current='',stack=[];
+function notify(msg){clearTimeout(timer);$('#toast').textContent=msg||'';timer=setTimeout(()=>$('#toast').textContent='',4100)}
+const videos={'sfzcY-zxz0k':'Getting started','btltB9QFMHw':'Everyday appointments','j_hTULpMsgA':'Advanced features'};
+function watch(id){
+ if(!Object.hasOwn(videos,id))return;
+ $('#watch').href='https://youtu.be/'+id;$('#film h2').textContent=videos[id];
+ const f=document.createElement('iframe');f.title=videos[id];f.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';f.allowFullscreen=true;
+ f.referrerPolicy='strict-origin-when-cross-origin';
+ if(location.protocol==='file:'){
+   const note=document.createElement('p');note.textContent='YouTube needs a web address for embedded playback. Open the video below to watch from this downloaded copy.';
+   $('#player').replaceChildren(note);film.showModal();return;
+ }
+ f.src='https://www.youtube-nocookie.com/embed/'+id+'?autoplay=1&rel=0&playsinline=1';
+ $('#player').replaceChildren(f);film.showModal();
+}
+$('#guide').onclick=()=>watch('sfzcY-zxz0k');$('#close').onclick=()=>film.close();film.onclose=()=>$('#player').replaceChildren();
+const pad=n=>String(n).padStart(2,'0'),stamp=d=>d.toISOString().slice(0,10),date=d=>new Date(d+'T12:00:00Z');
+const uk=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',day:'2-digit',month:'2-digit',year:'numeric'}).format(new Date()).split('/').reverse().join('-');
+const dow=(date(uk).getUTCDay()+6)%7,plus=(d,n)=>stamp(new Date(+date(d)+n*86400000));
+const week=plus(uk,-dow),day=n=>plus(week,n),offset=d=>Math.round((date(d)-date(week))/86400000);
+const pretty=d=>date(d).toLocaleString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}).replace(',','');
+function serial(v){return JSON.stringify(v).replaceAll('<','\\u003c')}
+function navigate(route,back=false,msg=''){
+ if(!db)return;
+ if(!back&&current&&current!==route)stack.push(current);
+ if(stack.length>64)stack.shift();
+ current=route;
+ const u=new URL(route,'https://demo.invalid'),q=Object.fromEntries(u.searchParams),path=u.pathname;
+ const name=path.split('/').pop(),tab=q.tab||'overview',scope=path.startsWith('/bride')||path==='/login'?'bride':path.startsWith('/book/')?'book':'shop';
+ for(const el of document.querySelectorAll('[data-page]'))el.setAttribute('aria-pressed',String(el.dataset.page.startsWith('/'+scope)));
+ let selected=q.date||uk,n=offset(selected);
+ if(!Number.isFinite(n)||n< -7||n>20){n=dow;selected=uk;if(q.date)msg='The sample diary covers four weeks. Showing this week.'}
+ let key=tab,detail='',step=db.steps.includes(q.step)?q.step:'brand';
+ if(name==='account')key='account';
+ else if(path.includes('/onboarding'))key='setup'+step;
+ else if(path.includes('/readiness'))key='readiness';
+ else if(path.includes('/brief'))key='brief'+path.split('/').at(-2);
+ else if(path.includes('/move/'))key='move';
+ else if(scope==='bride')key='customer';
+ else if(scope==='book')key=name==='thanks'?'thanks':'book';
+ else if(tab==='overview')key='overview'+((n%7)+7)%7;
+ else if(tab==='diary'){
+  const view=['agenda','week','day'].includes(q.view)?q.view:'week';
+  key=(q.q||q.scope==='all')?'all':view+(view==='day'?n:Math.floor(n/7)*7);
+  if(q.visit)detail=q.visit;
+  if(q.edit)detail='edit'+q.edit;
+ }else if(tab==='brides'&&q.bride)detail=q.bride;
+ if(!Object.hasOwn(db.pages,key)||!db.pages[key].startsWith('<body'))key='overview'+dow;
+ let body=db.pages[key];
+ if(detail&&Object.hasOwn(db.pages,detail)&&db.pages[detail].startsWith('<dialog')){
+  const dialog=db.pages[detail],id=dialog.match(/^<dialog id="([^"]+)"/)[1],i=body.indexOf('<dialog id="'+id+'"');
+  if(i>=0)body=body.slice(0,i)+dialog+body.slice(body.indexOf('</dialog>',i)+9);
+  else body=body.replace('<dialog id="visit-editor"',()=>dialog+'<dialog id="visit-editor"');
+ }
+ let base=day(0),delta=(date(week)-date(db.start))/86400000;
+ if(delta){
+  body=body.replace(/\b\d{4}-\d\d-\d\d\b/g,d=>plus(d,delta))
+    .replace(/\b(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d{1,2} [A-Z][a-z]{2} \d{4}\b/g,t=>pretty(plus(stamp(new Date(t+' 12:00 UTC')),delta)));
+ }
+ const state={route,key,tab,selected,uk,week,step,q,hash:u.hash,changes,visits:db.visits,names:db.names,staff:db.staff,types:db.types,steps:db.steps,photos:bundle.photos};
+ const script='('+bundle.client+')('+serial(state)+')';
+ const html='<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; connect-src \'none\'; form-action \'none\'; frame-src \'none\'; style-src \'unsafe-inline\'; script-src \'unsafe-inline\'; img-src data: blob:; font-src data:"><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+bundle.css+(body.includes('data-studio-root')&&!changes.classic?bundle.previewCSS:'')+'</style></head>'+body.replace('</body>',()=>bundle.icons+'<script>'+script.replaceAll('</script','<\\/script')+'<\/script></body></html>');
+ frame=document.createElement('iframe');frame.title='Willow Bridal · Demo';frame.setAttribute('sandbox','allow-scripts allow-modals allow-forms');frame.srcdoc=html;stage.replaceChildren(frame);
+ notify(msg);
+}
+window.addEventListener('message',ev=>{
+ if(!frame||ev.source!==frame.contentWindow||!ev.data)return;
+ const x=ev.data;
+ if(x.video)return watch(x.video);
+ if(x.changes)changes=x.changes;
+ if(x.back)navigate(stack.pop()||'/shop/willow',true);
+ else if(x.route)navigate(x.route,false,x.msg);
+ else if(x.msg)notify(x.msg);
+});
+for(const el of document.querySelectorAll('[data-page]'))el.onclick=()=>navigate(el.dataset.page);
+$('#reset').onclick=()=>{stack=[];current='';changes={};navigate('/shop/willow',false,'Demo reset. Nothing has been saved.')};
+(async()=>{
+ const bytes=Uint8Array.from(atob(bundle.data),x=>x.charCodeAt(0));
+ const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+ db=JSON.parse(await new Response(stream).text());
+ const gap=Math.round((date(week)-date(db.start))/86400000);
+ for(const v of Object.values(db.visits))v.date=plus(v.date,gap);
+ navigate('/shop/willow');
+})().catch(()=>{$('#loading').textContent='Open this demo in a current version of Chrome, Edge, Safari or Firefox.'});
+</script></body></html>

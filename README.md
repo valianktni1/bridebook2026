@@ -63,9 +63,10 @@ Shop sign-in never reuses the platform administrator session. Each shop keeps an
 
 After pulling this release, run `bash scripts/publish-sales-demo.sh` from the source directory on TrueNAS. This updates the original `/appointmentdemo/` link inside your existing `leadwebsites` container, retains the old HTML privately in that service’s config dataset and preserves its admin entry and view counts. It does not delete any demo or change either Serena demo.
 
-The refreshed sample has clearer boutique-owner context, direct contact links, a three-step booking, bride-area preview, gown order tracking, richer sample records and a daily action queue. Message automation is simulated and labelled. The working app uses its configured email service.
+The 1.6.1 demo uses the live templates, styles, appointment wizard and staff controls with a fictional boutique. The top bar switches between staff, public booking and the bride’s account. The tour simulates actions in memory and resets when refreshed. No backend is attached. A small number of settings and administrative actions only show how the screens work. The free trial link opens the real signup page. Video playback uses YouTube only when selected.
 
-A few page views cannot establish a conversion problem. The previous page mixed a sample staff dashboard with a storage warning and no direct enquiry route. This release addresses those observable obstacles; it does not invent a price or claim a conversion increase.
+The deployable file is `sales-demo/index.html`. To regenerate it in a separate build checkout with the app's Python dependencies and Node installed, run `python sales-demo/render.py && node sales-demo/build.mjs`. The renderer creates an isolated temporary database and produces a local intermediate file, `sales-demo/pages.b64`. The archived React source in `sales-demo/source` provides the sample gown assets. Avoid using the former React build for this release.
+
 
 ## Guided boutique setup and visual identity · 1.4.0
 
@@ -89,7 +90,7 @@ Owners can request continuation once from My trial & continuation, with an optio
 
 Expiry is checked on every write and inside booking creation, not just by a scheduled task. Expired/paused owners can still sign in, view/export records, change their password and request continuation. Editing and new online booking are paused; existing appointments are not cancelled or deleted. Public visitors see boutique contact information, not a billing message. Records are retained for review/export; the service does not automatically delete trial data. The normal administrative privacy/deletion process remains available through Mark.
 
-Historical demo instructions for 1.6.0 only. Keep the separate demo unchanged during the 1.6.1 update. The demo publisher requires local app version 1.6.0 and a working signup page before replacing the same appointmentdemo HTML. WordPress trial calls to action are prepared as draft page 388 and `sales-demo/website-trial-page.json` for original page 253; publish them only after confirming the public signup URL works through the live reverse proxy.
+Publish the demo separately after confirming version 1.6.1 is running. WordPress trial calls to action are prepared as draft page 388 and `sales-demo/website-trial-page.json` for original page 253; publish them only after confirming the public signup URL works through the live reverse proxy.
 
 ## Import a boutique's existing collection
 
