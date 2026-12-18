@@ -18,7 +18,9 @@ def writable(c,sid):
  if blocked(c,sid):raise HTTPException(403,'This boutique’s trial has ended. You can still view and export records. Ask Mark about continuing for £20 a month.')
 @router.get('/signup')
 def signup_page(request:Request):
- return core.render(request,'trial-signup.html',enabled=True,sent=False)
+ code=request.query_params.get('ivc','')
+ return core.render(request,'trial-signup.html',enabled=True,sent=False,
+                    campaign_code=code if re.fullmatch('[0-9a-f]{20}',code) else '')
 @router.post('/signup')
 async def signup(request:Request):
  d=await core.form(request)
@@ -41,6 +43,10 @@ async def signup(request:Request):
   c.execute("INSERT INTO users(id,email,name,role,shop_id,password,created) VALUES(?,?,?,'owner',?,?,?)",(owner,address,name,sid,encoded,stamp))
   for title,duration,colour in [('Bridal appointment',120,'rose'),('Second appointment',90,'gold'),('Dress fitting',60,'sage')]:c.execute('INSERT INTO types(id,shop_id,name,duration,colour) VALUES(?,?,?,?,?)',(uid(),sid,title,duration,colour))
   c.execute('INSERT INTO boutique_trials(shop_id,email,started,expires,updated) VALUES(?,?,?,?,?)',(sid,address,stamp,stamp+DAYS*86400,stamp))
+  # Store the shared campaign code only on successful, opted-in registrations.
+  code=d.get('ivc','')
+  if d.get('share_source')=='yes' and isinstance(code,str) and re.fullmatch('[0-9a-f]{20}',code):
+   audit(c,{'id':owner,'shop_id':sid},'Signup campaign '+code,sid)
   queue(c,address,'Welcome to your own boutique app',f"Hi {name},\n\nYour 30-day trial has started. You can open your boutique here and sign in with the email and password you chose:\n{BASE}/shop/{slug}\n\nYour shop code: {slug}\n\nFollow the guided setup to add your logo and colours, check opening hours and visit types, then invite your team or work on your own. Copy your booking link or embed code onto your website during the trial. If you test a real booking, use your own details and cancel it afterwards.\n\nNo card is needed and nothing is charged automatically. If you choose to continue, access is £20 a month. Bespoke additions are quoted separately. Your trial end date is shown in your workspace. Online booking and editing pause after it unless continuation is arranged; existing records remain available to view and export.\n\nI’ll send one friendly check-in when seven days remain. If you did not create this account, reply to let me know.\n\nMark\n{SALES}",sid,owner,category='trial')
   raw=secrets.token_urlsafe(32);c.execute('INSERT INTO sessions VALUES(?,?,?,?)',(digest(raw),owner,secrets.token_urlsafe(32),stamp+7*86400));audit(c,{'id':owner,'shop_id':sid},'Started a 30-day free trial',sid)
  response=core.redirect('/shop/'+slug+'/onboarding')
