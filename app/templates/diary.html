@@ -1,0 +1,35 @@
+{% set searching=q or all_dates %}
+{% set implicit=not request.query_params.get('view') and not searching %}
+{% set filters=[staff_filter,status_filter,room_filter,type_filter]|reject('equalto','all')|list %}
+{% set count=plan.rows|selectattr('status','equalto','confirmed')|list|length %}
+{% macro period_link(day) -%}
+  {{ shop_root }}?tab=diary&amp;date={{ day }}{% if filters %}&amp;staff={{ staff_filter|urlencode }}&amp;status={{ status_filter|urlencode }}&amp;room={{ room_filter|urlencode }}&amp;type={{ type_filter|urlencode }}{% endif %}
+{%- endmacro %}
+<div class="diary-layout {{ 'has-priorities' if view!='week' and not searching }} {{ 'auto-layout' if implicit }}" data-scale="{{ plan.scale }}">
+  <section class="diary-main">
+    <div class="diary-controls">
+      <div class="diary-date">
+        {% if searching %}<strong>All dates</strong><a href="{{ shop_root }}?tab=diary&amp;date={{ selected }}">Clear</a>
+        {% else %}
+          <a aria-label="Previous diary period" href="{{ period_link(plan.previous) }}{% if not implicit %}&amp;view={{ view }}{% endif %}">{{ icon('chevron') }}</a>
+          <button type="button" class="date-button" data-month aria-label="Choose a month"><span>{{ plan.week_label }}</span><span>{{ selected|display_date('%B %Y') }}</span></button>
+          <a aria-label="Next diary period" href="{{ period_link(plan.next) }}{% if not implicit %}&amp;view={{ view }}{% endif %}">{{ icon('chevron') }}</a>
+          {% if selected!=today %}<a class="go-today" href="{{ period_link(today) }}{% if not implicit %}&amp;view={{ view }}{% endif %}">Today</a>{% endif %}
+        {% endif %}
+      </div>
+      <div class="segmented" aria-label="Diary layout">
+        {% for id,label in [('day','Day'),('week','Week'),('agenda','Agenda')] %}
+          <a data-layout="{{ id }}" href="{{ period_link(selected) }}&amp;view={{ id }}" {% if view==id %}class="selected" aria-current="page"{% endif %}>{{ label }}</a>
+        {% endfor %}
+      </div>
+      {% if not searching %}{% include 'date-strip.html' %}{% endif %}
+      <button type="button" class="outline desktop-filter" data-open-dialog="diary-filters">{{ icon('settings') }} Filters{% if filters %} · {{ filters|length }}{% endif %}</button>
+      {% if not searching %}<span class="visit-count">{{ count }} confirmed</span>{% endif %}
+    </div>
+    {% if filters %}<div class="current-filters">Filtered visits · <a href="{{ shop_root }}?tab=diary&amp;date={{ selected }}&amp;view={{ view }}{% if q %}&amp;q={{ q|urlencode }}{% endif %}{% if all_dates %}&amp;scope=all{% endif %}">Clear filters</a></div>{% endif %}
+    {% if view in ['week','day'] %}<div class="diary-board">{% include 'diary-grid.html' %}</div>{% endif %}
+    {% if view=='agenda' or implicit %}{% include 'agenda.html' %}{% endif %}
+    {% include 'diary-filters.html' %}
+  </section>
+  {% if view!='week' and not searching %}{% include 'visit-priorities.html' %}{% endif %}
+</div>

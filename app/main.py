@@ -19,6 +19,8 @@ env=Environment(loader=FileSystemLoader(ROOT/'templates'),autoescape=select_auto
 env.filters['pounds']=lambda v:f'£{v/100:,.2f}'
 env.filters['from_json']=json.loads
 env.filters['pretty_day']=lambda v: (v if isinstance(v,date) else date.fromisoformat(v)).strftime('%a %-d %b %Y')
+env.filters['end_time']=lambda a:clock(minute(a['time'])+a['duration'])
+env.filters['display_date']=lambda v,fmt:date.fromisoformat(v).strftime(fmt)
 env.filters['initials']=lambda v: ''.join(x[0] for x in str(v).split()[:2]).upper()
 env.filters['human_activity']=lambda v:re.sub(r'\b[a-f0-9]{32}\b','',str(v)).strip().replace('Created appointment','Appointment added').replace('Updated appointment','Appointment updated')
 env.filters['stamp']=lambda v:datetime.fromtimestamp(v,TZ).strftime('%d %b %Y · %H:%M') if v else '—'
@@ -84,7 +86,7 @@ def render(request,template,**context):
   if u['role']=='owner' and context['advanced'] and context['advanced']['stage']=='Inventory enabled':
    from .guides import progress as guide_progress
    with connect() as c:context['guides']=guide_progress(c,context['advanced']['id'])
- return HTMLResponse(env.get_template(template).render(request=request,user=u,csrf=token,base=BASE,version='1.6.1',public_layout=template in ('auth.html','book.html','trial-signup.html','trial-paused.html','email-check.html'),shop_root=root,shop_workspace=template in ('shop.html','studio.html','brief.html','onboarding.html','collection-import.html','readiness.html'),account_url=root+'/account' if u and u['role'] in ('owner','staff') else '/account',logout_url=root+'/logout' if u and u['role'] in ('owner','staff') else '/logout',**context))
+ return HTMLResponse(env.get_template(template).render(request=request,user=u,csrf=token,base=BASE,version='1.7.0',public_layout=template in ('auth.html','book.html','trial-signup.html','trial-paused.html','email-check.html'),shop_root=root,shop_workspace=template in ('shop.html','studio.html','brief.html','onboarding.html','collection-import.html','readiness.html'),account_url=root+'/account' if u and u['role'] in ('owner','staff') else '/account',logout_url=root+'/logout' if u and u['role'] in ('owner','staff') else '/logout',**context))
 def require_admin(request):
  if not current(request) or current(request)['role']!='admin':raise HTTPException(403,'Administrator access is required.')
 def shop_for(request,c,ident=None):
@@ -193,7 +195,7 @@ async def http_error(request,exc):
 @app.get('/health')
 def health():
  with connect() as c:c.execute('SELECT 1').fetchone()
- return {'status':'ok','version':'1.6.1'}
+ return {'status':'ok','version':'1.7.0'}
 @app.get('/')
 def index(request:Request):
  with connect() as c:ready=c.execute("SELECT 1 FROM users WHERE role='admin'").fetchone()

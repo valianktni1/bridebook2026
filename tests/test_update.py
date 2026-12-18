@@ -3,13 +3,13 @@ import os,subprocess,sqlite3,zipfile
 from pathlib import Path
 import pytest
 ROOT=Path(__file__).resolve().parents[1]
-@pytest.mark.parametrize('mode,success',[('ok',True),('build',False),('backup',False),('config',False),('dirty',False),('recovery',False)])
+@pytest.mark.parametrize('mode,success',[('ok',True),('build',False),('backup',False),('config',False),('dirty',False),('recovery',False),('missing-payment',False),('keep-payment',True)])
 def test_upgrade_stops_before_recreate_on_failure(tmp_path,mode,success):
  app=tmp_path/'app';app.mkdir();(app/'compose.yaml').write_text('name: bridebook2026\n')
  data=tmp_path/'clientdata';data.mkdir();(data/'keep').write_text('must stay unchanged')
  bins=tmp_path/'bin';bins.mkdir();log=tmp_path/'commands.log'
  fake='''#!/usr/bin/env python3
-import os,sys,pathlib
+import os,sys,pathlib,json
 name=pathlib.Path(sys.argv[0]).name;a=sys.argv[1:];mode=os.environ['FAKE_MODE']
 with open(os.environ['FAKE_LOG'],'a') as f:f.write(name+' '+repr(a)+'\\n')
 if name=='id':print('0')
@@ -18,15 +18,20 @@ elif name=='git':
 elif name=='docker':
  if a[0]=='inspect':
   template=a[2]
+  if '.Config.Env' in template:
+   print(json.dumps(['IVORY_STRIPE_KEY=test-only-placeholder'] if mode in ('missing-payment','keep-payment') else []))
+   sys.exit(0)
   print('true' if '.State.Running' in template else 'bridebook2026' if 'Labels' in template else os.environ['BRIDEBOOK_DATA_DIR'] if 'Mounts' in template else 'sha256:old-image')
  elif a[0]=='build' and mode=='build':sys.exit(1)
  elif a[0]=='compose' and 'config' in a and mode=='config':sys.exit(1)
+ elif a[0]=='compose' and 'config' in a:
+  print(json.dumps({'services':{'app':{'environment':{'IVORY_STRIPE_KEY':'test-only-placeholder'} if mode=='keep-payment' else {}}}}))
  elif a[:2]==['exec','-i']:
   sys.stdin.read()
   if mode=='backup':sys.exit(1)
  elif a[0]=='exec':
   if 'app.backups' in a and mode=='recovery':sys.exit(1)
-  print('Healthy: Ivory Bridal 1.6.1')
+  print('Healthy: Ivory Bridal 1.7.0')
 '''
  for name in ('id','git','docker'):
   file=bins/name;file.write_text(fake);file.chmod(0o755)
@@ -36,6 +41,9 @@ elif name=='docker':
  commands=log.read_text();recreated="'--force-recreate'" in commands
  assert recreated==(success or mode=='recovery')
  if mode=='recovery':assert 'healthy' in result.stderr and 'Live data' in result.stderr
+ if mode=='missing-payment':
+  assert 'Payment settings differ' in result.stderr and "'build'" not in commands
+  assert 'test-only-placeholder' not in result.stderr+result.stdout
  if success:assert commands.index("'build'")<commands.index("'exec', '-i'")<commands.index("'--force-recreate'")
  assert (data/'keep').read_text()=='must stay unchanged'
 

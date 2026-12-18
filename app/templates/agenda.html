@@ -1,0 +1,6 @@
+<div class="agenda-list">{% if q %}
+<h3>Matching profiles · {{ matches|length }}</h3>
+{% for person in matches %}
+<div class="person-result"><a href="{{ shop_root }}?tab=brides&amp;bride={{ person.id }}">{{ person.name }} · {{ person.email }}</a>
+{% if person.active %}<a class="button outline compact" href="{{ shop_root }}?tab=diary&amp;view=agenda&amp;date={{ selected }}{{ diary_filters }}&amp;new=1&amp;for_bride={{ person.id }}">Book a visit</a>{% else %}Inactive{% endif %}</div>
+{% else %}<p>No matching profiles.</p>{% endfor %}<p class="help">Searching every visit for “{{ q }}”. <a href="{{ shop_root }}?tab=diary">Clear search</a></p>{% endif %}{% for group in plan.rows|groupby('date') %}{% if q or all_dates %}<h3>{{ group.grouper|pretty_day }}</h3>{% endif %}<div class="visit-list">{% for a in group.list %}{{ visit_row(a) }}{% endfor %}</div>{% else %}<div class="calm-empty">{{ icon('calendar') }}<h3>No appointments</h3><p>Try another date or change your filters.</p></div>{% endfor %}</div>

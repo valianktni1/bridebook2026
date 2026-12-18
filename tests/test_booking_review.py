@@ -9,7 +9,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 from urllib.parse import parse_qsl, urlsplit
 
-from app import booking, journey, main, onboarding, payments, store, studio
+from app import main, booking, journey, onboarding, payments, store, studio
 
 
 def day(offset):
@@ -137,6 +137,66 @@ class BookingReview(unittest.TestCase):
         result = studio.public_availability(self.request(None, type_id='t', date=day(6), next='1'), 'willow')
         self.assertEqual([r['date'] for r in result['dates']], [day(7),day(8),day(9)])
         self.assertIn(b'Bridal appointment', main.public_booking(self.request(None, '/book/willow'), 'willow').body)
+
+    def test_next_visit_skips_pending_requests_and_cancellations(self):
+        pending = self.book(date=day(2))
+        confirmed = self.book(date=day(3))
+        with store.transaction() as db:
+            db.execute("UPDATE appointments SET status='requested' WHERE id=?", (pending,))
+            db.execute("UPDATE appointments SET status='confirmed' WHERE id=?", (confirmed,))
+        body = studio.workspace(self.request()).body.decode()
+        card = body.split('class="next-visit"', 1)[1].split('</a>', 1)[0]
+        self.assertIn('visit='+confirmed, card)
+        self.assertNotIn('visit='+pending, card)
+        requests = body.split('id="pending-requests"',1)[1].split('</section>',1)[0]
+        self.assertIn('visit='+pending, requests)
+        self.assertIn(main.env.filters['display_date'](day(2), '%a %-d %b'), requests)
+        with store.transaction() as db:
+            db.execute("UPDATE appointments SET status='cancelled' WHERE id=?", (confirmed,))
+        self.assertIn(b'No confirmed visits coming up', studio.workspace(self.request()).body)
+
+    def test_day_and_phone_agenda_preserve_date_and_filters(self):
+        ident = self.book(date=day(2))
+        later = self.book(date=day(3))
+        for view in ({}, {'view':'agenda'}, {'view':'day'}):
+            body = studio.workspace(self.request(tab='diary', date=day(2), staff='a', room='1', **view)).body.decode()
+            content = body.split('class="diary-main"',1)[1].split('id="diary-filters"',1)[0]
+            self.assertIn('visit='+ident, content)
+            self.assertNotIn('visit='+later, content)
+            self.assertIn('staff=a', content)
+            self.assertIn('room=1', content)
+            self.assertIn('date='+day(3), content)
+            if not view:
+                self.assertIn('class="agenda-list"',content)
+                self.assertIn('class="calendar-event',content)
+        body = studio.workspace(self.request(tab='diary', date=day(2), staff='b', view='agenda')).body.decode()
+        self.assertIn('No appointments', body)
+
+    def test_visit_actions_and_finish_time(self):
+        ident = self.book()
+        with store.transaction() as db:
+            db.execute("UPDATE appointments SET status='requested' WHERE id=?", (ident,))
+        page = studio.workspace(self.request(tab='diary', visit=ident)).body.decode()
+        detail = page.split('id="visit-details"',1)[1].split('</dialog>',1)[0]
+        self.assertIn('10:30 – 12:00',detail)
+        self.assertIn('Confirm visit &amp; email Holly',detail)
+        self.assertIn('name="action" value="confirmed"',detail)
+        self.assertIn('tabindex="-1" autofocus',detail)
+        self.assertLess(detail.index('10:30'),detail.index('class="prep-fold"'))
+
+    def test_upfront_fee_and_confirmation_terms(self):
+        rules = dict(fee='all',flat=2500,method='offline',terms='Credit on purchase',credit=True)
+        with store.transaction() as db:
+            db.execute("INSERT INTO advanced_requests(id,shop_id,name,email,contact,plan,created,stage) VALUES('x','s','test','a@example.invalid','email','advanced',?,'Inventory enabled')", (store.now(),))
+            store.put(db, 'advanced-guide:x', dict(enabled_payments=True,published=rules))
+        page = main.public_booking(self.request(None, '/book/willow'), 'willow').body.decode()
+        first = page.split('data-booking-step>',1)[1].split('</section>',1)[0]
+        self.assertIn('Credit on purchase',first)
+        self.assertIn('£25.00',first)
+        self.assertIn('class="time-buttons"',first)
+        self.assertIn('name="accept_fee"',page)
+        self.assertIn(payments.quote(rules, 't'),page)
+
 
     def offer(self):
         ident = self.book(email='cancelled@example.invalid')

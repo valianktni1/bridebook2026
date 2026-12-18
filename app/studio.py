@@ -19,7 +19,8 @@ def workspace(request):
  with connect() as c:
   shop=dict(core.shop_for(request,c));sid=shop['id'];tab=request.query_params.get('tab','overview');selected=request.query_params.get('date',today().isoformat());date.fromisoformat(selected)
   if tab not in ('overview','diary','brides','dresses','waitlist','messages','settings','website','invoices'):raise ValueError('Choose a workspace section from the menu.')
-  view=request.query_params.get('view','week');view=view if view in ('week','day','agenda') else 'week'
+  view=request.query_params.get('view','day')
+  if view not in ('week','day','agenda'):view='day'
   staff=request.query_params.get('staff','all');status=request.query_params.get('status','all');room=request.query_params.get('room','all');kind=request.query_params.get('type','all');q=text(request.query_params.get('q'),100)
   if status not in ('all',*STATUS):status='all'
   team=[dict(r) for r in c.execute("SELECT * FROM users WHERE shop_id=? AND role IN ('owner','staff') ORDER BY active DESC,name",(sid,))]
@@ -68,7 +69,9 @@ def workspace(request):
   activity=c.execute('SELECT * FROM audit WHERE shop_id=? ORDER BY id DESC LIMIT 8',(sid,)).fetchall()
   stats={'today':sum(a['date']==selected and a['status']!='cancelled' for a in appointments),'pending':sum(a['status']=='requested' for a in appointments),'waiting':sum(w['status']=='waiting' for w in waitlist),'yes':sum(b['profile']['journey']=='Found her dress' for b in brides)}
   today_apps=[a for a in appointments if a['date']==selected and a['status'] not in ('cancelled','no-show')]
-  upcoming=[a for a in appointments if a['status'] in ('requested','confirmed') and local_visit(a['date'],a['time'])>datetime.now(TZ)];next_visit=upcoming[0] if upcoming else None
+  now_local = datetime.now(TZ)
+  next_visit = next((a for a in appointments if a['status']=='confirmed' and local_visit(a['date'],a['time'])>now_local), None)
+  requests = [a for a in appointments if a['status']=='requested']
   week_counts={d.isoformat():sum(a['date']==d.isoformat() and a['status']!='cancelled' for a in appointments) for d in plan['days']}
   chosen=None
   if request.query_params.get('edit'):
@@ -84,7 +87,7 @@ def workspace(request):
   if prefill['bride_id'] and not any(b['id']==prefill['bride_id'] for b in brides):raise HTTPException(404,'Bride not found.')
   smtp_ready=bool(settings(c,'smtp',{}).get('enabled'))
   gown_order=order_for(c,sid,bride_detail['id']) if bride_detail else None
- return core.render(request,'studio.html',matches=matches,all_dates=all_dates,diary_filters=diary_filters,readiness=readiness,workflow=workflow,actions=actions,gown_order=gown_order,order_stages=ORDER_STAGES,shop=shop,tab=tab,selected=selected,view=plan['view'],plan=plan,appointments=appointments,brides=brides,bride_detail=bride_detail,team=team,types=types,dresses=dresses,favourites=favourites,waitlist=waitlist,closures=closures,hours=json.loads(shop['hours']),invoices=invoices,messages=messages,activity=activity,stats=stats,today_apps=today_apps,next_visit=next_visit,week_counts=week_counts,visit=visit,visit_dresses=visit_dresses,wait_matches=wait_matches,editing=chosen,prefill=prefill,statuses=STATUS,sources=SOURCES,journeys=JOURNEYS,prep_labels=PREP,staff_filter=staff,status_filter=status,room_filter=room,type_filter=kind,q=q,today=today().isoformat(),maxdate=(today()+timedelta(days=365)).isoformat(),smtp_ready=smtp_ready,notice=request.query_params.get('notice',''))
+ return core.render(request,'studio.html',requests=requests,tomorrow=(today()+timedelta(days=1)).isoformat(),matches=matches,all_dates=all_dates,diary_filters=diary_filters,readiness=readiness,workflow=workflow,actions=actions,gown_order=gown_order,order_stages=ORDER_STAGES,shop=shop,tab=tab,selected=selected,view=plan['view'],plan=plan,appointments=appointments,brides=brides,bride_detail=bride_detail,team=team,types=types,dresses=dresses,favourites=favourites,waitlist=waitlist,closures=closures,hours=json.loads(shop['hours']),invoices=invoices,messages=messages,activity=activity,stats=stats,today_apps=today_apps,next_visit=next_visit,week_counts=week_counts,visit=visit,visit_dresses=visit_dresses,wait_matches=wait_matches,editing=chosen,prefill=prefill,statuses=STATUS,sources=SOURCES,journeys=JOURNEYS,prep_labels=PREP,staff_filter=staff,status_filter=status,room_filter=room,type_filter=kind,q=q,today=today().isoformat(),maxdate=(today()+timedelta(days=365)).isoformat(),smtp_ready=smtp_ready,notice=request.query_params.get('notice',''))
 
 async def profile_save(request:Request):
  d=await core.form(request)

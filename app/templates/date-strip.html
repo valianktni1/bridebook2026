@@ -1,0 +1,8 @@
+<nav class="date-strip" aria-label="Dates this week">
+  {% for d in plan.days %}
+    <a href="{{ shop_root }}?tab={{ tab }}&amp;date={{ d.isoformat() }}{% if tab=='diary' and request.query_params.get('view') %}&amp;view={{ 'day' if view=='week' else view }}{% endif %}{{ diary_filters }}"
+       aria-label="{{ d.strftime('%A %-d %B') }}" {% if d.isoformat()==selected %}aria-current="date"{% endif %}>
+      <span>{{ d.strftime('%a') }}</span><b>{{ d.day }}</b>
+    </a>
+  {% endfor %}
+</nav>

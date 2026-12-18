@@ -23,7 +23,10 @@
   destination.searchParams.set('studio_preview', classic ? '1' : '0');
   toggle.href = destination.href;
   document.querySelector('.topbar')?.append(toggle);
-  if (classic) return;
+  if (classic) {
+    document.querySelector('.nav-drawer nav')?.append(toggle);
+    return;
+  }
 
   const find = (s, el = root) => el.querySelector(s);
   function node(tag, text, name = '') {
@@ -38,101 +41,176 @@
     b.addEventListener('click', fn);
     return b;
   }
-  const css = document.createElement('link');
-  css.rel = 'stylesheet';
-  css.href = '/static/boutique-preview.css?v=1';
-  document.head.append(css);
   document.body.classList.add('boutique-preview');
-  const titles = {overview:'Your day',brides:'Brides',dresses:'Dress collection',
-    waitlist:'Waiting list',messages:'Messages',settings:'Boutique settings',
-    website:'Website booking form',invoices:'Invoices'};
-  if (titles[tab]) find('.studio-heading h1').textContent = titles[tab];
-  const nav = node('nav','','quick-nav');
-  nav.setAttribute('aria-label','Boutique shortcuts');
-  for (const [id,label] of [['overview','Today'],['diary','Diary'],['add','+ Add'],['brides','Brides']]) {
-    const link = node('a',label);
-    link.href = studioRoot + '?tab=' + (id === 'add' ? 'diary&new=1' : id);
-    if (id === tab) link.setAttribute('aria-current','page');
-    if (id === 'add' && find('#visit-editor') && !find('#visit-editor input[name=exclude]'))
-      link.dataset.openDialog = 'visit-editor';
-    nav.append(link);
-    if (id === 'add' && !['overview','diary'].includes(tab)) {
-      const add = link.cloneNode(true);
-      add.className = 'button outline desktop-add';
-      add.textContent = 'New appointment';
-      find('.heading-actions').append(add);
-    }
+  const titles={overview:'Your day',diary:matchMedia('(max-width:760px)').matches?'Diary':'Appointment diary',brides:'Brides',dresses:'Dress collection',
+    waitlist:'Waiting list',messages:'Messages',settings:'Boutique settings',website:'Website booking form',invoices:'Invoices'};
+  find('.studio-heading h1').textContent=titles[tab];
+  const drawer=document.querySelector('.nav-drawer');
+  const menu=find('nav',drawer);
+  const more=node('details','','more-links');
+  more.append(node('summary','More'));
+  const icons={overview:'home',diary:'calendar',brides:'users',dresses:'dress',waitlist:'clock',messages:'mail'};
+  function icon(name){
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.setAttribute('aria-hidden','true');
+    svg.setAttribute('viewBox','0 0 24 24');
+    const use=document.createElementNS(svg.namespaceURI,'use');
+    use.setAttribute('href','/static/icons.svg#'+name);
+    svg.append(use);
+    return svg;
   }
-  nav.append(button('More', () => {
-    const menu = document.querySelector('.nav-drawer');
-    menu.open = true;
-    menu.scrollIntoView();
-    find('summary',menu).focus();
-  }));
-  root.append(nav);
-
-  if (tab === 'overview') {
-    const grid = find('.overview-grid');
-    const aside = find('.overview-aside');
-    const tasks = find('.daily-actions');
-    find('h2',tasks).textContent = 'Needs attention';
-    find('.diary-preview h2').textContent = 'Appointments';
-    find('.studio-stat.gold span').firstChild.textContent = 'Pending requests';
-    find('.overview-grid.bottom .panel').id = 'pending-requests';
-    find('.studio-stat.gold').href = studioRoot+'?tab=diary&view=agenda&scope=all&status=requested';
-    find('.studio-stat').href = studioRoot + '?tab=diary&view=day&date=' + selectedDate;
-    const next = find('.next-visit');
-    if (next) {
-      find('.eyebrow',next).textContent = 'NEXT APPOINTMENT';
-      aside.prepend(next);
-    }
-    const welcome = find('.welcome-panel');
-    aside.append(tasks,welcome);
-    if (matchMedia('(max-width: 760px)').matches && next) grid.prepend(next);
+  for(const link of [...menu.children]){
+    const section=link.dataset.section;
+    if(icons[section]){
+      link.textContent=({diary:'Diary',dresses:'Gowns'})[section]||titles[section];
+      link.prepend(icon(icons[section]));
+    }else if(link.matches('a'))more.append(link);
   }
-
-  const picker = find('#visit-editor [data-bride-picker]');
-  if (picker) {
-    const search = node('input','');
-    search.type = 'search';
-    search.placeholder = 'Find an existing bride by name or email';
-    search.setAttribute('aria-label',search.placeholder);
-    const matches = node('div','','bride-results');
-    const label = picker.closest('label');
-    label.before(node('h3','1. Bride'), search, matches);
-    search.addEventListener('input', () => {
-      const query = search.value.trim().toLowerCase();
-      matches.replaceChildren();
-      if (!query) return;
-      const options = Array.from(picker.options).filter(o=>o.value && o.text.toLowerCase().includes(query));
-      for (const option of options.slice(0,5)) {
-        matches.append(button(option.text, () => {
-          picker.value = option.value;
-          picker.dispatchEvent(new Event('change',{bubbles:true}));
-          matches.replaceChildren();
-          search.value = '';
-          picker.focus();
-        }));
-      }
-      if (!options.length) matches.textContent = 'No match. Check the spelling or add a new bride below.';
+  const exportLink=find('.export-link');
+  if(exportLink)more.append(exportLink.cloneNode(true));
+  const help=node('a','Help and guides');
+  help.href=studioRoot+'?tab=overview#help';
+  more.append(help,toggle);
+  const version=document.querySelector('.topbar .version');
+  if(version)more.append(version);
+  if(find('.selected',more))more.open=true;
+  menu.prepend(node('span','Workspace','nav-title'));
+  menu.append(more);
+  const search=document.querySelector('.workspace-search');
+  if(search){
+    const input=find('[type=search]',search);
+    const opener=button('',()=>{
+      search.classList.toggle('searching');
+      if(search.classList.contains('searching'))input.focus();
     });
-    search.addEventListener('keydown',e=>{if(e.key==='Enter') e.preventDefault();});
-    const form = picker.form;
-    form.elements.type_id.closest('.form-grid').before(node('h3','2. Date and time'));
-    const summary = node('p','','visit-review');
+    opener.setAttribute('aria-label','Search appointments');
+    opener.append(icon('search'));
+    document.querySelector('.sidebar').prepend(opener);
+    opener.className='search-toggle';
+    search.prepend(icon('search'));
+    search.addEventListener('keydown',e=>{
+      if(e.key==='Escape'){search.classList.remove('searching');opener.focus();}
+    });
+    find('.heading-actions').prepend(search);
+  }
+  const nav=node('nav','','quick-nav');
+  nav.setAttribute('aria-label','Boutique shortcuts');
+  for(const [id,label] of [['overview','Today'],['diary','Diary'],['add','New appointment'],['brides','Brides']]){
+    const link=node('a',id==='add'?'':label);
+    link.href=studioRoot+'?tab='+(id==='add'?'diary&new=1&date='+selectedDate:id);
+    link.prepend(icon(icons[id]||'plus'));
+    if(id===tab)link.setAttribute('aria-current','page');
+    if(id==='add'){
+      link.setAttribute('aria-label',label);
+      if(find('#visit-editor')&&!find('#visit-editor input[name=exclude]'))link.dataset.openDialog='visit-editor';
+      if(!['overview','diary'].includes(tab)){
+        const add=link.cloneNode(true);
+        add.className='button outline desktop-add';
+        add.textContent=label;
+        find('.heading-actions').append(add);
+      }
+    }
+    nav.append(link);
+  }
+  const menuButton=button('More',()=>{
+    if(drawer.open){
+      drawer.open=false;
+      menuButton.focus();
+      return;
+    }
+    drawer.open=true;
+    more.open=true;
+    drawer.scrollIntoView({block:'start'});
+    find('summary',drawer).focus();
+  });
+  menuButton.prepend(icon('settings'));
+  nav.append(menuButton);
+  menuButton.setAttribute('aria-expanded','false');
+  drawer.addEventListener('toggle',()=>menuButton.setAttribute('aria-expanded',String(drawer.open)));
+  root.append(nav);
+  const compact=matchMedia('(max-width: 1000px)');
+  function resizeMenu(){drawer.open=!compact.matches;}
+  resizeMenu();
+  const phone=matchMedia('(max-width:760px)');
+  function screenChanged(){
+    if(tab==='diary')find('.studio-heading h1').textContent=phone.matches?'Diary':'Appointment diary';
+    search?.classList.remove('searching');
+  }
+  phone.addEventListener('change',screenChanged);
+  compact.addEventListener('change',resizeMenu);
+  if(tab==='overview'&&location.hash==='#help'){
+    find('#help').open=true;
+    find('#help').scrollIntoView();
+  }
+
+  const picker=find('#visit-editor [data-bride-picker]');
+  if(picker){
+    const form=picker.form,f=form.elements;
+    const search=node('input','');
+    search.type='search';
+    search.placeholder='Find an existing bride by name or email';
+    search.setAttribute('aria-label',search.placeholder);
+    search.autocomplete='off';
+    const matches=node('div','','bride-results');
+    matches.setAttribute('aria-live','polite');
+    const choice=node('div','','bride-choice');
+    const label=picker.closest('label'),group=find('[data-new-bride-group]',form);
+    const name=f.namedItem('name');
+    const add=button('Add new bride',()=>select('',true));
+    label.before(node('h3','1. Bride'),search,matches,add,choice);
+    label.hidden=true;
+    function select(value,creating=false){
+      picker.value=value;
+      picker.dispatchEvent(new Event('change',{bubbles:true}));
+      matches.replaceChildren();
+      choice.replaceChildren();
+      const selected=Boolean(value)||creating;
+      search.hidden=add.hidden=selected;
+      search.required=!selected;
+      search.value='';
+      group.hidden=!creating;
+      group.querySelectorAll('input,select,textarea').forEach(el=>el.disabled=!creating);
+      if(selected){
+        choice.append(node('strong',creating?'New bride':picker.selectedOptions[0].text),button('Change',()=>{
+          select('');search.focus();
+        }));
+        if(creating)name.focus();
+      }
+      review();
+    }
+    search.addEventListener('input',()=>{
+      const q=search.value.trim().toLowerCase();
+      matches.replaceChildren();
+      if(!q)return;
+      const list=Array.from(picker.options).filter(o=>o.value&&o.text.toLowerCase().includes(q));
+      for(const option of list.slice(0,6))matches.append(button(option.text,()=>{
+        select(option.value);find('button',choice).focus();
+      }));
+      if(!list.length)matches.textContent='No matches. Check the spelling or add a new bride.';
+    });
+    search.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();find('button',matches)?.focus();}});
+    form.addEventListener('submit',e=>{
+      if(!picker.value&&group.hidden){
+        e.preventDefault();search.focus();matches.textContent='Select a bride or choose Add new bride.';
+      }
+    });
+    f.type_id.closest('.form-grid').before(node('h3','2. Date and time'));
+    const summary=node('p','','visit-review');
     summary.setAttribute('aria-live','polite');
-    form.elements.notes.closest('label').before(node('h3','3. Review appointment'),summary);
-    function review() {
-      const f = form.elements;
-      summary.textContent = [picker.value ? picker.selectedOptions[0].text : f.namedItem('name').value,
-        f.type_id.selectedOptions[0]?.text,f.date.value.split('-').reverse().join('/'),
-        f.time.value || 'Choose a time',f.staff_id.selectedOptions[0]?.text,
-        f.room.selectedOptions[0]?.text,f.status.selectedOptions[0]?.text].filter(Boolean).join(' · ');
+    f.notes.closest('label').before(node('h3','3. Review appointment'),summary);
+    const slot=node('small','','slot-note');
+    find('.dialog-heading',form.closest('dialog')).firstElementChild.append(slot);
+    function review(){
+      const info=[f.date.value.split('-').reverse().join('/'),f.time.value||'Choose a time',
+        f.staff_id.selectedOptions[0]?.text,f.room.selectedOptions[0]?.text].filter(Boolean);
+      slot.textContent=info.join(' · ');
+      summary.textContent=[picker.value?picker.selectedOptions[0].text:group.hidden?'':name.value,
+        f.type_id.selectedOptions[0]?.text,...info,f.status.selectedOptions[0]?.text].filter(Boolean).join(' · ');
     }
     form.addEventListener('input',review);
     form.addEventListener('change',review);
-    new MutationObserver(review).observe(form.elements.time,{childList:true,attributes:true});
-    review();
+    new MutationObserver(review).observe(f.time,{childList:true,attributes:true});
+    select(picker.value);
   }
 
   const journey = find('#bride-editor select[name=journey]');
@@ -185,11 +263,12 @@
     panel.hidden = true;
     notes.closest('label').before(panel);
     const launch = button('Start consultation',()=>{
+      find('.prep-fold').open=true;
       panel.hidden = false;
       panel.scrollIntoView({block:'center'});
       gown.focus({preventScroll:true});
     });
-    find('.detail-actions').prepend(launch);
+    find('.prep-fold .preparation-form').prepend(launch);
   }
 
   // Use a separate modal containing only the public-facing gown name and image.
@@ -207,7 +286,7 @@
       gallery.append(article);
     }
     root.append(gallery);
-    find('.detail-actions').append(button('Show gowns only',()=>gallery.showModal()));
+    find('.gallery-launch').append(button('Show gowns only',()=>gallery.showModal()));
   }
 
   // Read-only monthly totals. Open a day in the existing diary.
@@ -229,7 +308,7 @@
       while (day.getUTCMonth()===month.getUTCMonth()) {
         const date = day.toISOString().slice(0,10);
         const link = node('a',String(day.getUTCDate()));
-        link.href = studioRoot+'?tab=diary&view=day&date='+date;
+        link.href = studioRoot+'?tab=diary&date='+date;
         link.style.gridColumn = String((day.getUTCDay()+6)%7+1);
         if (date===selectedDate) link.setAttribute('aria-current','date');
         link.append(node('small',String(totals[date]||0)));
@@ -241,7 +320,29 @@
       button('Close',()=>calendar.close()));
     calendar.append(controls,title,node('p','All stylists · Visits per day, excluding cancellations. Choose a date to open it.'),grid);
     root.append(calendar);
-    find('.planner-subbar').before(button('Month',()=>{ paintMonth(0); calendar.showModal(); }));
+    function showMonth(){paintMonth(0);calendar.showModal();}
+    find('[data-month]')?.addEventListener('click',showMonth);
+    find('.segmented').insertBefore(button('Month',showMonth),find('[data-layout=agenda]'));
+    if(find('.auto-layout')){
+      const mode=matchMedia('(max-width: 760px)');
+      function switchLayout(){
+        const view=mode.matches?'agenda':'day';
+        for(const link of root.querySelectorAll('[data-layout]')){
+          const selected=link.dataset.layout===view;
+          link.classList.toggle('selected',selected);
+          if(selected)link.setAttribute('aria-current','page');
+          else link.removeAttribute('aria-current');
+        }
+        for(const input of root.querySelectorAll('.filter-form [name=view],input[name=return_view]'))input.value=view;
+        for(const link of root.querySelectorAll('.agenda-list .visit-row')){
+          const href=new URL(link.href);
+          href.searchParams.set('view','agenda');
+          link.href=href;
+        }
+      }
+      switchLayout();
+      mode.addEventListener('change',switchLayout);
+    }
   }
 
   // A drop opens a proposal only. Keep all availability checks and explicit Save.
@@ -293,7 +394,7 @@
       root.querySelectorAll('.now-line').forEach(el=>el.remove());
       const time = clock.format(new Date());
       const [h,m] = time.split(':').map(Number);
-      const y = (60*h+m-Number(start))*1.4;
+      const y = (60*h+m-Number(start))*Number(find('.diary-layout').dataset.scale);
       for (const col of root.querySelectorAll('.planner-column')) {
         if (col.dataset.date !== today || y<0 || y>=col.offsetHeight) continue;
         const line = node('div','','now-line');

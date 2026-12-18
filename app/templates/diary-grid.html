@@ -1,0 +1,25 @@
+<div class="planner-scroll" tabindex="0" aria-label="{{ view|title }} appointment planner, scroll horizontally to see more">
+<div class="planner-grid {{ 'day-layout' if view=='day' }}" style="grid-template-columns:58px
+{% for col in plan.columns %} minmax({{ col.min_width }}px,1fr){% endfor %}
+;--tick:{{ plan.scale*30 }}px;--calendar-height:{{ plan.height }}px">
+<div class="time-heading">UK time</div>
+{% for col in plan.columns %}<div class="date-heading {{ 'today' if col.date==today }}"><span>{{ col.title }}</span><strong>{{ col.subtitle }}</strong></div>{% endfor %}
+<div class="time-ruler" style="height:{{ plan.height }}px">
+{% for tick in plan.ticks %}<span style="top:{{ tick.top }}px">{{ tick.label }}</span>{% endfor %}
+</div>
+{% for col in plan.columns %}<div class="planner-column {{ 'closed' if col.closed }}" style="height:{{ plan.height }}px" data-date="{{ col.date }}">{% if col.closed %}<span class="closed-caption">{{ col.closed_label or 'Boutique closed' }}</span>{% else %}<div class="outside-hours" style="top:0;height:{{ col.before }}px"></div>
+<div class="outside-hours" style="bottom:0;height:{{ col.after }}px"></div>
+{% for tick in plan.ticks if col['from']<=tick.label<col.to %}
+{% if tick.minute not in col.unavailable %}<a class="add-time" data-room="{{ room_filter }}" style="top:{{ tick.top }}px" href="{{ shop_root }}?tab=diary&amp;date={{ col.date }}&amp;time={{ tick.label }}&amp;new=1" data-open-dialog="visit-editor" data-date="{{ col.date }}" data-time="{{ tick.label }}" {% if view=='day' %}data-staff="{{ col.key }}"{% endif %} aria-label="Add appointment {{ col.date }} {{ tick.label }}{{ ' with '+col.title if view=='day' }}"><span>＋</span></a>{% endif %}{% endfor %}
+{% endif %}
+{% for block in col.blocks|default([]) %}<div class="staff-block" style="top:{{ block.top }}px;height:{{ block.height }}px"><span>Unavailable</span></div>{% endfor %}
+
+{% for a in col.events %}<a href="{{ shop_root }}?tab=diary&amp;view={{ view }}&amp;date={{ selected }}{{ diary_filters }}&amp;visit={{ a.id }}" class="calendar-event colour-{{ a.colour }} {{ a.status }} {{ 'short' if a.duration<45 }} {{ 'narrow' if a.lanes>1 or view=='week' }}" style="top:{{ a.top }}px;height:{{ a.height }}px;left:{{ a.left }}%;width:calc({{ a.width }}% - 4px)" aria-label="{{ a.time }} {{ a.bride_name }}, {{ a.type_name }}, {{ a.stylist }}, {{ statuses[a.status] }}" title="{{ a.time }} · {{ a.bride_name }} · {{ a.type_name }} · {{ a.stylist }} · {{ 'Whole boutique' if a.exclusive else 'Room '+a.room|string }} · {{ statuses[a.status] }}"><strong>{{ a.bride_name }}</strong>
+  <time>{{ a.time }}<span> – {{ a|end_time }}</span></time>
+  <small>{{ a.type_name }} · {{ 'Whole boutique' if a.exclusive else 'Room '+a.room|string }}</small>
+  <span class="event-status">{{ statuses[a.status] }}</span></a>{% endfor %}
+</div>{% endfor %}
+</div></div>
+<div class="calendar-legend">
+{% for t in types %}<span><i class="colour-{{ t.colour }}"></i>{{ t.name }}</span>{% endfor %}
+</div><p class="planner-hint">{{ icon('plus') }} Select an empty time to add a visit. Select a booking for details, preparation and changes.</p>

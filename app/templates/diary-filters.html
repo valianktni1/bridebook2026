@@ -1,0 +1,14 @@
+<dialog class="studio-dialog" id="diary-filters" aria-labelledby="filters-title">
+{{ dialog_head('Diary filters','Choose a date, stylist, room or visit type.','filters-title') }}
+<div class="dialog-body">
+<form class="filter-form" method="get" action="{{ shop_root }}"><input type="hidden" name="tab" value="diary"><input type="hidden" name="view" value="{{ view }}">{% if all_dates %}<input type="hidden" name="scope" value="all">{% endif %}
+{% if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
+<div class="filter-fields">{% if q or all_dates %}<input type="hidden" name="date" value="{{ selected }}">{% else %}<label><span class="field-caption">Diary date</span><input aria-label="Diary date" type="date" name="date" value="{{ selected }}" required></label>
+{% endif %}<label><span class="field-caption">Filter by stylist</span><select name="staff" aria-label="Filter by stylist"><option value="all">All stylists</option>{% for s in team %}<option value="{{ s.id }}" {% if staff_filter==s.id %}selected{% endif %}>{{ s.name }}{{ ' · inactive' if not s.active }}</option>{% endfor %}</select></label>
+<label><span class="field-caption">Filter by status</span><select name="status" aria-label="Filter by status"><option value="all">All statuses</option>{% for id,label in statuses.items() %}<option value="{{ id }}" {% if status_filter==id %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+<label><span class="field-caption">Filter by fitting area</span><select name="room" aria-label="Filter by fitting area"><option value="all">All fitting areas</option>{% for n in range(1,shop.rooms+1) %}<option value="{{ n }}" {% if room_filter==n|string %}selected{% endif %}>Room {{ n }}</option>{% endfor %}</select></label>
+<label><span class="field-caption">Filter by visit type</span><select name="type" aria-label="Filter by visit type"><option value="all">All visit types</option>{% for t in types %}<option value="{{ t.id }}" {% if type_filter==t.id %}selected{% endif %}>{{ t.name }}</option>{% endfor %}</select></label>
+<button>Apply filters</button>
+<a class="button outline" href="{{ shop_root }}?tab=diary&amp;view={{ view }}&amp;date={{ selected }}">Clear filters</a></div></form>
+<a class="export-link" href="{{ shop_root }}/export/appointments">{{ icon('download') }} Export all appointments</a>
+</div></dialog>

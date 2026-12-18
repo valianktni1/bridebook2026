@@ -7,7 +7,7 @@ CONTAINER=bridebook2026-app
 IMAGE=bridebook2026:1.0.0
 COMPOSE_FILE=${1:-$APP_DIR/compose.yaml}
 [ "$(id -u)" = 0 ] || { echo 'Run this in the TrueNAS root shell.' >&2; exit 1; }
-for tool in git docker; do command -v "$tool" >/dev/null || { echo "Missing $tool" >&2; exit 1; }; done
+for tool in git docker python3; do command -v "$tool" >/dev/null || { echo "Missing $tool" >&2; exit 1; }; done
 cd "$APP_DIR"
 [ -f "$COMPOSE_FILE" ] || { echo 'Compose file not found. Pass the full path of your custom Dockge compose file.' >&2; exit 1; }
 [ -z "$(git status --porcelain --untracked-files=normal)" ] || { echo 'Local source changes found. They have been left untouched; review them before updating.' >&2; exit 1; }
@@ -15,7 +15,17 @@ cd "$APP_DIR"
 [ "$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project"}}' "$CONTAINER")" = bridebook2026 ] || { echo 'Unexpected Compose project; nothing has been changed.' >&2; exit 1; }
 actual_mount=$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/data"}}{{.Source}}{{end}}{{end}}' "$CONTAINER")
 [ "$actual_mount" = "$DATA_DIR" ] || { echo 'Unexpected client-data mount. Nothing has been changed.' >&2; exit 1; }
-docker compose -p bridebook2026 -f "$COMPOSE_FILE" config --quiet
+# A stack may get payment settings from Dockge instead of the checkout's .env.
+# Refuse a silent change without printing any configuration values.
+docker compose -p bridebook2026 -f "$COMPOSE_FILE" config --format json | python3 -c '
+import json,subprocess,sys
+target=json.load(sys.stdin)["services"]["app"].get("environment") or {}
+active=json.loads(subprocess.check_output(["docker","inspect","-f","{{json .Config.Env}}",sys.argv[1]]))
+current=dict(item.split("=",1) for item in active if "=" in item)
+for name in ("IVORY_STRIPE_KEY","IVORY_CONNECT_SECRET","IVORY_STRIPE_LIVE","IVORY_CONNECT_ACCOUNTS"):
+ if current.get(name) and target.get(name)!=current[name]:
+  sys.exit("Payment settings differ from the running app. Check your Dockge compose file and environment before updating. The running app is unchanged.")
+' "$CONTAINER"
 old_image=$(docker inspect -f '{{.Image}}' "$CONTAINER")
 safety_tag="bridebook2026:before-studio-$(date -u +%Y%m%d-%H%M%S)"
 docker image tag "$old_image" "$safety_tag"
@@ -47,7 +57,7 @@ PY
 echo 'Starting the updated app. Existing accounts, SMTP settings and shop data are kept.'
 docker compose -p bridebook2026 -f "$COMPOSE_FILE" up -d --no-deps --force-recreate app
 for attempt in $(seq 1 30); do
- if docker exec "$CONTAINER" python -c "import json,urllib.request; d=json.load(urllib.request.urlopen('http://127.0.0.1:8000/health',timeout=3)); assert d['status']=='ok' and d['version']=='1.6.1'; print('Healthy: Ivory Bridal '+d['version'])" 2>/dev/null; then
+ if docker exec "$CONTAINER" python -c "import json,urllib.request; d=json.load(urllib.request.urlopen('http://127.0.0.1:8000/health',timeout=3)); assert d['status']=='ok' and d['version']=='1.7.0'; print('Healthy: Ivory Bridal '+d['version'])" 2>/dev/null; then
   echo 'Verifying recovery from a fresh backup on this NAS…'
   if ! docker exec "$CONTAINER" python -m app.backups check; then
    echo 'The app is healthy, but its isolated recovery check failed. Live data was not restored or replaced. Open System & backups and check disk space/permissions.' >&2

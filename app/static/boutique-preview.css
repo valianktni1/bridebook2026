@@ -83,3 +83,311 @@
   .boutique-preview .studio-heading .heading-actions {margin-top:8px}
   .boutique-preview .month-controls button {padding:6px 9px}
 }
+/* Boutique workspace. Keep the boutique's configured colours and fonts. */
+.atelier {--surface:#fff;--tint:color-mix(in srgb,var(--rose) 45%,white);--edge:1px solid var(--line)}
+.atelier svg,.booking-page svg {width:19px;height:19px;flex:none;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+.atelier .version{display:inline-block;margin:10px;color:var(--ink);background:var(--paper)}
+.atelier .studio {min-width:0;margin:auto;max-width:1680px}
+.atelier #main{max-width:none;padding:26px clamp(22px,2.5vw,46px)}
+.atelier :is(h1,h2,h3){letter-spacing:-.032em;overflow-wrap:anywhere;color:var(--ink);font-weight:500}
+.atelier :is(.dialog-body,.panel,.visit-row,.next-visit,.diary-controls,.heading-actions){overflow-wrap:anywhere;min-width:0}
+.atelier .setup-reminder {margin:0 0 16px;padding:12px 16px;gap:10px}
+.atelier .setup-heading{margin:0 0 12px}
+.atelier .setup-heading h1{font-size:36px;margin:0 0 8px}
+.atelier .setup-heading details{margin:0}
+.atelier .setup-heading summary,.setup-index summary{min-height:40px;color:var(--plum);cursor:pointer;font-weight:500}
+.atelier .setup-index{min-width:0}
+.atelier .setup-link{padding:0 14px;margin:10px 0 16px}
+.atelier .setup-steps a{color:var(--ink)}
+.atelier .setup-steps a:hover{background:var(--tint)}
+.atelier .setup-progress-label{margin-bottom:0}
+.atelier .sidebar-note{display:none}
+.atelier .sidebar{padding:27px 16px 18px;width:208px;background:color-mix(in srgb,var(--plum),black 23%);color:white}
+.atelier .brand{font-size:21px;gap:9px;line-height:1.1;overflow-wrap:anywhere;margin:0 0 34px}
+.atelier .brand small,.boutique-preview .atelier .topbar,.boutique-preview .atelier .studio-heading .eyebrow,.atelier .studio-heading p{display:none}
+.atelier .monogram{width:34px;height:38px;border-radius:50% 50% 6px 6px;color:inherit;background:transparent;border:1px solid currentColor;font-size:16px}
+.atelier .nav-drawer{margin:0;padding:0;border:0}
+.atelier .nav-title{font:500 11px var(--sans);letter-spacing:.12em;text-transform:uppercase;margin:0 12px 10px;opacity:.82}
+.atelier .sidebar nav a,.atelier .more-links>summary{font:400 16px/1.35 var(--sans);display:flex;align-items:center;gap:13px;padding:12px;color:inherit;min-height:48px;overflow-wrap:anywhere;cursor:pointer}
+.atelier .sidebar nav a.selected{background:#ffffff29;box-shadow:none}
+.atelier .more-links{margin:0;border:0;padding:0}
+.atelier .more-links>summary:before{content:'•••';font-size:14px;width:19px}
+.atelier .more-links>summary:hover{background:#ffffff1c;border-radius:8px}
+.atelier .more-links>a{font-size:14px!important;min-height:40px!important;padding:9px 8px!important}
+.atelier .sidebar .signed-in{margin-top:auto;padding-top:14px}
+.atelier .sidebar .signed-in small{display:none}
+.atelier .sidebar .signed-in strong{font-size:15px;overflow-wrap:anywhere}
+.atelier .sidebar .signed-in form{margin:0}
+.atelier .sidebar :focus-visible{outline:2px solid currentColor;outline-offset:1px}
+.atelier .studio-heading{margin:0 0 21px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.atelier .studio-heading h1{font-size:clamp(32px,3.2vw,46px);margin:0;line-height:1.1;color:var(--plum)}
+.atelier .heading-actions{margin:0;padding:0;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.atelier .heading-actions .button{font-size:15px;min-height:48px}
+.atelier .workspace-search{display:flex;align-items:center;position:relative;margin:0;max-width:300px}
+.atelier .workspace-search input{width:clamp(194px,20vw,290px);font-size:15px;border:var(--edge);background:white;border-radius:10px;padding:8px 10px 8px 40px;min-height:46px;margin:0}
+.atelier .workspace-search svg{position:absolute;left:12px;color:var(--muted)}
+.atelier .workspace-search kbd,.atelier .heading-actions .mobile-filter,.search-toggle,.overview-date{display:none}
+.atelier .day-columns,.atelier .day-tools{display:grid;grid-template-columns:minmax(320px,2fr) minmax(0,3fr);gap:28px;align-items:start}
+.atelier .day-tools{grid-template-columns:repeat(2,minmax(0,1fr))}
+.atelier .day-columns{margin-bottom:28px}
+.atelier .day-columns>*{min-width:0}
+.atelier .line-title{display:flex;justify-content:space-between;gap:12px;align-items:center;margin:0 0 15px}
+.atelier .line-title :is(h2,h3){font-size:29px;margin:0}
+.atelier .line-title a{display:inline-flex;align-items:center;color:var(--ink);font-weight:500;gap:6px;text-decoration:none;flex:none}
+.atelier .line-title .badge{font:400 14px/1.35 var(--sans);border-radius:9px;padding:5px 10px;flex:none}
+.atelier .badge.requested{color:#77420b;background:#fbecd7}
+.atelier .priorities{display:grid;gap:24px;min-width:0;align-content:start}
+.atelier .next-visit{display:block;background:var(--plum);color:white;padding:19px 20px 16px;border-radius:15px;text-decoration:none;font-size:15px;line-height:1.42}
+.atelier .next-visit:hover{filter:brightness(1.07)}
+.atelier .next-visit h2{margin:12px 0 2px;font-size:32px;color:inherit}
+.atelier .next-visit a{color:inherit}
+.next-label,.next-foot,.next-foot strong,.waiting-link,.export-link{display:flex;gap:7px;justify-content:space-between;align-items:center}
+.next-label{font:500 12px var(--sans);letter-spacing:.13em;text-transform:uppercase}
+.next-time{font-size:18px;margin-bottom:1px}
+.next-foot{border-top:1px solid #ffffff42;padding-top:13px;margin-top:14px;font-size:14px;flex-wrap:wrap}
+.next-foot strong{font-weight:500}
+.atelier .visit-list,.atelier .waiting-link,.atelier .visit-facts,.atelier .visit-folds,.atelier .planner-scroll{background:white;border:var(--edge);border-radius:14px}
+.atelier .visit-list{overflow:hidden}
+.atelier .visit-list .visit-row{display:flex;align-items:center;padding:12px 14px;gap:12px;line-height:1.22;background:white;border-bottom:var(--edge);margin:0;color:var(--ink)}
+.atelier .visit-list .visit-row:last-child{border:0}
+.atelier .visit-list .visit-row:hover{background:var(--paper)}
+.atelier .visit-list .visit-row:focus-visible{outline-offset:-3px}
+.atelier .visit-time{font-size:17px;min-width:45px;text-align:center;font-variant-numeric:tabular-nums}
+.atelier .visit-time small{font-size:14px}
+.atelier .visit-person{border-left:2px solid #cf90ac;padding:1px 0 1px 13px}
+.atelier .slot-sage .visit-person,.atelier .slot-lilac .visit-person{border-color:#9d8cbe}
+.atelier .slot-gold .visit-person{border-color:#cc904e}
+.atelier .slot-plum .visit-person{border-color:var(--plum)}
+.atelier .visit-person strong{font-size:18px;font-weight:500}
+.atelier .visit-person small{font-size:14px;margin-top:2px;line-height:1.25}
+.atelier .visit-row>svg{width:15px;height:15px;color:var(--muted)}
+.atelier .visit-row .badge{font-size:12px;max-width:85px;white-space:normal}
+.atelier .priorities .visit-time{min-width:77px}
+.atelier .priorities .visit-time small{font-size:13px;margin-bottom:4px}
+.atelier .free-day{padding:18px;color:var(--muted);margin:0}
+.atelier .waiting-link,.atelier .export-link,.atelier .all-requests{font-size:15px;text-decoration:none;padding:14px;justify-content:start;display:flex;align-items:center}
+.waiting-link svg:last-child{margin-left:auto}
+.diary-layout,.diary-main{min-width:0}
+.diary-layout.has-priorities{display:grid;grid-template-columns:minmax(0,1fr) clamp(304px,24.5vw,385px);align-items:start;gap:24px}
+.diary-layout .priorities{gap:19px}
+.diary-layout .next-visit{font-size:14px}
+.diary-layout .visit-list .visit-row{gap:9px;padding-inline:10px}
+.diary-layout .priorities .visit-person strong{font-size:16px}
+.diary-layout .priorities .visit-person small{font-size:13px}
+.diary-layout .priorities .visit-person{padding-left:10px}
+.diary-layout .priorities .visit-time{min-width:69px}
+.diary-controls{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:13px 10px;margin:0 0 16px}
+.atelier .diary-date{display:flex;align-items:center;gap:5px;flex-wrap:wrap;line-height:1.25}
+.atelier .diary-date a{display:inline-flex;align-items:center;min-width:29px;min-height:40px;text-decoration:none;justify-content:center}
+.diary-date a:first-child svg,.back-visit svg{transform:rotate(180deg)}
+.atelier .diary-date .go-today{font-size:14px;text-decoration:underline}
+.atelier .studio .date-button{display:block;background:transparent;border:none;padding:0;font:500 18px/1.3 var(--sans);color:var(--ink);min-height:40px;text-align:left}
+.date-button span:last-child{display:none}
+.atelier .diary-controls .segmented{justify-self:end;display:flex;align-items:stretch;gap:1px;border:var(--edge);background:var(--tint);padding:3px}
+.atelier .studio .segmented :is(a,button){display:inline-flex;align-items:center;justify-content:center;font:400 14px var(--sans);padding:6px 12px;min-height:34px;border:none;background:transparent;color:var(--ink);border-radius:6px}
+.atelier .studio .segmented a.selected{background:white;font-weight:500}
+.atelier .date-strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;grid-column:1/-1;grid-row:2;padding-right:120px}
+.atelier .day-list .date-strip{padding:0;margin-bottom:15px}
+.atelier .date-strip a{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:0 4px;border-radius:10px;color:var(--ink);font-size:14px;padding:8px 3px;min-height:46px;line-height:1.3;text-decoration:none}
+.atelier .date-strip b{font-weight:500}
+.atelier .date-strip a:hover{background:var(--tint)}
+.atelier .date-strip [aria-current]{background:var(--plum);color:white}
+.atelier .desktop-filter{grid-column:2;grid-row:2;justify-self:end;font-size:15px;padding-inline:13px}
+.atelier .visit-count{display:none}
+.current-filters{font-size:14px;margin-bottom:10px}
+.atelier .filter-fields{display:grid;gap:12px}
+.atelier .filter-fields label{margin:0}
+.atelier .planner-grid,.atelier .planner-grid.day-layout{min-width:100%}
+.atelier .planner-scroll{max-height:calc(100dvh - 255px);min-height:170px}
+.atelier :is(.time-heading,.date-heading){min-height:52px;background:var(--tint);padding:10px 5px;display:flex;justify-content:center;align-items:center;gap:6px;overflow-wrap:anywhere}
+.atelier .time-heading{font-size:12px}
+.atelier .date-heading>strong,.atelier .date-heading>span{font:500 16px var(--sans);margin:0;color:var(--ink)}
+.atelier .day-layout .date-heading strong{display:none}
+.atelier .time-ruler{font-size:13px;color:var(--muted);background:white}
+.atelier .time-ruler span{right:9px;margin-top:2px}
+.atelier .planner-column:not(.closed){background:repeating-linear-gradient(to bottom,#0000 0,#0000 calc(2 * var(--tick) - 1px),var(--line) calc(2 * var(--tick) - 1px),var(--line) calc(2 * var(--tick)))}
+.atelier .add-time{height:var(--tick)}
+.atelier .calendar-event{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 5px;align-content:start;padding:7px 10px;box-shadow:none;margin-left:2px;background:#f6e7ed;color:#53263e;border-left-color:#c981a0}
+.atelier .calendar-event.colour-gold{color:#673d14;background:#fbefde;border-color:#cf904c}
+.atelier .calendar-event:is(.colour-lilac,.colour-sage){color:#493560;background:#eeeaf6;border-color:#9583b7}
+.atelier .calendar-event.colour-plum{color:var(--ink);background:var(--rose);border-color:var(--plum)}
+.atelier .calendar-event strong{font:500 16px/1.22 var(--sans);display:block;white-space:nowrap;text-overflow:ellipsis;min-width:0}
+.atelier .calendar-event :is(time,small,.event-status){font:400 13px/1.3 var(--sans);opacity:1;color:inherit}
+.atelier .calendar-event time{align-self:center;white-space:nowrap}
+.atelier .calendar-event small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.atelier .calendar-event .event-status{margin:0;text-align:right;font-size:12px}
+.atelier .calendar-event.narrow{grid-template-columns:1fr;padding:5px 7px;gap:1px}
+.atelier .calendar-event.narrow :is(small,time span){display:none}
+.atelier .calendar-event.narrow .event-status{text-align:left}
+.atelier .calendar-event.short{grid-template-columns:auto minmax(0,1fr);padding:1px 4px;gap:3px}
+.atelier .calendar-event.short time{grid-column:1;grid-row:1}
+.atelier .calendar-event.short :is(small,time span){display:none}
+.atelier .calendar-event.short strong{font-size:14px}
+.atelier .calendar-event.short .event-status{display:block;grid-column:1/-1;text-align:left}
+.atelier .auto-layout .agenda-list{display:none}
+.atelier .calendar-legend{margin-top:14px}
+.atelier .planner-hint{font-size:14px}
+.atelier .diary-layout .agenda-list{padding:0}
+.atelier .bride-choice{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.atelier .bride-results button{white-space:normal;overflow-wrap:anywhere}
+.atelier .slot-note{color:var(--plum);font-size:14px}
+.atelier .visit-sheet{width:min(620px,96vw);max-height:92dvh;background:var(--paper)}
+.visit-sheet .visit-bar{display:flex;justify-content:space-between;align-items:center;padding:8px 14px;border-bottom:var(--edge);background:white}
+.atelier .visit-bar button{background:none;border:0;color:var(--ink);font-weight:400;font-size:15px;padding:0 6px}
+.atelier .visit-sheet .dialog-body{padding:20px 24px}
+.atelier .visit-sheet h2{font-size:36px;outline:0}
+.visit-facts{padding:16px;margin-bottom:20px}
+.visit-facts h3{font-size:26px;margin:4px 0 9px}
+.visit-facts p{display:flex;align-items:center;gap:8px;line-height:1.45;margin:5px 0}
+.visit-facts>div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;margin-top:14px;padding-top:12px;border-top:var(--edge)}
+.visit-facts svg,.visit-folds svg{width:17px;height:17px}
+.visit-folds details{margin:0;padding:0;border:0}
+.visit-folds details+details{border-top:var(--edge)}
+.visit-folds summary,.visit-more>summary{display:flex;align-items:center;gap:10px;min-height:51px;padding:10px 15px;cursor:pointer;font-size:15px;list-style:none}
+.visit-folds summary:after{content:'›';margin-left:auto;font-size:19px}
+.visit-folds details[open] summary:after{transform:rotate(90deg)}
+.visit-folds .brief-dresses,.visit-folds .gallery-launch,.visit-folds .brief-grid{padding:0 14px 12px;display:block}
+.visit-folds .brief-grid section{padding:0}
+.visit-folds .preparation-form{padding:14px;margin:0}
+.atelier .visit-sheet .detail-actions{align-items:center;justify-content:space-between;margin:8px 0;gap:6px}
+.visit-more[open]{width:100%}
+.visit-tools{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.visit-sheet .detail-actions>a{font-weight:500;font-size:15px;text-decoration:none;padding:10px 0}
+.visit-more>summary{padding:10px 0;color:var(--muted)}
+.atelier .visit-sheet .dialog-actions{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;text-align:center;background:white;padding:14px 20px calc(12px + env(safe-area-inset-bottom))}
+.atelier .visit-sheet .dialog-actions button{width:100%;min-height:50px;font-size:16px}
+.atelier .visit-sheet .dialog-actions small{font-size:14px}
+.atelier .visit-sheet .form-alert{text-align:left;margin-bottom:8px}
+.atelier .visit-sheet .dialog-actions form{margin:0}
+@media(min-width:1001px) and (max-width:1190px){
+ .atelier .sidebar{width:182px;padding-inline:10px}
+ .atelier .diary-layout.has-priorities{grid-template-columns:minmax(0,1fr) 277px;gap:15px}
+ .atelier .diary-layout .priorities .visit-row{gap:6px;padding:10px 7px}
+ .atelier .diary-layout .next-visit{padding:14px}
+ .atelier .studio .segmented :is(a,button){padding-inline:7px}
+ .atelier .studio .date-button{font-size:15px}
+}
+@media(max-width:1000px){
+ .atelier.workspace{display:block}
+ .atelier .sidebar{display:flex;flex-wrap:wrap;flex-direction:row;position:relative;align-items:center;justify-content:space-between;height:auto;width:100%;padding:10px 18px;background:white;color:var(--plum);border-bottom:var(--edge);overflow:visible}
+ .atelier .brand{margin:0;font-size:23px;font-weight:600;max-width:calc(100% - 55px)}
+ .atelier .brand .boutique-logo{width:auto;max-width:112px;height:44px}
+ .atelier .brand:has(.boutique-logo){flex-wrap:nowrap}
+ .atelier .sidebar .signed-in{display:none}
+ .atelier .mobile-signout{display:block}
+ .atelier .sidebar .quiet{color:inherit}
+ .atelier .nav-drawer{width:100%;color:var(--plum)}
+ .atelier .nav-drawer>summary{display:block;color:var(--plum);cursor:pointer}
+ .atelier .nav-drawer nav{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .atelier .nav-drawer nav :is(a:hover,a.selected){background:var(--rose);color:var(--plum)}
+ .atelier .more-links,.atelier .nav-title{grid-column:1/-1}
+ .atelier .diary-layout.has-priorities{grid-template-columns:minmax(0,1fr)}
+ .diary-layout>.priorities{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:12px;align-items:start}
+ .atelier .diary-layout>.priorities .waiting-link{grid-column:1}
+ .atelier .studio-heading{gap:8px;flex-wrap:wrap}
+ .atelier .heading-actions{gap:9px}
+ .atelier .heading-actions .button{padding-inline:13px}
+ .atelier .studio-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:760px){
+ .boutique-preview .atelier #main{padding:17px 18px calc(98px + env(safe-area-inset-bottom))}
+ .atelier .sidebar{min-height:64px}
+ .boutique-preview .atelier .nav-drawer:not([open])>summary{display:none}
+ .atelier .search-toggle{position:absolute;right:10px;top:9px;display:grid;place-items:center;background:white;color:var(--plum);width:45px;height:45px;border:0;padding:0}
+ .atelier .search-toggle svg{width:22px;height:22px}
+ .atelier .studio-heading{margin-bottom:16px;flex-wrap:nowrap}
+ .atelier .studio-heading h1{font-size:34px}
+ .atelier .studio-heading .heading-actions{padding:0;margin:0;align-items:center;justify-content:flex-end}
+ .atelier :is([data-tab=overview],[data-tab=diary]) .heading-actions>.button:not(.mobile-filter),.atelier .heading-actions .desktop-add{display:none}
+ .atelier .overview-date{display:block;font-size:14px;text-align:right;color:var(--muted)}
+ .atelier .studio-heading .heading-actions .mobile-filter{display:inline-flex;font-size:14px;min-height:41px;gap:7px;padding:8px 11px}
+ .atelier .studio-heading .heading-actions .mobile-filter svg{width:16px;height:16px}
+ .atelier .heading-actions .workspace-search{display:none}
+ .atelier .heading-actions .workspace-search.searching{position:fixed;display:flex;inset:63px 0 auto;max-width:none;background:white;padding:10px 16px;z-index:45;box-shadow:0 5px 13px #311b291a}
+ .atelier .searching svg{left:28px}
+ .atelier .searching input{width:100%;font-size:16px}
+ .atelier .day-columns,.atelier .day-tools{display:block}
+ .atelier .day-list{margin:20px 0}
+ .atelier .day-list .date-strip{margin-top:10px}
+ .atelier .day-list h2{font-size:24px}
+ .atelier .diary-layout.has-priorities{display:block}
+ .diary-layout>.priorities{display:none}
+ .atelier .auto-layout .diary-board{display:none}
+ .atelier .auto-layout .agenda-list{display:block}
+ .atelier .diary-controls{gap:10px 3px;grid-template-columns:auto minmax(0,1fr);margin-bottom:13px}
+ .atelier .diary-date{grid-column:1/-1;gap:10px;grid-row:1}
+ .atelier .diary-date .date-button{order:-1;margin-right:auto;font-size:18px}
+ .atelier .diary-date a{min-width:36px}
+ .date-button span:last-child{display:block}
+ .date-button span:first-child,.atelier .desktop-filter,.atelier .segmented button{display:none!important}
+ .atelier .diary-controls .date-strip{padding:0;grid-column:1/-1;grid-row:2}
+ .atelier .date-strip a{display:grid;text-align:center;font-size:13px;gap:2px;min-height:54px}
+ .atelier .date-strip a b{font-size:16px}
+ .atelier .diary-controls .segmented{grid-column:1;grid-row:3;justify-self:start}
+ .atelier .studio .segmented a{padding:7px 13px;font-size:14px}
+ .atelier .segmented a[data-layout=agenda]{order:-1}
+ .atelier .diary-controls .visit-count{display:block;grid-column:2;grid-row:3;text-align:right;font-size:14px}
+ .atelier .visit-list .visit-row,.atelier .diary-layout .visit-list .visit-row{padding:11px 12px;gap:10px}
+ .atelier .visit-person strong{font-size:18px}
+ .atelier .visit-person small{font-size:14px}
+ .atelier .visit-person{padding-left:12px}
+ .atelier .visit-list .visit-time{min-width:49px}
+ .atelier .priorities .visit-time{min-width:77px}
+ .atelier .quick-nav{padding:7px 4px calc(7px + env(safe-area-inset-bottom));gap:0}
+ .atelier .quick-nav a,.atelier .studio .quick-nav button{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;font-size:13px;font-weight:500;min-height:54px;background:white;color:var(--plum);padding:0}
+ .atelier .quick-nav a[aria-current]{background:var(--tint)}
+ .atelier .quick-nav a:nth-child(3){border-radius:50%;background:var(--plum);color:white;width:50px;height:50px;align-self:center;justify-self:center}
+ .atelier .quick-nav a:nth-child(3) svg{width:25px;height:25px}
+ .atelier .visit-sheet,.atelier #visit-editor{width:100vw;height:100dvh;max-width:100vw;max-height:100dvh;inset:0;margin:0;border:0;border-radius:0}
+ .atelier .visit-sheet .dialog-body,.atelier #visit-editor .dialog-body{padding:18px}
+ .atelier .visit-sheet .dialog-actions{padding-inline:18px}
+ .atelier .dialog-heading{padding:15px 18px}
+ .atelier .dialog-heading h2{margin:0;font-size:29px}
+ .atelier .dialog-heading p,.atelier .dialog-heading .eyebrow{display:none}
+ .atelier .trial-banner{flex-direction:row;align-items:center;padding:7px 10px;margin-bottom:12px;font-size:13px}
+ .atelier .trial-banner small{display:none}
+ .atelier .trial-banner .button{font-size:13px;padding:6px 9px;min-height:40px}
+ .atelier .setup-heading h1{font-size:31px}
+ .atelier .setup-heading{margin-bottom:0}
+ .atelier .setup-steps ol{grid-template-columns:1fr}
+ .atelier .setup-layout{gap:6px}
+ .atelier .setup-content>header{margin-bottom:12px}
+}
+@media(max-width:370px){
+ .boutique-preview .atelier #main{padding-inline:12px}
+ .atelier .studio .segmented a{padding-inline:9px}
+ .atelier .visit-list .visit-row{padding-inline:9px;gap:7px}
+ .atelier .visit-person{padding-left:9px}
+ .atelier .visit-person strong{font-size:16px}
+ .atelier .next-visit{padding:16px}
+ .atelier .priorities .visit-time{min-width:65px}
+}
+
+.atelier .studio .segmented a{flex:none;white-space:nowrap}
+.atelier .studio .segmented{width:auto}
+.atelier .visit-more{margin:0;border:none;padding:0}
+.atelier .calendar-legend i.colour-sage{background:#eeeaf6}
+.atelier .visit-sheet .detail-actions>button{font-size:14px;background:white}
+.atelier .setup-index,.atelier .setup-heading details{border:0;padding:0;margin:0}
+.atelier :is(.setup-link,.setup-index,.setup-heading details,.everyday-guide)>summary{list-style:none}
+.atelier :is(.setup-link,.setup-index,.setup-heading details,.everyday-guide)>summary:before{content:'›';margin-right:8px;display:inline-block}
+.atelier :is(.setup-link,.setup-index,.setup-heading details,.everyday-guide)[open]>summary:before{transform:rotate(90deg)}
+@media(max-width:1000px){.atelier .topbar{display:none}}
+.atelier .admin-caption{margin-bottom:12px;font-size:14px;color:var(--muted)}
+.atelier .visit-folds .preparation-form>button:first-child{margin-bottom:14px}
+.atelier .calendar-event.narrow{grid-template-columns:minmax(0,1fr)}
+.atelier .calendar-event.short{grid-template-columns:auto minmax(0,1fr)}
+.atelier .calendar-legend span{font-size:13px;color:var(--muted)}
+.atelier .calendar-legend{background:transparent;padding:4px 0;gap:12px}
+.atelier .planner-hint{background:transparent;padding:7px 0}
+.atelier .sidebar .more-links .export-link{color:inherit}
+.atelier .diary-layout .priorities .visit-row>svg{flex-shrink:0}
+@media(max-width:760px){
+ body:not(.boutique-preview) .atelier .studio-heading{flex-wrap:wrap}
+ body:not(.boutique-preview) .atelier .heading-actions>.button{display:inline-flex}
+ .atelier .visit-sheet .dialog-body{padding-block:16px}
+ .atelier .visit-sheet .line-title{margin-bottom:12px}
+ .atelier .visit-sheet .visit-facts{margin-bottom:15px}
+ .atelier .visit-folds summary{min-height:48px}
+ .atelier .visit-sheet .line-title h3{font-size:26px}
+}

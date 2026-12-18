@@ -1,0 +1,24 @@
+<div class="priorities">
+  {% if next_visit %}
+    {% set n=next_visit %}
+    <a class="next-visit" href="{{ shop_root }}?tab=diary&amp;date={{ n.date }}&amp;visit={{ n.id }}">
+      <span class="next-label">Next confirmed visit {{ icon('chevron') }}</span>
+      <h2>{{ n.bride_name }}</h2>
+      <div class="next-time">{{ 'Today' if n.date==today else 'Tomorrow' if n.date==tomorrow else n.date|pretty_day }}, {{ n.time }} – {{ n|end_time }}</div>
+      <div>{{ n.type_name }} · {{ n.stylist }} · {{ 'Whole boutique' if n.exclusive else 'Room '+n.room|string }}</div>
+      <div class="next-foot"><span>{{ n.prep_done }} of {{ prep_labels|length }} tasks ready</span><strong>Prepare visit {{ icon('chevron') }}</strong></div>
+    </a>
+  {% else %}
+    <div class="next-visit"><h2>No confirmed visits coming up</h2>
+    {% if requests %}Review the requests below.{% else %}<a href="{{ shop_root }}?tab=website">View your booking form</a>{% endif %}</div>
+  {% endif %}
+  <section id="pending-requests">
+    <header class="line-title"><h2>Requests</h2><span class="badge requested">{{ stats.pending }} to review</span></header>
+    <div class="visit-list">
+      {% for a in requests[:3] %}{{ visit_row(a,true) }}
+      {% else %}<p class="free-day">No requests waiting for a reply.</p>{% endfor %}
+    </div>
+    {% if requests|length>3 %}<a class="all-requests" href="{{ shop_root }}?tab=diary&amp;view=agenda&amp;scope=all&amp;status=requested">View all {{ stats.pending }} requests</a>{% endif %}
+  </section>
+  {% if tab=='diary' %}<a class="waiting-link" href="{{ shop_root }}?tab=waitlist">{{ icon('clock') }} {{ stats.waiting }} {{ 'bride' if stats.waiting==1 else 'brides' }} on the waiting list {{ icon('chevron') }}</a>{% endif %}
+</div>
