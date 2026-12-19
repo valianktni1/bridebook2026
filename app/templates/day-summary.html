@@ -1,3 +1,6 @@
+{% if clear_diary %}
+{% include 'clear-diary.html' %}
+{% else %}
 <div class="day-columns">
   <div>{% include 'visit-priorities.html' %}</div>
   <section class="day-list">
@@ -8,27 +11,35 @@
   </section>
 </div>
 <div class="studio-stats">{% for label,value,colour,symbol,link,sub in [('Appointments today' if selected==today else 'Visits on selected date',stats.today,'rose','calendar','diary','Every visit, in one place'),('Pending requests',stats.pending,'gold','mail','diary','Requests ready to review'),('On the cancellation list',stats.waiting,'lilac','clock','waitlist','Brides hoping for a space'),('She said yes',stats.yes,'sage','heart','brides','A moment worth celebrating')] %}<a href="{{ shop_root }}?tab={{ link }}&amp;date={{ selected }}{% if colour=='gold' %}&amp;view=agenda&amp;scope=all&amp;status=requested{% endif %}" class="studio-stat {{ colour }}"><span>{{ label }}{{ icon(symbol) }}</span><strong>{{ value }}</strong><small>{{ sub }}</small></a>{% endfor %}</div>
-<div class="day-tools">
+{% endif %}
+<div class="day-tools{{ ' quiet-tools' if clear_diary }}">
 <div>{% if guides %}
-{% if guides.payments_access %}<section class="panel"><h2>Payments</h2><p>{{ 'Booking fees on' if guides.charging else 'Appointments are free' }}</p><a class="button" href="{{ shop_root }}/payments">Payments and settings</a></section>{% endif %}
 {% if request.query_params.get('result') in ['finish','pause','later'] and (request.query_params.get('guide')=='stock' or guides.preview) %}
 <p class="panel" role="status">{{ 'Setup reviewed.' if request.query_params.get('result')=='finish' else 'Continue later from the menu.' }}{% if request.query_params.get('guide')=='payments' %} Payment preferences are a preview only.{% endif %}</p>
 {% endif %}
+{% set stock_tip = guides.stock.count<5 and not guides.stock.paused %}
+{% set payment_tip = guides.preview and not guides.payments_access and guides.payments.count<5 and not guides.payments.paused %}
+{% set fold_guides = clear_diary and (guides.payments_access or stock_tip or payment_tip) %}
+{% if fold_guides %}<details class="extra-tools"><summary>{{ 'Stock and payments' if guides.payments_access or payment_tip else 'Stock setup' }}</summary>{% endif %}
+{% if guides.payments_access %}<section class="panel"><h2>Payments</h2><p>{{ 'Booking fees on' if guides.charging else 'Appointments are free' }}</p><a class="button" href="{{ shop_root }}/payments">Payments and settings</a></section>{% endif %}
 {% for key,title,copy in [('stock','Set up your stock','Start with one dress, print a label and try your camera.'),('payments','Plan your payment preferences','Preview only. No payments or reminders will be sent.')] %}
 {% set g=guides[key] %}
 {% if (key=='stock' or (guides.preview and not guides.payments_access)) and g.count<5 and not g.paused %}
 <section class="panel setup-reminder"><div><span class="eyebrow">Advanced · {{ g.count }} of 5 steps complete</span>
 <h2>{{ title }}</h2><p>{{ copy }}</p></div>
 <a class="button" href="{{ shop_root }}/guide/{{ key }}">{{ 'Continue' if g.count else 'Get started' }} →</a></section>
-{% endif %}{% endfor %}{% endif %}
+
+{% endif %}{% endfor %}
+{% if fold_guides %}</details>{% endif %}
+{% endif %}
 {% if order_alerts %}<section class="panel"><h2>Orders to check</h2><div class="order-alerts">{% for label,count in order_alerts.items() %}<a href="{{ shop_root }}/orders?filter={{ label|urlencode }}">{{ label }} · {{ count }}</a>{% endfor %}</div></section>{% endif %}
-{% if readiness and not readiness.ready %}
+{% if not clear_diary and readiness and not readiness.ready %}
 <aside class="setup-reminder"><div><strong>Ready for bookings · {{ readiness.count }}/{{ readiness.total }}</strong>
 <small>{% for check in readiness.checks if not check.ok %}{{ ' · ' if not loop.first }}{{ check.label }}{% endfor %}</small></div>
 <a class="button outline" href="{{ shop_root }}/readiness">Review checks</a></aside>{% endif %}
-{% include 'daily-actions.html' %}
-<details id="help" class="panel everyday-guide" style="margin:0 0 1rem;padding:1rem">
-  <summary style="cursor:pointer;min-height:44px;line-height:1.5"><strong>Help · Everyday guide and Advanced</strong><br><small>Appointments and follow-ups · Stock, orders and payments</small></summary>
+{% if not clear_diary %}{% include 'daily-actions.html' %}{% endif %}
+<details id="help" class="{{ 'panel ' if not clear_diary }}everyday-guide"{% if not clear_diary %} style="margin:0 0 1rem;padding:1rem"{% endif %}>
+  <summary style="cursor:pointer;min-height:44px;line-height:1.5"><strong>{{ 'Help and video guides' if clear_diary else 'Help · Everyday guide and Advanced' }}</strong><br><small>Appointments and follow-ups · Stock, orders and payments</small></summary>
   <video controls playsinline preload="none" aria-label="Ivory Bridal everyday guide" poster="/static/everyday/cover.jpg" style="width:100%;max-width:960px;display:block;margin:1rem auto 0;aspect-ratio:16/9;border-radius:12px;background:#382432">
     <source src="/static/everyday/guide.mp4" type="video/mp4">
     <track kind="captions" src="/static/everyday/en.vtt" srclang="en" label="English">
@@ -39,4 +50,8 @@
 </details>
 <script src="/static/everyday/player.js" defer></script>
 </div>
-<div><section class="panel"><h2>Recently in your boutique</h2>{% for event in activity %}<div class="activity"><span>{{ event.action|human_activity }}</span><small>{{ event.created|stamp }}</small></div>{% else %}<p>Your boutique’s activity will appear here.</p>{% endfor %}</section></div></div>
+<div>
+{% if clear_diary %}<details class="extra-tools"><summary>Recent activity</summary>
+{% else %}<section class="panel"><h2>Recently in your boutique</h2>{% endif %}{% for event in activity %}<div class="activity"><span>{{ event.action|human_activity }}</span><small>{{ event.created|stamp }}</small></div>{% else %}<p>Your boutique’s activity will appear here.</p>{% endfor %}
+{% if clear_diary %}</details>{% else %}</section>{% endif %}
+</div></div>

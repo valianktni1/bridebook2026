@@ -125,6 +125,63 @@ class BookingReview(unittest.TestCase):
             self.assertEqual(page.status_code, 200)
         self.assertIn(b'Review checks', studio.workspace(self.request()).body)
 
+    def test_quiet_day_matches_setup_progress_and_role(self):
+        def overview(uid='a'):
+            return studio.workspace(self.request(uid)).body.decode()
+        first = overview()
+        self.assertIn('class="clear-diary"', first)
+        self.assertIn('Your look', first)
+        self.assertIn('Start setup', first)
+        self.assertNotIn('class="studio-stats"', first)
+        self.assertIn('id="help"', first)
+        self.assertIn('/book/willow', first)
+        with store.transaction() as db:
+            store.put(db,'onboarding:s',{'done':['brand']})
+        resumed = overview()
+        self.assertIn('<h2>Your boutique</h2>', resumed)
+        self.assertEqual(resumed.count('Continue setup'), 1)
+        self.assertIn('1 of 8 steps reviewed', resumed)
+        self.assertIn('Review checks', resumed)
+        staff = overview('b')
+        self.assertIn('View booking form', staff)
+        self.assertNotIn('Continue setup', staff)
+        self.assertNotIn('/readiness', staff)
+        with store.transaction() as db:
+            store.put(db,'onboarding:s',{'done':onboarding.KEYS, 'complete':True})
+        self.assertIn('Check your booking form', overview())
+        self.assertNotIn('Continue setup', overview())
+
+    def test_quiet_day_never_hides_work(self):
+        def full():
+            body = studio.workspace(self.request()).body.decode()
+            self.assertNotIn('class="clear-diary"', body)
+            self.assertIn('class="studio-stats"', body)
+            self.assertIn('Needs attention', body)
+            return body
+        with patch.object(journey,'daily_actions',return_value=[dict(title='Call back',detail='Today',url='/')]):
+            self.assertIn('Call back', full())
+        with store.transaction() as db:
+            db.execute("INSERT INTO waitlist(id,shop_id,user_id,created,type_id) VALUES('w','s','c',?,'t')", (store.now(),))
+        self.assertIn('On the cancellation list', full())
+        with store.transaction() as db:
+            db.execute('DELETE FROM waitlist')
+        ident = self.book(date=day(5))
+        for status in ['confirmed', 'requested']:
+            with store.transaction() as db:
+                db.execute("UPDATE appointments SET status=? WHERE id=?", (status,ident))
+            self.assertIn('visit='+ident,full())
+
+    def test_setup_header_and_scoped_controls(self):
+        body = asyncio.run(onboarding.page(self.request(step='brand'))).body.decode()
+        self.assertIn('setup-stage', body)
+        self.assertIn('data-brand-preview', body)
+        self.assertEqual(body.count('data-brand-preset='), 6)
+        self.assertEqual(body.count('aria-current="step"'), 1)
+        self.assertIn('form="keep-look"', body)
+        self.assertLess(body.index('Finish later'),body.index('data-brand-form'))
+        self.assertLess(body.index('data-brand-form'),body.index('Copy your team sign-in link'))
+        self.assertNotIn('boutique-start.css', studio.workspace(self.request(tab='diary')).body.decode())
+
     def test_search_and_all_pending(self):
         for q in ('Holly', 'c@example.invalid'):
             result = studio.workspace(self.request(tab='diary', q=q)).body

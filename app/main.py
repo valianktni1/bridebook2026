@@ -63,7 +63,7 @@ def render(request,template,**context):
  if scoped and 'shop' not in context:context['shop']=scoped
  shop=context.get('shop');root=workspace_root(request,shop) if shop else '/shop'
  from .branding import context as brand_context
- from .onboarding import progress
+ from .onboarding import progress,STEPS
  context.update(brand={},brand_css='',brand_colour='#563b50',trial_info=None)
  if shop:
   with connect() as c:
@@ -76,7 +76,10 @@ def render(request,template,**context):
    if u and u['role'] in ('owner','admin'):
     from .trials import status as trial_status
     context['trial_info']=trial_status(c,shop['id'])
-   if u and u['role'] in ('owner','admin'):context.setdefault('setup_progress',progress(c,shop))
+   if u and u['role'] in ('owner','admin'):
+    setup=context.setdefault('setup_progress',progress(c,shop))
+    if context.get('tab')=='overview':
+     context['setup_step_title']=next((title for key,title,_ in STEPS if key==setup['next']),'Boutique setup')
  if u and u['role'] in ('admin','owner'):
   from .advanced import summary
   context['advanced']=summary(u)
@@ -86,7 +89,7 @@ def render(request,template,**context):
   if u['role']=='owner' and context['advanced'] and context['advanced']['stage']=='Inventory enabled':
    from .guides import progress as guide_progress
    with connect() as c:context['guides']=guide_progress(c,context['advanced']['id'])
- return HTMLResponse(env.get_template(template).render(request=request,user=u,csrf=token,base=BASE,version='1.7.0',public_layout=template in ('auth.html','book.html','trial-signup.html','trial-paused.html','email-check.html'),shop_root=root,shop_workspace=template in ('shop.html','studio.html','brief.html','onboarding.html','collection-import.html','readiness.html'),account_url=root+'/account' if u and u['role'] in ('owner','staff') else '/account',logout_url=root+'/logout' if u and u['role'] in ('owner','staff') else '/logout',**context))
+ return HTMLResponse(env.get_template(template).render(request=request,user=u,csrf=token,base=BASE,version='1.7.1',public_layout=template in ('auth.html','book.html','trial-signup.html','trial-paused.html','email-check.html'),shop_root=root,shop_workspace=template in ('shop.html','studio.html','brief.html','onboarding.html','collection-import.html','readiness.html'),account_url=root+'/account' if u and u['role'] in ('owner','staff') else '/account',logout_url=root+'/logout' if u and u['role'] in ('owner','staff') else '/logout',**context))
 def require_admin(request):
  if not current(request) or current(request)['role']!='admin':raise HTTPException(403,'Administrator access is required.')
 def shop_for(request,c,ident=None):
@@ -195,7 +198,7 @@ async def http_error(request,exc):
 @app.get('/health')
 def health():
  with connect() as c:c.execute('SELECT 1').fetchone()
- return {'status':'ok','version':'1.7.0'}
+ return {'status':'ok','version':'1.7.1'}
 @app.get('/')
 def index(request:Request):
  with connect() as c:ready=c.execute("SELECT 1 FROM users WHERE role='admin'").fetchone()

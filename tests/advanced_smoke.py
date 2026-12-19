@@ -313,7 +313,11 @@ with TestClient(m.app,follow_redirects=False) as client:
         assert post(savepay,**dict(publish,revision=17))==303
         with m.connect() as c:
             ticket=pm.quote(pm.policy(c,'rose'),'type')
-            day=(pm.today()+timedelta(days=9)).isoformat()
+            # The test boutique closes on Mondays.
+            visit_day=pm.today()+timedelta(days=9)
+            if visit_day.weekday()==0:
+                visit_day+=timedelta(days=1)
+            day=visit_day.isoformat()
             tm=m.slots(c,shop,'type',day)[0]
         response=book('type','online',accept_fee='yes',quote_type=ticket)
         assert response.status_code==303 and 'Continue to payment' in client.get(response.headers['location']).text

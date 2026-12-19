@@ -1,18 +1,74 @@
 {% extends 'base.html' %}
 {% from 'studio_macros.html' import type_options,token with context %}
 {% block content %}
-<header class="setup-heading"><h1>Boutique setup</h1><details><summary>Setup help</summary><p>You can save your progress and come back whenever you like.</p>
-<a class="button" href="https://youtu.be/sfzcY-zxz0k" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">▶</span> Watch the 3-minute setup guide</a>
-<p>Opens in a new tab so you can pause and follow along at your own pace.</p></details><label class="setup-progress-label">{{ setup_progress.count }} of {{ setup_progress.total }} steps reviewed<progress max="{{ setup_progress.total }}" value="{{ setup_progress.count }}">{{ setup_progress.count }}/{{ setup_progress.total }}</progress></label>{% if setup_progress.complete %}<p role="status">Your setup is complete. You can still change any of these settings.</p>{% endif %}</header>
+<header class="setup-heading">
+  <h1>Boutique setup</h1>
+  <form method="post" action="{{ shop_root }}/onboarding" data-setup-save>
+    {{ hidden(shop) }}<input type="hidden" name="step" value="{{ step }}">
+    {% if setup_progress.complete %}<a class="button outline" href="{{ shop_root }}?tab=overview">Back to your day</a>
+    {% else %}<button class="outline" name="action" value="later" title="Save edits before leaving. You can return to setup from your dashboard.">Finish later</button>{% endif %}
+  </form>
+</header>
+{% if setup_progress.complete %}<p role="status">Your setup is complete. You can still change any of these settings.</p>{% endif %}
 {% if step!='collection' %}{% include 'collection-job-status.html' %}{% endif %}
-<details class="panel setup-link"><summary>Copy your team sign-in link</summary>
-<label>Boutique sign-in<input id="team-link" readonly value="{{ base }}/shop/{{ shop.slug }}"></label>
-<button type="button" class="outline" data-copy="team-link">Copy sign-in link</button>
-<p class="help">For owners and staff only. Use the booking form link for brides.</p></details>
-<div class="setup-layout"><details class="setup-index"><summary>All setup steps · {{ step_index+1 }} of {{ steps|length }}</summary><nav class="setup-steps" aria-label="Boutique setup steps"><ol>{% for key,title,description in steps %}<li><a href="{{ shop_root }}/onboarding?step={{ key }}" {% if step==key %}aria-current="step"{% endif %}><span>{{ '✓' if key in setup_progress.done else loop.index }}</span><div><strong>{{ title }}</strong><small>{{ 'Reviewed' if key in setup_progress.done else 'To review' }}</small></div></a></li>{% endfor %}</ol></nav></details>
-<section class="setup-content"><header><span class="eyebrow">STEP {{ step_index+1 }} OF {{ steps|length }}</span><h2>{{ steps[step_index][1] }}</h2><p>{{ steps[step_index][2] }}</p></header>
+<div class="setup-layout">
+  <div class="setup-rail">
+    <label class="setup-progress-label">{{ setup_progress.count }} of {{ setup_progress.total }} steps reviewed
+      <progress max="{{ setup_progress.total }}" value="{{ setup_progress.count }}">{{ setup_progress.count }}/{{ setup_progress.total }}</progress>
+    </label>
+    <details class="setup-index">
+      <summary>All setup steps</summary>
+      <nav class="setup-steps" aria-label="Boutique setup steps">
+        <ol>{% for key,title,description in steps %}
+          <li><a href="{{ shop_root }}/onboarding?step={{ key }}" {% if step==key %}aria-current="step"{% endif %}>
+            <span aria-hidden="true">{{ '✓' if key in setup_progress.done else loop.index }}</span>
+            <strong>{{ title }}{% if key in setup_progress.done %}<span class="sr-only"> · Reviewed</span>{% endif %}</strong>
+          </a></li>
+        {% endfor %}</ol>
+      </nav>
+    </details>
+  </div>
+  <section class="setup-content">
+    <header>
+      <span class="eyebrow">Step {{ step_index+1 }} of {{ steps|length }}</span>
+      <h2>{{ steps[step_index][1] }}</h2>
+      {% if step!='brand' %}<p>{{ steps[step_index][2] }}</p>{% endif %}
+    </header>
 {% if step=='brand' %}
-<form class="panel" method="post" action="{{ shop_root }}/brand" enctype="multipart/form-data" data-brand-form>{{ hidden(shop) }}<input type="hidden" name="return_setup" value="brand"><input type="hidden" name="continue_setup" value="brand"><h3>Your name. Your look.</h3><p>Your logo appears in your workspace, shop sign-in and bride booking pages. Your brand colour creates a coordinated palette throughout your boutique’s app.</p><label>Upload your logo · optional<input type="file" name="logo" accept="image/png,image/jpeg,image/webp" data-brand-logo></label><p class="help">PNG, JPEG or WebP · up to 2 MB. A transparent PNG works well. Your original logo colours stay as uploaded.</p>{% if brand.logo %}<label class="check"><input type="checkbox" name="remove_logo"> Remove the current logo and use my boutique initials</label>{% endif %}<div class="brand-colour-fields"><label>Brand colour<input type="color" name="colour" value="{{ brand_colour }}" data-brand-colour></label><label>Or enter a colour code<input type="text" value="{{ brand_colour }}" pattern="#[0-9a-fA-F]{6}" maxlength="7" data-brand-hex aria-describedby="colour-help"></label></div><p id="colour-help" class="help">Try a dark pink, a soft sage or your exact brand colour. Buttons use a readable shade; cards stay soft and distinct. Status labels keep their meaning.</p><div class="brand-presets" aria-label="Colour ideas">{% for colour,label in [('#a62d66','Dark pink'),('#456b59','Sage'),('#76539b','Lavender'),('#285c83','Blue'),('#945b39','Terracotta'),('#563b50','Original plum')] %}<button type="button" class="outline" data-brand-preset="{{ colour }}">{{ label }}</button>{% endfor %}</div><section class="brand-preview" aria-label="Brand preview" data-brand-preview><header>{% include 'brand-mark.html' %}<strong>{{ shop.name }}</strong></header><h3>Your next lovely moment.</h3><div class="brand-preview-cards"><div class="rose"><strong>Your appointments</strong><small>Time for every little detail.</small></div><div class="lilac"><strong>Your brides</strong><small>A welcome that feels personal.</small></div><div class="sage"><strong>Your collection</strong><small>A few to fall for.</small></div></div><span class="button">Book a bridal appointment</span><p class="help" data-brand-preview-note role="status">Preview your look, then save to apply it.</p></section><button>Save & continue</button></form>
+<form class="panel look-form" method="post" action="{{ shop_root }}/brand" enctype="multipart/form-data" data-brand-form>
+  {{ hidden(shop) }}
+  <input type="hidden" name="return_setup" value="brand"><input type="hidden" name="continue_setup" value="brand">
+  <div class="look-controls">
+    <label>Logo (optional)<input type="file" name="logo" accept="image/png,image/jpeg,image/webp" data-brand-logo aria-describedby="logo-help"></label>
+    <p class="help" id="logo-help">PNG, JPEG or WebP up to 2 MB. {{ 'Keep your current logo or upload a new one.' if brand.logo else 'Leave blank to use your initials.' }}</p>
+    {% if brand.logo %}<label class="check"><input type="checkbox" name="remove_logo"> Use my boutique initials instead</label>{% endif %}
+    <fieldset class="look-colours"><legend>Brand colour</legend>
+      <div class="brand-presets">
+        {% for colour,label in [('#563b50','Plum'),('#a62d66','Dark pink'),('#76539b','Lavender'),('#285c83','Blue'),('#456b59','Sage'),('#945b39','Terracotta')] %}
+        <button type="button" aria-label="{{ label }}" title="{{ label }}" aria-pressed="{{ 'true' if colour==brand_colour|lower else 'false' }}" data-brand-preset="{{ colour }}" style="--sample:{{ colour }}"></button>
+        {% endfor %}
+      </div>
+      <div class="brand-colour-fields">
+        <label><span class="sr-only">Custom colour</span><input type="color" name="colour" value="{{ brand_colour }}" data-brand-colour></label>
+        <label><span class="sr-only">Colour code</span><input type="text" value="{{ brand_colour }}" pattern="#[0-9a-fA-F]{6}" maxlength="7" data-brand-hex aria-describedby="colour-help" spellcheck="false"></label>
+      </div>
+      <p id="colour-help" class="help">Choose a shade or enter your own colour code.</p>
+    </fieldset>
+  </div>
+  <section class="brand-preview" aria-label="Brand preview" data-brand-preview>
+    <span class="eyebrow">Booking page preview</span>
+    <header data-initials="{{ shop.name|initials }}">{% include 'brand-mark.html' %}<strong>{{ shop.name }}</strong></header>
+    <span class="button">Book a bridal appointment</span>
+    <p class="help" data-brand-preview-note role="status">Save to apply your choices.</p>
+  </section>
+  <div class="look-action">
+    <button class="quiet" form="keep-look" type="submit" name="reviewed" value="on">Keep current look</button>
+    <button type="submit">Save &amp; continue</button>
+  </div>
+</form>
+<form id="keep-look" method="post" action="{{ shop_root }}/onboarding">
+  {{ hidden(shop) }}<input type="hidden" name="step" value="brand">
+</form>
 {% elif step=='details' %}
 <form method="post" action="{{ shop_root }}/settings" class="panel">{{ hidden(shop) }}<input type="hidden" name="return_setup" value="details"><div class="form-grid">{{ field('Boutique name','name','text',shop.name) }}{{ field('Contact email','email','email',shop.email) }}{{ field('Phone','phone','tel',shop.phone,false) }}{{ field('Your website · optional','website','text',import_website,false,'maxlength="2000" autocomplete="url"') }}{{ field('Fitting rooms','rooms','number',shop.rooms,true,'min="1" max="20"') }}{{ field('Minutes between visits','buffer','number',shop.buffer,true,'min="0" max="120"') }}</div><p class="help">Saving your website starts a background search for designers and dresses while you carry on with setup. You will review the results in Your collection before anything is added.</p><label>Address<textarea name="address">{{ shop.address }}</textarea></label><h3>Opening hours · UK time</h3>{% for h in hours %}<fieldset class="setup-day"><legend>{{ ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'][loop.index0] }}</legend><label class="check"><input type="checkbox" name="open{{ loop.index0 }}" {% if h.open %}checked{% endif %}> Open</label><div class="form-grid"><label>From<input type="time" name="from{{ loop.index0 }}" value="{{ h['from'] }}" required></label><label>Until<input type="time" name="to{{ loop.index0 }}" value="{{ h.to }}" required></label></div></fieldset>{% endfor %}<button name="save_next" value="details">Save &amp; continue</button> <button class="outline">Save boutique & hours</button></form>
 {% elif step=='visits' %}
@@ -41,5 +97,28 @@
 {% include 'readiness-summary.html' %}<a class="button outline" href="{{ shop_root }}/readiness">Complete my launch checks</a>
 <div class="setup-tour">{% for title,copy,target in [('Your day & diary','Review requests, prepare visits and find the next actions that need you.','overview'),('Your brides','Keep preferences, shortlist, visit history and private notes together. Brides can update their own details in their private area.','brides'),('A gown’s journey','From a first favourite to fittings and collection. Record payments taken elsewhere and see the balance; this is not a card checkout.','brides'),('Follow-ups & cancellation list','Set a follow-up date, complete a task and approve an expiring cancellation invitation. Invitations do not hold a slot.','waitlist'),('Messages & email','Check queued and failed messages. Automatic follow-up emails are optional in your booking rules.','messages'),('Your data & access','Export bride and appointment records from their sections. Manage stylist access in settings; Mark manages platform backups.','settings')] %}<article class="panel"><h3>{{ title }}</h3><p>{{ copy }}</p><a href="{{ shop_root }}?tab={{ target }}" target="_blank" rel="noopener">Explore this section ↗</a></article>{% endfor %}</div>
 {% endif %}
-<footer class="panel setup-next"><form method="post" action="{{ shop_root }}/onboarding">{{ hidden(shop) }}<input type="hidden" name="step" value="{{ step }}"><label class="check"><input type="checkbox" name="reviewed" required> {{ 'I have explored these tools and reviewed my boutique setup' if step=='tour' else 'I have checked this step and saved any changes above' }}{% if step in ['brand','collection'] %} · keeping the current look or adding items later is fine{% endif %}</label><div class="setup-navigation">{% if step_index>0 %}<a class="button outline" href="{{ shop_root }}/onboarding?step={{ steps[step_index-1][0] }}">Back</a>{% endif %}<button>{{ 'Finish setup' if step=='tour' else 'Keep current settings & continue' if step in ('brand','details') else 'Review & continue' }}</button></div></form><form method="post" action="{{ shop_root }}/onboarding">{{ hidden(shop) }}<input type="hidden" name="step" value="{{ step }}"><button class="quiet" name="action" value="later">Finish later</button></form><p class="help">Finish later keeps your progress. Save each edited section before leaving.</p></footer></section></div>
+{% if step!='brand' %}
+<footer class="panel setup-next">
+  <form method="post" action="{{ shop_root }}/onboarding">
+    {{ hidden(shop) }}<input type="hidden" name="step" value="{{ step }}">
+    <label class="check"><input type="checkbox" name="reviewed" required>
+      {{ 'I have explored these tools and reviewed my boutique setup' if step=='tour' else 'I have checked this step and saved any changes above' }}{{ '. I can add gowns later.' if step=='collection' }}
+    </label>
+    <div class="setup-navigation">
+      <a class="button outline" href="{{ shop_root }}/onboarding?step={{ steps[step_index-1][0] }}">Back</a>
+      <button>{{ 'Finish setup' if step=='tour' else 'Review & continue' }}</button>
+    </div>
+  </form>
+</footer>
+{% endif %}
+<div class="setup-extras">
+  <a href="https://youtu.be/sfzcY-zxz0k" target="_blank" rel="noopener">Watch the 3-minute setup guide</a>
+  <details class="setup-link">
+    <summary>Copy your team sign-in link</summary>
+    <label>Boutique sign-in<input id="team-link" readonly value="{{ base }}/shop/{{ shop.slug }}"></label>
+    <button type="button" class="outline" data-copy="team-link">Copy sign-in link</button>
+    <p class="help">For owners and staff only. Use the booking form link for brides.</p>
+  </details>
+</div>
+</section></div>
 {% endblock %}

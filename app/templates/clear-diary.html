@@ -1,0 +1,47 @@
+{% set in_setup = user.role in ['owner','admin'] and setup_progress and not setup_progress.complete %}
+{% set needs_checks = readiness and not readiness.ready %}
+<div class="clear-diary">
+  <section class="clear-calendar">
+    <header class="line-title">
+      <h2>{{ selected|display_date('%A %-d %B') }}</h2>
+      <a href="{{ shop_root }}?tab=diary&amp;date={{ selected }}">View diary {{ icon('chevron') }}</a>
+    </header>
+    {% include 'date-strip.html' %}
+    <div class="clear-message">
+      {{ icon('calendar') }}
+      <div>
+        <h3>{{ 'No appointments today' if selected==today else 'No appointments on this date' }}</h3>
+        <p>No requests waiting for a reply.</p>
+      </div>
+    </div>
+  </section>
+  {% if in_setup %}
+  <section class="launch-card">
+    <span class="launch-label">Next setup step</span>
+    <h2>{{ setup_step_title }}</h2>
+    <progress max="{{ setup_progress.total }}" value="{{ setup_progress.count }}" aria-label="Setup steps reviewed"></progress>
+    <p>{{ setup_progress.count }} of {{ setup_progress.total }} steps reviewed</p>
+    <a class="button" href="{{ shop_root }}/onboarding">{{ 'Continue setup' if setup_progress.count else 'Start setup' }} {{ icon('chevron') }}</a>
+  </section>
+  {% elif needs_checks %}
+  <section class="launch-card">
+    <span class="launch-label">Online booking</span>
+    <h2>Check your booking form</h2>
+    <p>{{ readiness.count }} of {{ readiness.total }} launch checks complete</p>
+    <a class="button" href="{{ shop_root }}/readiness">Review checks {{ icon('chevron') }}</a>
+  </section>
+  {% else %}
+  <section class="launch-card">
+    <span class="launch-label">Online booking</span>
+    <h2>Your booking form</h2>
+    <p>See the times brides can choose.</p>
+    <a class="button" href="/book/{{ shop.slug }}" target="_blank" rel="noopener">View booking form {{ icon('chevron') }}</a>
+  </section>
+  {% endif %}
+</div>
+{% if in_setup or needs_checks %}
+<div class="launch-links">
+  <a href="/book/{{ shop.slug }}" target="_blank" rel="noopener">Preview booking form {{ icon('chevron') }}</a>
+  {% if in_setup and needs_checks %}<a href="{{ shop_root }}/readiness">Review checks {{ icon('chevron') }}</a>{% endif %}
+</div>
+{% endif %}
