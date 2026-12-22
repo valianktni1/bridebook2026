@@ -1,0 +1,9 @@
+<aside class="ib-install" data-install hidden>
+  <img src="/static/ivory-192.png" alt="" width="48" height="48">
+  <div><strong>Take your boutique with you</strong>
+    <p>Open your diary from your home screen and choose which alerts you receive.</p></div>
+  <div class="ib-actions"><button type="button" id="ib-install">Install Ivory Bridal</button>
+    {% if tab!='notifications' %}<a href="{{ shop_root }}/notifications">Choose alerts</a><button type="button" class="outline" id="ib-later">Later</button>{% endif %}</div>
+  <p id="ib-help" role="status" hidden></p>
+</aside>
+{% if tab!='notifications' %}<a id="ib-inbox" class="ib-open" hidden href="{{ shop_root }}/notifications">App &amp; notifications{% if pwa_count %} · {{ pwa_count }} unread{% endif %}</a>{% endif %}

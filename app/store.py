@@ -104,6 +104,8 @@ def init():
  with connect() as c:c.executescript(SCHEMA);c.execute('PRAGMA journal_mode=WAL')
  from .migrations import migrate
  migrate(connect,DATA)
+ from . import alerts
+ with connect() as c:alerts.setup(c)
  os.chmod(DATA/'bridebook.sqlite3',0o600)
  with connect() as c:ready=c.execute("SELECT 1 FROM users WHERE role='admin'").fetchone()
  if ready:(DATA/'bootstrap-token.txt').unlink(missing_ok=True)

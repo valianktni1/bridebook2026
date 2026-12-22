@@ -131,6 +131,10 @@ def create_booking(c,shop,d,bride=None,actor=None):
  if amount:status='requested'
  c.execute('INSERT INTO appointments(id,shop_id,bride_id,staff_id,type_id,date,time,duration,room,guests,status,notes,created,exclusive,updated) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',(ident,shop['id'],bride['id'],sid,t['id'],d['date'],d['time'],t['duration'],room,g,status,text(d.get('notes'),2000),now(),int(exclusive_visit(shop,t,d['date'])),now()))
  dresses=checked_dresses(c,shop['id'],d.get('dress_ids',[]));c.executemany('INSERT INTO visit_favourites VALUES(?,?)',[(ident,x) for x in dresses])
+ from .alerts import emit
+ if actor is None:emit(c,shop['id'],'lead','visit',ident,sid)
+ emit(c,shop['id'],'visit','visit',ident,sid)
+ if dresses:emit(c,shop['id'],'shortlist','visit',ident,sid)
  # Unverified requests never overwrite an existing customer's profile or global favourites.
  if not new_bride and actor is None and 'email' in d:
   keep_visit_updates(c,bride,ident,d)
@@ -158,7 +162,11 @@ def edit_booking(c,shop,row,d,actor):
  check_visit(c,row['id'],status,t['id'])
  c.execute('UPDATE appointments SET date=?,time=?,type_id=?,duration=?,staff_id=?,room=?,guests=?,notes=?,exclusive=?,status=?,updated=?,revision=revision+1,reminded=0,attendance_confirmed=0 WHERE id=?',(values['date'],values['time'],t['id'],t['duration'],sid,room,g,text(values.get('notes'),2000),int(exclusive_visit(shop,t,values['date'])),status,now(),row['id']))
  if 'favourites_present' in d:
-  ids=checked_dresses(c,shop['id'],d.get('dress_ids',[]));c.execute('DELETE FROM visit_favourites WHERE appointment_id=?',(row['id'],));c.executemany('INSERT INTO visit_favourites VALUES(?,?)',[(row['id'],x) for x in ids])
+  ids=checked_dresses(c,shop['id'],d.get('dress_ids',[]))
+  if set(ids)!={f[0] for f in c.execute('SELECT dress_id FROM visit_favourites WHERE appointment_id=?',(row['id'],))}:
+   from .alerts import emit
+   emit(c,shop['id'],'shortlist','visit',row['id'],sid)
+  c.execute('DELETE FROM visit_favourites WHERE appointment_id=?',(row['id'],));c.executemany('INSERT INTO visit_favourites VALUES(?,?)',[(row['id'],x) for x in ids])
  c.execute("UPDATE outbox SET status='cancelled' WHERE appointment_id=? AND status='queued'",(row['id'],))
  bride=c.execute('SELECT * FROM users WHERE id=?',(row['bride_id'],)).fetchone()
  queue(c,bride['email'],'Your bridal appointment has been updated',f"Your {t['name']} is now on {values['date']} at {values['time']} (UK time), with status {status}.\n\nYour boutique: {shop['name']} · {shop['email']}\nYour private area: {BASE}/login",shop['id'],bride['id'],appointment=row['id'])

@@ -1,0 +1,46 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="ib-page">
+  <span class="eyebrow">{{ shop.name }} · {{ user.name }}</span>
+  <h1>App &amp; notifications</h1>
+  {% include 'install.html' %}
+  <section class="ib-card" id="ib-device" data-key="{{ public_key }}" data-linked="{{ 1 if connected else 0 }}" data-token="{{ csrf }}">
+    <h2>This device</h2>
+    <p id="ib-status" role="status">Checking notification support…</p>
+    <div class="ib-actions">
+      <button type="button" id="ib-enable" hidden>Enable notifications</button>
+      <button type="button" id="ib-test" hidden>Send a test</button>
+      <button type="button" id="ib-disable" class="outline" hidden>Turn off on this device</button>
+    </div>
+    <p class="ib-note">Lock screen alerts keep names and amounts private. Signing out or reaching the end of your seven-day session disconnects this device. Enable alerts again when you sign back in.</p>
+  </section>
+  <div class="ib-grid">
+    <form class="ib-card" method="post" action="{{ shop_root }}/notifications">
+      {{ hidden() }}<input type="hidden" name="action" value="save">
+      <h2>My alerts</h2>
+      <p>Choose what goes into your inbox and to your connected devices. Email settings stay the same.</p>
+      {% for key, pair in topics.items() %}
+      <label class="ib-row">{{ pair[0] }}<input type="checkbox" role="switch" name="{{ key }}" {% if key in prefs.topics %}checked{% endif %}></label>
+      {% endfor %}
+      <p class="ib-note">Enquiries come from your online booking form. If both enquiry and appointment alerts apply, you’ll receive one. Times are UK local time.</p>
+      <label class="ib-row">Only my assigned visits<input type="checkbox" role="switch" name="mine" {% if prefs.mine %}checked{% endif %}></label>
+      <label class="ib-row">Quiet hours<input type="checkbox" role="switch" name="quiet" {% if prefs.quiet %}checked{% endif %}></label>
+      <div class="ib-times"><label>From<input type="time" name="start" required value="{{ prefs.start }}"></label>
+        <label>Until<input type="time" name="end" required value="{{ prefs.end }}"></label></div>
+      <p class="ib-note">During quiet hours, updates go to your inbox without disturbing you. You can still send a test.</p>
+      <button type="submit">Save preferences</button>
+    </form>
+    <section class="ib-card" id="recent">
+      <h2>Notification centre</h2>
+      {% if pwa_count %}<form method="post" action="{{ shop_root }}/notifications">{{ hidden() }}<button name="action" value="read" class="outline">Mark all as read</button></form>{% endif %}
+      {% for n in notices %}
+      <a class="ib-alert" href="{{ shop_root }}/notifications/{{ n.id }}">
+        <small>{{ n.created|stamp }}{% if not n.seen %} · Unread{% endif %}</small>
+        <strong>{{ n.title }}</strong><span>{{ n.detail }}</span>
+      </a>
+      {% else %}<p>Your next update will appear here. Send a test from this device to try it.</p>{% endfor %}
+      <p class="ib-note">Up to 100 recent updates from the last 30 days.</p>
+    </section>
+  </div>
+</div>
+{% endblock %}

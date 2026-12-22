@@ -11,7 +11,7 @@ from starlette.background import BackgroundTask
 from jinja2 import Environment,FileSystemLoader,select_autoescape
 from .store import *
 from .booking import *
-from . import mail,backups
+from . import mail,backups,alerts,push
 ROOT=Path(__file__).parent
 COOKIE_SECURE=os.environ.get('COOKIE_SECURE','true').lower()=='true'
 HOSTS=set(os.environ.get('ALLOWED_HOSTS','bridebook.ivorydigital.uk,localhost,127.0.0.1,testserver').split(','))
@@ -29,8 +29,12 @@ async def lifespan(app):
  init();stop=threading.Event();worker=None;backup_worker=None
  if os.environ.get('MAIL_WORKER','true')=='true':worker=threading.Thread(target=mail.run,args=(stop,),daemon=True);worker.start()
  if os.environ.get('BACKUP_WORKER','true')=='true':backup_worker=threading.Thread(target=backups.run,args=(stop,),daemon=True);backup_worker.start()
+ notifier=None
+ if os.environ.get('PUSH_WORKER',os.environ.get('MAIL_WORKER','true'))=='true':
+  notifier=threading.Thread(target=push.run,args=(stop,),daemon=True);notifier.start()
  yield
  stop.set()
+ if notifier:notifier.join(timeout=15)
  if worker:worker.join(timeout=25)
  if backup_worker:backup_worker.join(timeout=25)
 app=FastAPI(lifespan=lifespan,docs_url=None,redoc_url=None,openapi_url=None)
@@ -68,6 +72,8 @@ def render(request,template,**context):
  if shop:
   with connect() as c:
    context.update(brand_context(c,shop))
+   if u and u['role'] in ('owner','staff') and getattr(request.state,'shop_portal',False) and u['shop_id']==shop['id'] and alerts.enabled(c,shop['id']):
+    context.update(pwa=True,pwa_count=alerts.unread(c,u['id']))
    context['import_website']=settings(c,'collection-site:'+shop['id'],'')
    context['designer_names']=settings(c,'collection-designers:'+shop['id'],[])
    if u and u['role'] in ('owner','admin'):
@@ -89,7 +95,7 @@ def render(request,template,**context):
   if u['role']=='owner' and context['advanced'] and context['advanced']['stage']=='Inventory enabled':
    from .guides import progress as guide_progress
    with connect() as c:context['guides']=guide_progress(c,context['advanced']['id'])
- return HTMLResponse(env.get_template(template).render(request=request,user=u,csrf=token,base=BASE,version='1.7.1',public_layout=template in ('auth.html','book.html','trial-signup.html','trial-paused.html','email-check.html'),shop_root=root,shop_workspace=template in ('shop.html','studio.html','brief.html','onboarding.html','collection-import.html','readiness.html'),account_url=root+'/account' if u and u['role'] in ('owner','staff') else '/account',logout_url=root+'/logout' if u and u['role'] in ('owner','staff') else '/logout',**context))
+ return HTMLResponse(env.get_template(template).render(request=request,user=u,csrf=token,base=BASE,version='1.8.0',public_layout=template in ('auth.html','book.html','trial-signup.html','trial-paused.html','email-check.html'),shop_root=root,shop_workspace=template in ('shop.html','studio.html','brief.html','onboarding.html','collection-import.html','readiness.html'),account_url=root+'/account' if u and u['role'] in ('owner','staff') else '/account',logout_url=root+'/logout' if u and u['role'] in ('owner','staff') else '/logout',**context))
 def require_admin(request):
  if not current(request) or current(request)['role']!='admin':raise HTTPException(403,'Administrator access is required.')
 def shop_for(request,c,ident=None):
@@ -157,7 +163,7 @@ async def guard(request,call_next):
    return JSONResponse({'resume':bool(u and u['role'] in ('owner','staff'))},headers={'Cache-Control':'no-store'})
   if shop_portal:
    tail='/'.join(parts[2:])
-   if not u and tail not in ('','forgot'):
+   if not u and tail not in ('','forgot','worker.js','app.webmanifest'):
     return JSONResponse({'detail':'Shop sign-in required'},status_code=401) if tail.startswith('api/') else redirect('/shop/'+request.state.portal_shop['slug'])
   elif path.startswith(('/admin','/shop','/bride','/account','/api')):
    if not u and path.rstrip('/') not in ('/admin','/admin/forgot'):return JSONResponse({'detail':'Sign in required'},status_code=401) if path.startswith('/api') else redirect('/admin' if path.startswith('/admin') else '/login')
@@ -198,7 +204,7 @@ async def http_error(request,exc):
 @app.get('/health')
 def health():
  with connect() as c:c.execute('SELECT 1').fetchone()
- return {'status':'ok','version':'1.7.1'}
+ return {'status':'ok','version':'1.8.0'}
 @app.get('/')
 def index(request:Request):
  with connect() as c:ready=c.execute("SELECT 1 FROM users WHERE role='admin'").fetchone()
@@ -750,6 +756,7 @@ async def favourite(request:Request):
   if not dress:raise HTTPException(404,'Dress not found.')
   if c.execute('SELECT 1 FROM favourites WHERE user_id=? AND dress_id=?',(u['id'],dress['id'])).fetchone():c.execute('DELETE FROM favourites WHERE user_id=? AND dress_id=?',(u['id'],dress['id']))
   else:c.execute('INSERT INTO favourites VALUES(?,?)',(u['id'],dress['id']))
+  alerts.emit(c,u['shop_id'],'shortlist','bride',u['id'])
  return redirect('/bride#dresses')
 @app.post('/bride/cancel')
 async def bride_cancel(request:Request):
@@ -894,3 +901,6 @@ from .inventory import router as inventory_router
 app.include_router(inventory_router)
 from .orders import router as orders_router
 app.include_router(orders_router)
+
+from .pwa import router as pwa_router
+app.include_router(pwa_router)

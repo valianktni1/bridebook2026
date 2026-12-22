@@ -3,7 +3,7 @@ import os,subprocess,sqlite3,zipfile
 from pathlib import Path
 import pytest
 ROOT=Path(__file__).resolve().parents[1]
-@pytest.mark.parametrize('mode,success',[('ok',True),('build',False),('backup',False),('config',False),('dirty',False),('recovery',False),('missing-payment',False),('keep-payment',True)])
+@pytest.mark.parametrize('mode,success',[('pilot',True),('rehearsal',False),('ok',True),('build',False),('backup',False),('config',False),('dirty',False),('recovery',False),('missing-payment',False),('keep-payment',True)])
 def test_upgrade_stops_before_recreate_on_failure(tmp_path,mode,success):
  app=tmp_path/'app';app.mkdir();(app/'compose.yaml').write_text('name: bridebook2026\n')
  data=tmp_path/'clientdata';data.mkdir();(data/'keep').write_text('must stay unchanged')
@@ -29,17 +29,24 @@ elif name=='docker':
  elif a[:2]==['exec','-i']:
   sys.stdin.read()
   if mode=='backup':sys.exit(1)
+  print('before-studio-123.zip')
+ elif a[0]=='run' and mode=='rehearsal':sys.exit(1)
  elif a[0]=='exec':
   if 'app.backups' in a and mode=='recovery':sys.exit(1)
-  print('Healthy: Ivory Bridal 1.7.1')
+  print('Healthy: Ivory Bridal 1.8.0')
 '''
  for name in ('id','git','docker'):
   file=bins/name;file.write_text(fake);file.chmod(0o755)
  env={**os.environ,'PATH':str(bins)+':'+os.environ['PATH'],'FAKE_MODE':mode,'FAKE_LOG':str(log),'BRIDEBOOK_APP_DIR':str(app),'BRIDEBOOK_DATA_DIR':str(data)}
+ if mode in ('pilot','rehearsal'):env['IVORY_PWA_PILOT']='1'
  result=subprocess.run(['bash',str(ROOT/'scripts/update-truenas.sh')],env=env,capture_output=True,text=True)
  assert (result.returncode==0)==success,result.stderr
  commands=log.read_text();recreated="'--force-recreate'" in commands
  assert recreated==(success or mode=='recovery')
+ if mode in ('pilot','rehearsal'):
+  assert 'app.pilot_check' in commands and "'--network', 'none'" in commands
+  assert ('app.alerts' in commands)==success
+  if success:assert commands.index('app.pilot_check')<commands.index('--force-recreate')<commands.index('app.alerts')
  if mode=='recovery':assert 'healthy' in result.stderr and 'Live data' in result.stderr
  if mode=='missing-payment':
   assert 'Payment settings differ' in result.stderr and "'build'" not in commands

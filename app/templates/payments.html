@@ -57,7 +57,7 @@
 </details>{% endif %}
 <h2>Appointment fees</h2>
 {% for f in visits %}
-<details class="panel"><summary>{{ f.name }} · {{ f.date }} · {{ f.status }} · {{ (f.amount-f.paid)|pounds }} due</summary>
+<details class="panel" id="pay-{{ f.visit }}" {% if request.query_params.get('item')==f.visit %}open{% endif %}><summary>{{ f.name }} · {{ f.date }} · {{ f.status }} · {{ (f.amount-f.paid)|pounds }} due</summary>
 <p>Fee {{ f.amount|pounds }} · Paid {{ f.paid|pounds }} {{ '· Credited to order' if f.credited }}</p><p>{{ f.terms }}</p>
 {% if f.session %}Stripe checkout pending. Check Stripe before changing this visit.
 {% elif not f.credited %}{{ record('visit',f.visit,f.revision,0 if f.method=='online' else f.amount-f.paid,f.paid,f.status=='cancelled') }}{% endif %}
@@ -66,7 +66,7 @@
 <h2>Dress orders</h2>
 <p>Record money you’ve taken, including the deposit. Don’t re-enter amounts already recorded on an order. Plans send reminders only when enabled. They do not debit customers.</p>
 {% for o in orders %}
-<details class="panel"><summary>{{ o.name }} · {{ o.reference }} · {{ o.stage }} · {{ (o.total-o.paid)|pounds }} left</summary>
+<details class="panel" id="pay-{{ o.bride_id }}" {% if request.query_params.get('item')==o.bride_id %}open{% endif %}><summary>{{ o.name }} · {{ o.reference }} · {{ o.stage }} · {{ (o.total-o.paid)|pounds }} left</summary>
 <p>Total {{ o.total|pounds }} · Paid {{ o.paid|pounds }} · Deposit recorded {{ o.deposit|pounds }}</p>
 {% if o.suggestion %}<p>Suggested deposit {{ o.suggestion|pounds }}</p>{% endif %}
 {% if o.stage!='Cancelled' %}

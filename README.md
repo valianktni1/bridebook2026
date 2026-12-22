@@ -1,6 +1,34 @@
 # Ivory Bridal · Bridebook 2026
 
-Self-hosted bridal appointments service for Ivory Digital. Current app version: **1.7.1**.
+Self-hosted bridal appointments service for Ivory Digital. Current app version: **1.8.0**.
+
+## Installable boutique app and notifications
+
+The feature is initially off. For the first release, run the update command below with
+`IVORY_PWA_PILOT=1 bash scripts/update-truenas.sh`. The update tests the new image
+against a disposable database copy from the private backup, with networking disabled.
+Only the active Marks Boutique workspace is enabled after the health and recovery checks.
+The normal browser workflow remains available to every shop.
+
+Open the [pilot workspace](https://bridebook.ivorydigital.uk/shop/marks-boutique).
+Use **App & notifications**, install, reopen from the icon, sign in if prompted, enable
+push and send a test. In Safari on iOS 16.4 or later, use Share → Add to Home Screen.
+Test both phones with the app closed. Check that a tap opens the inbox. Check ordinary
+desktop access too. Save preferences separately from enabling push on each device.
+Quiet hours silence pushes while keeping inbox entries. The test button bypasses quiet
+hours. An online booking is a lead. No external CRM or mailbox is monitored.
+Payment alerts are for owners and follow recorded booking fees and order payments.
+Outstanding alerts at 9 am cover unpaid booking fees and due dress balances.
+Daily and next-day digests run at 8 am and 5 pm UK time. The inbox starts when the
+team member opens notification settings. Sign-out and session expiry disconnect push.
+Re-enable it after signing back in. The offline screen never stores private records.
+
+After the pilot succeeds, run `docker exec bridebook2026-app python -m app.alerts all`
+to include active shops and free trials. Use `docker exec bridebook2026-app python -m app.alerts off`
+to stop all push and remove device links. No restart is needed. Keys are generated on
+the server and encrypted with the existing backup key. Keep backups private. Allow
+outbound HTTPS to browser push services. No app store accounts are involved.
+
 
 Read [START-HERE.md](START-HERE.md) for the complete TrueNAS/Dockge installation.
 
@@ -16,7 +44,7 @@ git pull --ff-only origin main &&
 bash scripts/update-truenas.sh
 ```
 
-This builds the image while the old app stays online, keeps the previous image, takes a consistent full private backup, recreates the app and checks that `/health` reports **1.7.1**. It preserves the client dataset, passwords and encrypted SMTP configuration. Existing Dockge YAML/image tag `bridebook2026:1.0.0` stays compatible. No new setup password or dataset is required.
+This builds the image while the old app stays online, keeps the previous image, takes a consistent full private backup, recreates the app and checks that `/health` reports **1.8.0**. It preserves the client dataset, passwords and encrypted SMTP configuration. Existing Dockge YAML/image tag `bridebook2026:1.0.0` stays compatible. No new setup password or dataset is required.
 
 The command uses the supplied `compose.yaml`. If you customised your Dockge settings, pass your actual host Compose file as the script's first argument instead: `bash scripts/update-truenas.sh /absolute/path/to/compose.yaml`. The updater checks the active Stripe settings before building. It stops if those settings would change or if there are local source changes. Keep private backups private.
 

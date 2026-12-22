@@ -1,0 +1,30 @@
+.ib-page{max-width:1120px;margin:auto}
+.ib-page h1{font-size:clamp(34px,5vw,54px);margin:6px 0 24px}
+.ib-page h2{font:500 32px/1.1 var(--serif);margin:0 0 12px}
+.ib-card,.ib-install{background:white;border:1px solid var(--line);border-radius:18px;padding:clamp(16px,2.5vw,28px);min-width:0;margin:0 0 20px;overflow-wrap:anywhere}
+.ib-card p,.ib-install p{margin:5px 0 14px}
+.ib-install{display:flex;align-items:center;flex-wrap:wrap;gap:14px;background:linear-gradient(105deg,#fffaf6,#f5eaf0);color:#392f36;padding:16px 20px}
+.ib-install img{border-radius:13px}
+.ib-install div:first-of-type{flex:1 1 225px}
+.ib-install p{margin:0;font-size:15px}
+#ib-help{flex-basis:100%}
+.ib-open:not([hidden]){display:inline-block;margin:0 0 16px}
+.ib-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ib-actions button,.ib-card button{min-height:44px;white-space:normal}
+.ib-install[hidden],.ib-actions button[hidden],#ib-help[hidden]{display:none}
+.ib-grid,.ib-times{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}
+.ib-times{gap:12px;margin-top:14px}
+.ib-times label,.ib-times input{min-width:0;width:100%}
+.ib-row,.ib-alert{display:flex;align-items:center;justify-content:space-between;gap:14px;border-top:1px solid var(--line);padding:13px 0;margin:0;font:400 16px/1.4 var(--sans);cursor:pointer}
+.ib-row input[type=checkbox]{appearance:none;flex:none;width:46px;height:26px;border-radius:18px;padding:3px;margin:0;border:1px solid #82737b;background:#eee8eb;cursor:pointer}
+.ib-row input:before{content:'';display:block;width:18px;height:18px;border-radius:50%;background:#736771}
+.ib-row input:checked{background:var(--plum);border-color:var(--plum)}
+.ib-row input:checked:before{transform:translateX(20px);background:white}
+.ib-row input:focus-visible{outline:3px solid var(--plum);outline-offset:3px}
+.ib-alert{flex-direction:column;align-items:start;gap:3px;text-decoration:none}
+.ib-alert:hover strong{text-decoration:underline}
+.ib-note,.ib-alert small{font-size:14px;color:var(--muted)}
+.ib-card form{margin:12px 0}
+@media(max-width:1060px){.ib-grid{display:block}}
+@media(max-width:520px){.ib-install{padding:14px;gap:10px}.ib-install img{display:none}.ib-actions{gap:8px}.ib-actions button{padding:10px 14px}}
+.ib-card label.ib-row{flex-direction:row;text-align:left;letter-spacing:normal;text-transform:none}.ib-card label.ib-row input[type=checkbox]{display:block;min-height:0;min-width:46px;max-width:46px;align-self:center}

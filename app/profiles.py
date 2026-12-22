@@ -30,7 +30,11 @@ def checked_dresses(c,shop_id,ids):
   if not c.execute('SELECT 1 FROM dresses WHERE id=? AND shop_id=?',(ident,shop_id)).fetchone():raise ValueError('Choose dresses from this boutique only.')
  return ids
 def replace_favourites(c,user_id,shop_id,ids):
- ids=checked_dresses(c,shop_id,ids);c.execute('DELETE FROM favourites WHERE user_id=?',(user_id,))
+ ids=checked_dresses(c,shop_id,ids)
+ if set(ids)!={r[0] for r in c.execute('SELECT dress_id FROM favourites WHERE user_id=?',(user_id,))}:
+  from .alerts import emit
+  emit(c,shop_id,'shortlist','bride',user_id)
+ c.execute('DELETE FROM favourites WHERE user_id=?',(user_id,))
  c.executemany('INSERT INTO favourites VALUES(?,?)',[(user_id,ident) for ident in ids])
 def create_bride(c,shop,d,actor=None):
  name=text(d.get('name'));address=email(d.get('email',''));phone=text(d.get('phone'),50)
