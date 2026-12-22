@@ -3,12 +3,6 @@
 .ib-page h2{font:500 32px/1.1 var(--serif);margin:0 0 12px}
 .ib-card,.ib-install{background:white;border:1px solid var(--line);border-radius:18px;padding:clamp(16px,2.5vw,28px);min-width:0;margin:0 0 20px;overflow-wrap:anywhere}
 .ib-card p,.ib-install p{margin:5px 0 14px}
-.ib-install{display:flex;align-items:center;flex-wrap:wrap;gap:14px;background:linear-gradient(105deg,#fffaf6,#f5eaf0);color:#392f36;padding:16px 20px}
-.ib-install img{border-radius:13px}
-.ib-install div:first-of-type{flex:1 1 225px}
-.ib-install p{margin:0;font-size:15px}
-#ib-help{flex-basis:100%}
-.ib-open:not([hidden]){display:inline-block;margin:0 0 16px}
 .ib-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .ib-actions button,.ib-card button{min-height:44px;white-space:normal}
 .ib-install[hidden],.ib-actions button[hidden],#ib-help[hidden]{display:none}
@@ -26,5 +20,36 @@
 .ib-note,.ib-alert small{font-size:14px;color:var(--muted)}
 .ib-card form{margin:12px 0}
 @media(max-width:1060px){.ib-grid{display:block}}
-@media(max-width:520px){.ib-install{padding:14px;gap:10px}.ib-install img{display:none}.ib-actions{gap:8px}.ib-actions button{padding:10px 14px}}
+@media(max-width:520px){.ib-actions{gap:8px}.ib-actions button{padding:10px 14px}}
 .ib-card label.ib-row{flex-direction:row;text-align:left;letter-spacing:normal;text-transform:none}.ib-card label.ib-row input[type=checkbox]{display:block;min-height:0;min-width:46px;max-width:46px;align-self:center}
+.ib-install{background:linear-gradient(105deg,#fffaf6,#f5eaf0);color:#392f36;padding:0}
+.ib-welcome{margin:0;border:0;border-bottom:1px solid #e4d6dd;border-radius:0}
+.ib-strip{display:grid;align-items:center;grid-template-columns:46px minmax(0,1fr) auto;gap:14px;max-width:1140px;margin:auto;padding:16px 20px}
+.ib-welcome .ib-strip{grid-template-columns:46px minmax(0,1fr) auto 44px}
+.ib-install img{border-radius:12px;display:block}
+.ib-copy strong{font:600 20px/1.2 var(--sans)}
+.ib-install p{margin:3px 0 0;font:400 16px/1.35 var(--sans)}
+.ib-install .ib-actions{gap:6px;flex-wrap:nowrap}
+.ib-install button{min-height:44px;padding:10px 16px;font:500 16px/1.25 var(--sans);white-space:nowrap;letter-spacing:normal}
+#ib-install{background:#563b50;color:white;border:1px solid #563b50;border-radius:10px}
+#ib-install:hover{background:#392f36}
+#ib-later,#ib-close{color:#563b50;background:transparent;border:0;box-shadow:none}
+#ib-close{display:grid;place-items:center;width:44px;height:44px;padding:0;border-radius:50%}
+#ib-later:hover,#ib-close:hover{background:#563b5010}
+.ib-install button:focus-visible{outline:3px solid #563b50;outline-offset:3px}
+#ib-help{grid-column:1/-1;margin:0}
+.ib-settings{margin-top:20px}
+@media(max-width:820px){
+  .ib-strip,.ib-welcome .ib-strip{grid-template-columns:40px minmax(0,1fr);gap:10px 12px;padding:14px 16px;align-items:start}
+  .ib-welcome .ib-strip{grid-template-columns:40px minmax(0,1fr) 32px}
+  .ib-install img{width:40px;height:40px;border-radius:10px}
+  .ib-install p{font-size:15px}
+  .ib-install .ib-actions{grid-column:2/-1;flex-wrap:wrap}
+  #ib-close{grid-column:3;grid-row:1;margin:-10px 0 0 -5px}
+}
+@media(max-width:420px){
+  .ib-strip,.ib-welcome .ib-strip{padding:14px;gap:10px}
+  .ib-install .ib-actions{grid-column:1/-1}
+  .ib-install .ib-actions button{padding:10px 12px;flex:1}
+  .ib-copy strong{font-size:18px}
+}

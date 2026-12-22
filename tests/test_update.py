@@ -33,7 +33,7 @@ elif name=='docker':
  elif a[0]=='run' and mode=='rehearsal':sys.exit(1)
  elif a[0]=='exec':
   if 'app.backups' in a and mode=='recovery':sys.exit(1)
-  print('Healthy: Ivory Bridal 1.8.0')
+  print('Healthy: Ivory Bridal 1.8.1')
 '''
  for name in ('id','git','docker'):
   file=bins/name;file.write_text(fake);file.chmod(0o755)

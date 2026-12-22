@@ -169,3 +169,23 @@ def test_disposable_rehearsal(pilot,tmp_path):
     subprocess.run([sys.executable,'-m','app.pilot_check',str(archive)],check=True)
     with store.connect() as db:
         assert db.execute("SELECT 1 FROM users WHERE name='Private preflight'").fetchone() is None
+
+def test_first_screen_before_menu_and_manual_install(pilot):
+    c,u=pilot
+    for path in (ROOT, ROOT+'/onboarding', ROOT+'?tab=overview&studio_preview=0'):
+        body=c.get(path).text
+        assert body.count('data-install')==1
+        assert body.index('data-install') < body.index('class="sidebar"')
+        assert 'id="ib-close"' in body and 'Maybe later' in body
+    for path in (ROOT+'?tab=settings',CENTRE):
+        body=c.get(path).text
+        assert body.count('id="ib-install"')==1
+        assert 'id="ib-close"' not in body
+    assert 'data-install' not in c.get(ROOT+'?tab=diary').text
+    assert 'data-install' not in c.get('/book/marks-boutique').text
+    with store.transaction() as db:
+        alerts.configure(db,'all')
+    trial=activate(c)
+    url='/shop/'+trial['slug']+'/onboarding'
+    page=c.get(url).text
+    assert page.index('data-install')<page.index('class="sidebar"')

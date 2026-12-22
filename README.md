@@ -1,6 +1,12 @@
 # Ivory Bridal · Bridebook 2026
 
-Self-hosted bridal appointments service for Ivory Digital. Current app version: **1.8.0**.
+Self-hosted bridal appointments service for Ivory Digital. Current app version: **1.8.1**.
+
+On the daily overview and initial setup the install invitation appears before the
+navigation. Close or choose Maybe later to pause it for 14 days for this member in
+this browser. Install manually from Boutique settings or App & notifications at
+any time. An ordinary update preserves the existing pilot or wider rollout.
+
 
 ## Installable boutique app and notifications
 

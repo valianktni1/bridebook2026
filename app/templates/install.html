@@ -1,9 +1,15 @@
-<aside class="ib-install" data-install hidden>
-  <img src="/static/ivory-192.png" alt="" width="48" height="48">
-  <div><strong>Take your boutique with you</strong>
-    <p>Open your diary from your home screen and choose which alerts you receive.</p></div>
-  <div class="ib-actions"><button type="button" id="ib-install">Install Ivory Bridal</button>
-    {% if tab!='notifications' %}<a href="{{ shop_root }}/notifications">Choose alerts</a><button type="button" class="outline" id="ib-later">Later</button>{% endif %}</div>
-  <p id="ib-help" role="status" hidden></p>
+{% set invitation = tab in ['overview','setup'] %}
+<aside class="ib-install{% if invitation %} ib-welcome{% endif %}" data-install hidden aria-label="Install Ivory Bridal">
+  <div class="ib-strip">
+    <img src="/static/ivory-192.png" alt="" width="46" height="46">
+    <div class="ib-copy"><strong>Install Ivory Bridal?</strong>
+      <p>Open your diary from your home screen and choose which alerts you receive.</p>
+    </div>
+    <div class="ib-actions">
+      <button type="button" id="ib-install">Install app</button>
+      {% if invitation %}<button type="button" id="ib-later">Maybe later</button>{% endif %}
+    </div>
+    {% if invitation %}<button type="button" id="ib-close" aria-label="Dismiss for 14 days" title="Dismiss for 14 days"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6L18 18M6 18L18 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>{% endif %}
+    <p id="ib-help" role="status" hidden></p>
+  </div>
 </aside>
-{% if tab!='notifications' %}<a id="ib-inbox" class="ib-open" hidden href="{{ shop_root }}/notifications">App &amp; notifications{% if pwa_count %} · {{ pwa_count }} unread{% endif %}</a>{% endif %}
