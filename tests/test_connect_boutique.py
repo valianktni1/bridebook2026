@@ -190,3 +190,94 @@ def test_diagnostic_does_not_save_or_restart(nas):
     m.diagnose()
     m.probe.assert_called_once_with('','off','IVORY_STRIPE_KEY','diagnose')
     assert path.read_bytes()==old and not active['IVORY_BOUTIQUE_LIVE']
+
+
+@pytest.mark.parametrize('dedicated,ending,expected',[
+    (False,'ture','MATCH'),(True,'xYz9','MATCH'),(True,'ture','DIFFERENT')])
+def test_compare_masked_key_only(nas,capsys,dedicated,ending,expected):
+    m,active,path=nas
+    field='IVORY_BOUTIQUE_KEY' if dedicated else 'IVORY_STRIPE_KEY'
+    if dedicated:
+        active[field]='rk_'+'live_'+'privateTestValuexYz9'
+    before=path.read_bytes()
+    m.diagnose(ending)
+    out=capsys.readouterr().out
+    assert expected in out and field in out
+    assert active[field][-4:] not in out and 'privateTestValue' not in out
+    m.probe.assert_called_once_with('','off',field,'diagnose')
+    assert path.read_bytes()==before
+
+
+@pytest.mark.parametrize('value',['long-and-private','', 'abc!', 'a\ntc'])
+def test_malformed_ending_never_echoed(nas,value):
+    m,active,path=nas
+    with pytest.raises(SystemExit) as exc:
+        m.diagnose(value)
+    assert 'four visible' in str(exc.value)
+    assert not value or value not in str(exc.value)
+    m.probe.assert_not_called()
+
+
+@pytest.mark.parametrize('phase,reason,label,expected_requests',[
+    ('diagnose','Missing permission rak_plan_read','Prices read access',4),
+    ('before','Missing permission plan_read','Prices read access',1),
+    ('diagnose','Restricted IP address 192.0.2.3','access policy',1),
+    ('diagnose','Request denied by access policy','access policy',1),
+    ('diagnose','No permissions with this key','insufficient permissions',4),
+    ('diagnose','Unexpected error','Reason unclear',4),
+    ('diagnose',None,'No Stripe error message',1),
+    ('diagnose','Requires product_read','Products read access',4)])
+def test_forbidden_details_use_only_safe_tokens(monkeypatch,capsys,phase,reason,label,expected_requests):
+    import time
+    from app import boutique_billing as billing, store
+    m=helper()
+    marker='never-print-private-data'
+    key='rk_'+'live_'+marker
+    monkeypatch.setattr(store,'BASE','https://bridebook.ivorydigital.uk')
+    monkeypatch.setenv('IVORY_STRIPE_KEY',key)
+    monkeypatch.setenv('IVORY_STRIPE_LIVE','enabled')
+    price='price_example' if phase=='before' else ''
+    monkeypatch.setattr(sys,'argv',['-',price,'off','IVORY_STRIPE_KEY',phase])
+    calls=[]
+    def get(url,**kw):
+        path=url.split('/v1/')[1]
+        calls.append(path)
+        assert kw['headers']['Authorization']=='Bearer '+key and kw['allow_redirects'] is False
+        assert 'Stripe-Account' not in kw['headers']
+        if not path.startswith('prices'):
+            assert kw['params']['created[gte]']>time.time() and kw['params']['limit']==1
+        response=Mock(status_code=403)
+        response.headers={'Request-Id':'req_MockId123' if len(calls)==1 else 'req_invalid\n'+marker}
+        if reason is None:
+            response.json.side_effect=ValueError(marker)
+        else:
+            denied={'subscriptions':'rak_subscription_read','invoices':'invoice_read',
+                    'checkout/sessions':'rak_checkout_session_read'}.get(path,reason)
+            response.json.return_value={'error':{'message':denied+' '+key,'request_log_url':marker}}
+        return response
+    monkeypatch.setattr(billing.requests,'get',get)
+    monkeypatch.setattr(billing.requests,'post',lambda *a,**k:pytest.fail('Unexpected POST'))
+    with pytest.raises(SystemExit) as proc:
+        exec(m.PROBE,{})
+    assert proc.value.code==2
+    out=capsys.readouterr().out
+    with pytest.raises(SystemExit) as exc:
+        m.check_result(subprocess.CompletedProcess([],2,out,marker))
+    message=str(exc.value)
+    for hidden in (marker,'192.0.2.3','req_invalid',key):
+        assert hidden not in out+message
+    assert label in message and 'req_MockId123' in message
+    assert len(calls)==expected_requests
+    if expected_requests==4:
+        assert calls==['prices','subscriptions','invoices','checkout/sessions']
+        assert all(word in message for word in ['Subscriptions read','Invoices read','Checkout Sessions read'])
+
+
+def test_invalid_report_rejected_in_full():
+    m=helper()
+    for extra in ['CHECK price http403 prices req_bad?private','CHECK price http403 private -',
+                  'CHECK private http403 prices -','private']:
+        result=subprocess.CompletedProcess([],2,'CHECK price http403 prices req_Example123\n'+extra,'private')
+        with pytest.raises(SystemExit) as e:
+            m.check_result(result)
+        assert 'Container check did not complete' in str(e.value)

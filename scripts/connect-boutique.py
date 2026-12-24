@@ -13,10 +13,13 @@ COMPOSE = ['docker','compose','-p','bridebook2026','-f',str(ROOT/'compose.yaml')
 FIELDS = ('IVORY_BOUTIQUE_KEY','IVORY_BOUTIQUE_PRICE','IVORY_BOUTIQUE_TAX','IVORY_BOUTIQUE_LIVE')
 PLATFORM = ('IVORY_STRIPE_KEY','IVORY_STRIPE_LIVE','IVORY_CONNECT_SECRET','IVORY_CONNECT_ACCOUNTS')
 # The existing container hides provider errors in its customer-facing responses.
-# Run in a separate process and send back only predefined status tokens.
-PROBE = """
-import os, sys, time, socket
+# Only status tokens and validated Stripe request IDs may cross this boundary.
+PROBE = r"""
+import os, sys, time, socket, re
+denials=[]
 def fail(step,reason):
+    if denials:
+        finish_denials()
     print('CHECK',step,reason)
     sys.exit(2)
 try:
@@ -38,6 +41,42 @@ cfg=dict(key=key,price=price,live=True,tax=tax)
 if phase=='after' and b.config()!=cfg:
     fail('app','config')
 
+def denied(step,response):
+    # Stripe messages may contain credentials, IPs and customer identifiers.
+    # Map known indicators to fixed labels. Never print a message or a URL.
+    try:
+        error=response.json()['error']
+        msg=(str(error.get('code',''))+' '+str(error.get('message',''))).lower()
+    except (AttributeError,ValueError,KeyError,TypeError):
+        msg=''
+    reason='unknown'
+    if any(term in msg for term in ('ip address','ip_address','ip restriction','access policy','ip allowlist')):
+        reason='policy'
+    elif 'api version' in msg or 'stripe-version' in msg:
+        reason='version'
+    else:
+        for name,label in [('plan','prices'),('price','prices'),('invoice','invoices'),
+                           ('subscription','subscriptions'),('checkout_session','checkout'),('product','products')]:
+            if re.search(r'\b(?:rak_)?'+name+r'_read\b',msg):
+                reason=label
+                break
+        if reason=='unknown' and 'permission' in msg:
+            reason='permission'
+        if not msg.strip():
+            reason='unrecognised'
+    rid=getattr(response,'headers',{}).get('Request-Id','')
+    if not isinstance(rid,str) or not re.fullmatch(r'req_[a-zA-Z0-9]{6,64}',rid):
+        rid='-'
+    denials.append((step,reason,rid))
+    if phase!='diagnose' or reason in ('policy','unrecognised','version'):
+        finish_denials()
+
+def finish_denials():
+    if denials:
+        for step,reason,rid in denials:
+            print('CHECK',step,'http403',reason,rid)
+        sys.exit(2)
+
 def read(step,path,params=None):
     # Match the app's GETs, including its version, without exposing Stripe's body.
     try:
@@ -57,6 +96,9 @@ def read(step,path,params=None):
     except requests.RequestException:
         fail(step,'transport')
     if response.status_code!=200:
+        if response.status_code==403:
+            denied(step,response)
+            return None
         if response.status_code==400:
             try:
                 msg=response.json()['error']['message'].lower()
@@ -75,24 +117,37 @@ def read(step,path,params=None):
 
 lookup='ivory_bridal_monthly_gbp_20'
 if not price:
-    items=read('catalogue','prices',{'lookup_keys[]':lookup,'active':'true','limit':2}).get('data')
-    if not isinstance(items,list) or len(items)!=1:
-        fail('catalogue','missing')
-    price=items[0].get('id','')
-    if not price.startswith('price_') or not price[6:].isalnum():
-        fail('catalogue','format')
-    cfg['price']=price
-p=read('price','prices/'+price)
-try:
-    b.validate_price(cfg,p)
-except Exception:
-    fail('price','mismatch')
-if not p.get('active') or p.get('lookup_key')!=lookup:
-    fail('price','inactive')
-for stage,path,params in [('subscriptions','subscriptions',{'price':price,'limit':1}),
-        ('checkout','checkout/sessions',{'created[gte]':int(time.time())+3600,'limit':1})]:
-    if read(stage,path,params).get('object')!='list':
+    catalogue=read('catalogue','prices',{'lookup_keys[]':lookup,'active':'true','limit':2})
+    if catalogue is not None:
+        items=catalogue.get('data')
+        if not isinstance(items,list) or len(items)!=1:
+            fail('catalogue','missing')
+        price=items[0].get('id','')
+        if not price.startswith('price_') or not price[6:].isalnum():
+            fail('catalogue','format')
+        cfg['price']=price
+if price:
+    p=read('price','prices/'+price)
+    if p is not None:
+        try:
+            b.validate_price(cfg,p)
+        except Exception:
+            fail('price','mismatch')
+        if not p.get('active') or p.get('lookup_key')!=lookup:
+            fail('price','inactive')
+# Check list permissions using an empty future interval, without downloading
+# any customer's actual invoice, subscription or Checkout Session.
+future={'created[gte]':int(time.time())+86400,'limit':1}
+for stage,path in [('subscriptions','subscriptions'),('invoices','invoices'),('checkout','checkout/sessions')]:
+    if phase!='diagnose' and stage=='invoices':
+        continue
+    params=dict(future)
+    if price and stage=='subscriptions':
+        params['price']=price
+    obj=read(stage,path,params)
+    if obj is not None and obj.get('object')!='list':
         fail(stage,'format')
+finish_denials()
 if phase=='diagnose':
     if b.config()!=cfg:
         fail('app','pending')
@@ -102,7 +157,19 @@ print('CHECK verified ok')
 """
 
 STEPS={'app':'App configuration','catalogue':'Price lookup','price':'Monthly price',
-       'subscriptions':'Subscriptions','checkout':'Checkout Sessions'}
+       'subscriptions':'Subscriptions','invoices':'Invoices','checkout':'Checkout Sessions'}
+DENIED={
+    'prices':'Stripe requires Prices read access.',
+    'products':'Stripe requires Products read access.',
+    'subscriptions':'Stripe requires Subscriptions read access.',
+    'invoices':'Stripe requires Invoices read access.',
+    'checkout':'Stripe requires Checkout Sessions read access. The app also needs Write to create checkout.',
+    'policy':'Stripe reported an IP or access policy restriction. Check the server network against the key policy.',
+    'permission':'Stripe reported insufficient permissions on this account.',
+    'version':'Stripe rejected the API version.',
+    'unrecognised':'No Stripe error message received. Check the request log before editing permissions.',
+    'unknown':'Reason unclear. Check this request in Stripe before editing permissions.',
+}
 REASONS={
     'import':'The container could not load the billing module. Check the installed release.',
     'url':'The production app URL differs from the expected URL.',
@@ -123,13 +190,28 @@ REASONS={
     'mismatch':'The price differs from the live GBP 20 monthly plan.',
     'inactive':'The price is inactive or has a different lookup key.',
     'http401':'Stripe rejected the server credential.',
-    'http403':'Stripe denied access. Check the server key permissions and IP restrictions.',
+    'http403':'Access denied. Check the failed request in Stripe before editing permissions.',
     'http404':'Stripe could not find the resource on this account.',
     'http429':'Stripe rate limit reached. Retry later.',
 }
 
 def check_result(result):
     # Never relay the container logs, raw exceptions, keys or payment details.
+    lines=result.stdout.strip().splitlines()
+    if result.returncode==2 and 1<=len(lines)<=4:
+        details=[]
+        for line in lines:
+            fields=line.split()
+            if len(fields)!=5 or fields[0]!='CHECK' or fields[2]!='http403':
+                break
+            _,step,_,reason,rid=fields
+            if step not in STEPS or reason not in DENIED or not re.fullmatch(r'-|req_[a-zA-Z0-9]{6,64}',rid):
+                break
+            details.append(f'{STEPS[step]} [http403] {DENIED[reason]}')
+            if rid!='-':
+                details.append('Stripe request '+rid)
+        else:
+            raise SystemExit('\n'.join(details))
     parts=result.stdout.strip().split()
     if result.returncode==0 and parts==['CHECK','verified','ok']:
         return
@@ -171,13 +253,21 @@ def planned(original, current, price, tax):
 
 def probe(price,tax,source,phase):
     result=subprocess.run(['docker','exec','-i',APP,'python','-',price,tax,source,phase],
-                          input=PROBE,text=True,capture_output=True,timeout=45)
+                          input=PROBE,text=True,capture_output=True,timeout=60)
     check_result(result)
     print('Verified the active £20 GBP monthly price and Stripe read access.',flush=True)
 
-def diagnose():
+def diagnose(key_ending=None):
     current=running()
     field='IVORY_BOUTIQUE_KEY' if current.get('IVORY_BOUTIQUE_KEY') else 'IVORY_STRIPE_KEY'
+    key=current.get(field,'')
+    if key_ending is not None:
+        if not re.fullmatch('[a-zA-Z0-9]{4}',key_ending):
+            raise SystemExit('Use only the four visible characters from the masked Dashboard key.')
+        if key.startswith(('rk_live_','sk_live_')):
+            kind='rk' if key.startswith('rk_') else 'sk'
+            match='MATCH' if key.endswith(key_ending) else 'DIFFERENT'
+            print(f'Dashboard ending {match} ({field}, {kind} live key).',flush=True)
     price=current.get('IVORY_BOUTIQUE_PRICE','')
     if price and not re.fullmatch('price_[A-Za-z0-9]+',price):
         raise SystemExit('Monthly price ID in the container is invalid.')
@@ -259,14 +349,17 @@ if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('price',nargs='?')
     p.add_argument('--diagnose',action='store_true',help='Check the running container without saving or restarting anything.')
+    p.add_argument('--key-ending',help='Compare the four visible characters of a masked Dashboard key locally with --diagnose.')
     p.add_argument('--tax',choices=['off','inclusive'])
     p.add_argument('--apply',action='store_true',help='Save the verified configuration and run the existing update procedure.')
     args=p.parse_args()
     try:
+        if args.key_ending is not None and not args.diagnose:
+            p.error('Use --key-ending only with --diagnose.')
         if args.diagnose:
             if args.apply or args.price or args.tax:
                 p.error('Use --diagnose on its own.')
-            diagnose()
+            diagnose(args.key_ending)
         elif args.price and args.tax:
             configure(args.price,args.tax,args.apply)
         else:
