@@ -12,30 +12,135 @@ APP = 'bridebook2026-app'
 COMPOSE = ['docker','compose','-p','bridebook2026','-f',str(ROOT/'compose.yaml')]
 FIELDS = ('IVORY_BOUTIQUE_KEY','IVORY_BOUTIQUE_PRICE','IVORY_BOUTIQUE_TAX','IVORY_BOUTIQUE_LIVE')
 PLATFORM = ('IVORY_STRIPE_KEY','IVORY_STRIPE_LIVE','IVORY_CONNECT_SECRET','IVORY_CONNECT_ACCOUNTS')
-# This runs inside the existing container. Only a status message crosses stdout.
+# The existing container hides provider errors in its customer-facing responses.
+# Run in a separate process and send back only predefined status tokens.
 PROBE = """
-import os, sys, time
-from app import boutique_billing as b, store
+import os, sys, time, socket
+def fail(step,reason):
+    print('CHECK',step,reason)
+    sys.exit(2)
+try:
+    import requests
+    from app import boutique_billing as b, store
+except Exception:
+    fail('app','import')
 price, tax, field, phase = sys.argv[1:]
 key=os.environ.get(field,'')
-if store.BASE!='https://bridebook.ivorydigital.uk' or not key.startswith(('rk_live_', 'sk_live_')):
-    sys.exit('The live app or its server-side Stripe credential is unavailable.')
+if store.BASE!='https://bridebook.ivorydigital.uk':
+    fail('app','url')
+if not key.startswith(('rk_live_', 'sk_live_')):
+    fail('app','key')
 if field=='IVORY_STRIPE_KEY' and os.environ.get('IVORY_STRIPE_LIVE')!='enabled':
-    sys.exit('The existing platform connection is not enabled.')
+    fail('app','platform')
+if key!=key.strip():
+    fail('app','whitespace')
 cfg=dict(key=key,price=price,live=True,tax=tax)
 if phase=='after' and b.config()!=cfg:
-    sys.exit('The running app did not load the selected checkout configuration.')
+    fail('app','config')
+
+def read(step,path,params=None):
+    # Match the app's GETs, including its version, without exposing Stripe's body.
+    try:
+        response=requests.get('https://api.stripe.com/v1/'+path,
+            headers={'Authorization':'Bearer '+key,'Stripe-Version':'2026-12-16.endive'},
+            params=params,timeout=8,allow_redirects=False)
+    except requests.exceptions.SSLError:
+        fail(step,'tls')
+    except requests.exceptions.Timeout:
+        fail(step,'timeout')
+    except requests.exceptions.ConnectionError:
+        try:
+            socket.getaddrinfo('api.stripe.com',443)
+        except OSError:
+            fail(step,'dns')
+        fail(step,'network')
+    except requests.RequestException:
+        fail(step,'transport')
+    if response.status_code!=200:
+        if response.status_code==400:
+            try:
+                msg=response.json()['error']['message'].lower()
+                if 'api version' in msg or 'stripe-version' in msg:
+                    fail(step,'version')
+            except (ValueError,KeyError,AttributeError,TypeError):
+                pass
+        fail(step,'http'+str(response.status_code))
+    try:
+        obj=response.json()
+        if not isinstance(obj,dict):
+            fail(step,'format')
+        return obj
+    except ValueError:
+        fail(step,'format')
+
+lookup='ivory_bridal_monthly_gbp_20'
+if not price:
+    items=read('catalogue','prices',{'lookup_keys[]':lookup,'active':'true','limit':2}).get('data')
+    if not isinstance(items,list) or len(items)!=1:
+        fail('catalogue','missing')
+    price=items[0].get('id','')
+    if not price.startswith('price_') or not price[6:].isalnum():
+        fail('catalogue','format')
+    cfg['price']=price
+p=read('price','prices/'+price)
 try:
-    p=b.api(cfg, 'prices/'+price)
     b.validate_price(cfg,p)
-    if not p.get('active') or p.get('lookup_key')!='ivory_bridal_monthly_gbp_20':
-        sys.exit('This price is inactive or belongs to another plan.')
-    b.api(cfg,'subscriptions',params={'price':price,'limit':1})
-    b.api(cfg,'checkout/sessions',params={'created[gte]':int(time.time())+3600,'limit':1})
 except Exception:
-    sys.exit('Stripe read checks failed. Check the account, price and server key permissions.')
-print('Verified the active Ivory Bridal GBP 20 monthly price and Stripe read access.')
+    fail('price','mismatch')
+if not p.get('active') or p.get('lookup_key')!=lookup:
+    fail('price','inactive')
+for stage,path,params in [('subscriptions','subscriptions',{'price':price,'limit':1}),
+        ('checkout','checkout/sessions',{'created[gte]':int(time.time())+3600,'limit':1})]:
+    if read(stage,path,params).get('object')!='list':
+        fail(stage,'format')
+if phase=='diagnose':
+    if b.config()!=cfg:
+        fail('app','pending')
+    if b.config()['tax']!='off':
+        fail('app','tax')
+print('CHECK verified ok')
 """
+
+STEPS={'app':'App configuration','catalogue':'Price lookup','price':'Monthly price',
+       'subscriptions':'Subscriptions','checkout':'Checkout Sessions'}
+REASONS={
+    'import':'The container could not load the billing module. Check the installed release.',
+    'url':'The production app URL differs from the expected URL.',
+    'key':'The container has no live server key for checkout.',
+    'whitespace':'The server key contains extra whitespace.',
+    'platform':'The existing platform key is not enabled for live use. Check IVORY_STRIPE_LIVE.',
+    'config':'The app did not load the intended checkout settings.',
+    'pending':'Stripe read checks passed, but monthly checkout is not configured as expected.',
+    'tax':'The running checkout is not set to VAT off.',
+    'tls':'Could not verify the secure connection. Check server time and certificates.',
+    'timeout':'Stripe did not respond within the time limit.',
+    'dns':'The app container could not resolve api.stripe.com.',
+    'network':'The app container could not connect to Stripe.',
+    'transport':'The secure request could not be sent.',
+    'version':'Stripe rejected the API version.',
+    'format':'Unexpected Stripe response format.',
+    'missing':'No matching active plan on the account reached from the server.',
+    'mismatch':'The price differs from the live GBP 20 monthly plan.',
+    'inactive':'The price is inactive or has a different lookup key.',
+    'http401':'Stripe rejected the server credential.',
+    'http403':'Stripe denied access. Check the server key permissions and IP restrictions.',
+    'http404':'Stripe could not find the resource on this account.',
+    'http429':'Stripe rate limit reached. Retry later.',
+}
+
+def check_result(result):
+    # Never relay the container logs, raw exceptions, keys or payment details.
+    parts=result.stdout.strip().split()
+    if result.returncode==0 and parts==['CHECK','verified','ok']:
+        return
+    if result.returncode==2 and len(parts)==3 and parts[0]=='CHECK' and parts[1] in STEPS:
+        reason=parts[2]
+        message=REASONS.get(reason)
+        if not message and re.fullmatch('http[1-5][0-9]{2}',reason):
+            message='Stripe returned an unexpected HTTP status.'
+        if message:
+            raise SystemExit(f'{STEPS[parts[1]]} [{reason}] {message}')
+    raise SystemExit('Container check did not complete. Check that bridebook2026-app is running.')
 
 def capture(cmd):
     run = subprocess.run(cmd,cwd=ROOT,capture_output=True,text=True)
@@ -67,9 +172,17 @@ def planned(original, current, price, tax):
 def probe(price,tax,source,phase):
     result=subprocess.run(['docker','exec','-i',APP,'python','-',price,tax,source,phase],
                           input=PROBE,text=True,capture_output=True,timeout=45)
-    if result.returncode:
-        raise SystemExit('Unable to verify the live monthly price and required Stripe read access. Check the server settings.')
+    check_result(result)
     print('Verified the active £20 GBP monthly price and Stripe read access.',flush=True)
+
+def diagnose():
+    current=running()
+    field='IVORY_BOUTIQUE_KEY' if current.get('IVORY_BOUTIQUE_KEY') else 'IVORY_STRIPE_KEY'
+    price=current.get('IVORY_BOUTIQUE_PRICE','')
+    if price and not re.fullmatch('price_[A-Za-z0-9]+',price):
+        raise SystemExit('Monthly price ID in the container is invalid.')
+    probe(price,'off',field,'diagnose')
+    print('Monthly checkout settings loaded with VAT off. No payment attempted.')
 
 def configure(price,tax,apply):
     if not re.fullmatch('price_[a-zA-Z0-9]+',price) or tax not in ('off','inclusive'):
@@ -144,11 +257,19 @@ def configure(price,tax,apply):
 
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('price')
-    p.add_argument('--tax',required=True,choices=['off','inclusive'])
+    p.add_argument('price',nargs='?')
+    p.add_argument('--diagnose',action='store_true',help='Check the running container without saving or restarting anything.')
+    p.add_argument('--tax',choices=['off','inclusive'])
     p.add_argument('--apply',action='store_true',help='Save the verified configuration and run the existing update procedure.')
     args=p.parse_args()
     try:
-        configure(args.price,args.tax,args.apply)
+        if args.diagnose:
+            if args.apply or args.price or args.tax:
+                p.error('Use --diagnose on its own.')
+            diagnose()
+        elif args.price and args.tax:
+            configure(args.price,args.tax,args.apply)
+        else:
+            p.error('Use --diagnose, or supply a price and --tax.')
     except (OSError,subprocess.SubprocessError,KeyError,ValueError):
         raise SystemExit('Connection check incomplete. Review the local app and Docker status before continuing.') from None

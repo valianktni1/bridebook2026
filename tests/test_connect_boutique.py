@@ -100,10 +100,13 @@ def test_probe_read_only_and_validates_catalog(monkeypatch,error):
     elif error:
         price[error]=False
     calls=[]
-    def read(cfg,path,*,params=None):
+    def read(url,**kwargs):
+        path=url.split('/v1/')[1]
         calls.append(path)
-        return price
-    monkeypatch.setattr(billing,'api',read)
+        result=Mock(status_code=200)
+        result.json.return_value=price if path.startswith('prices/') else {'object':'list'}
+        return result
+    monkeypatch.setattr(billing.requests,'get',read)
     if error:
         with pytest.raises(SystemExit):
             exec(m.PROBE,{})
@@ -111,3 +114,79 @@ def test_probe_read_only_and_validates_catalog(monkeypatch,error):
     else:
         exec(m.PROBE,{})
         assert calls==['prices/price_example','subscriptions','checkout/sessions']
+
+@pytest.mark.parametrize('stage,code',[
+    ('prices/price_example',401),('subscriptions',403),('checkout/sessions',403),
+    ('prices/price_example',404),('prices/price_example',500),('subscriptions',400),
+    ('checkout/sessions','timeout'),('prices/price_example','tls'),
+    ('prices/price_example','version'),('prices/price_example','network'),
+    ('active',None),('pending',None),('platform',None),('lookup',None)])
+def test_read_only_diagnostics(monkeypatch,stage,code,capsys):
+    from app import boutique_billing as billing,store
+    m=helper()
+    marker='not-for-output'
+    key='rk_'+'live_'+marker
+    monkeypatch.setattr(store,'BASE','https://bridebook.ivorydigital.uk')
+    monkeypatch.setenv('IVORY_STRIPE_KEY',key)
+    monkeypatch.setenv('IVORY_STRIPE_LIVE','enabled' if stage!='platform' else '')
+    monkeypatch.setenv('IVORY_BOUTIQUE_KEY',key if stage!='pending' else '')
+    monkeypatch.setenv('IVORY_BOUTIQUE_LIVE','enabled')
+    monkeypatch.setenv('IVORY_BOUTIQUE_TAX','off')
+    monkeypatch.setenv('IVORY_BOUTIQUE_PRICE','price_example')
+    no_price=stage in ('pending','lookup')
+    monkeypatch.setattr(sys,'argv',['-','' if no_price else 'price_example','off','IVORY_STRIPE_KEY','diagnose'])
+    price=dict(id='price_example',billing_scheme='per_unit',livemode=True,active=True,unit_amount=2000,
+               currency='gbp',lookup_key='ivory_bridal_monthly_gbp_20',
+               recurring=dict(interval='month',interval_count=1,usage_type='licensed'))
+    calls=[]
+    def read(url,**kw):
+        assert url.startswith('https://api.stripe.com/v1/')
+        assert kw['allow_redirects'] is False and kw['headers']['Authorization']=='Bearer '+key
+        path=url.split('/v1/')[1]
+        calls.append(path)
+        response=Mock(status_code=200)
+        response.json.return_value={'object':'list','data':[price]}
+        if path=='prices/price_example':
+            response.json.return_value=price
+        if path==stage:
+            if code in ('timeout','tls','network'):
+                raise {'timeout':billing.requests.Timeout,'tls':billing.requests.exceptions.SSLError,
+                       'network':billing.requests.ConnectionError}[code](marker)
+            response.status_code=code if isinstance(code,int) else 400
+            response.json.return_value={'error':{'message':('Invalid API Version ' if code=='version' else '')+marker}}
+        return response
+    monkeypatch.setattr(billing.requests,'get',read)
+    monkeypatch.setattr('socket.getaddrinfo',lambda *args:[])
+    monkeypatch.setattr(billing.requests,'post',lambda *a,**k:pytest.fail('No writes'))
+    try:
+        exec(m.PROBE,{})
+        exit_code=0
+    except SystemExit as exc:
+        exit_code=exc.code
+    out=capsys.readouterr().out
+    assert marker not in out
+    proc=subprocess.CompletedProcess([],exit_code,out,marker)
+    if stage in ('active','lookup'):
+        m.check_result(proc)
+        assert calls[-1]=='checkout/sessions'
+    else:
+        with pytest.raises(SystemExit) as e:
+            m.check_result(proc)
+        reason='http'+str(code) if isinstance(code,int) else code or stage
+        assert '['+reason+']' in str(e.value) and marker not in str(e.value)
+    if no_price:
+        assert calls[0]=='prices'
+
+def test_container_logs_are_never_forwarded():
+    m=helper()
+    for message in ('CHECK price private','CHECK secret http401','CHECK price http401 private','private'):
+        with pytest.raises(SystemExit) as e:
+            m.check_result(subprocess.CompletedProcess([],2,message,'private'))
+        assert 'private' not in str(e.value)
+
+def test_diagnostic_does_not_save_or_restart(nas):
+    m,active,path=nas
+    old=path.read_bytes()
+    m.diagnose()
+    m.probe.assert_called_once_with('','off','IVORY_STRIPE_KEY','diagnose')
+    assert path.read_bytes()==old and not active['IVORY_BOUTIQUE_LIVE']
