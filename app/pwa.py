@@ -42,6 +42,8 @@ def worker(request:Request):
 
 def destination(c,path,u,row):
     kind,ref=row['kind'],row['ref']
+    if kind=='trial' and u['role']=='owner':
+        return path+'/trial'
     if row['topic'] in alerts.FINANCE:
         from .payments import access
         if access(c,u['shop_id'])[0]:
@@ -67,7 +69,7 @@ def centre(request:Request):
             if row['topic'] not in topics and row['topic']!='test':
                 continue
             title=topics[row['topic']][1] if row['topic']!='test' else 'Test notification'
-            detail=row['detail'] if row['kind'] in ('day','test') else alerts.describe(c,dict(row,shop=u['shop_id']))[0]
+            detail=row['detail'] if row['kind'] in ('day','test','trial') else alerts.describe(c,dict(row,shop=u['shop_id']))[0]
             notices.append(dict(row,title=title,detail=detail))
         public=push.public(c)
         connected=bool(c.execute('SELECT 1 FROM pwa_devices WHERE session=? AND person=?',
@@ -101,7 +103,7 @@ async def edit(request:Request):
                     raise ValueError('Choose valid quiet hours.')
             if 'quiet' in d and d['start']==d['end']:
                 raise ValueError('Choose different start and end times.')
-            prefs=dict(topics=[key for key in alerts.topics(u) if key in d],mine='mine' in d,
+            prefs=dict(trial_choice=True,topics=[key for key in alerts.topics(u) if key in d],mine='mine' in d,
                        quiet='quiet' in d,start=d['start'],end=d['end'])
             alerts.save(c,u,prefs)
             return main.redirect(path+'?saved=1')
@@ -110,6 +112,9 @@ async def edit(request:Request):
             return main.redirect(path+'#recent')
         if action=='disable':
             c.execute('DELETE FROM pwa_devices WHERE session=? AND person=?',(session,person))
+            return {'ok':True}
+        if action=='installed':
+            c.execute('INSERT OR IGNORE INTO trial_installs SELECT endpoint FROM pwa_devices WHERE session=? AND person=?',(session,person))
             return {'ok':True}
         if action=='enable':
             sub=push.validate(d.get('subscription'))
@@ -120,6 +125,8 @@ async def edit(request:Request):
             c.execute('DELETE FROM pwa_devices WHERE session=? OR endpoint=?',(session,endpoint))
             c.execute('INSERT INTO pwa_devices VALUES(?,?,?,?,?)',
                 (endpoint,person,session,store.cipher().encrypt(json.dumps(sub).encode()).decode(),store.now()))
+            if d.get('installed')=='1':
+                c.execute('INSERT OR IGNORE INTO trial_installs VALUES(?)',(endpoint,))
             return {'ok':True}
         if action=='test':
             device=c.execute('SELECT endpoint FROM pwa_devices WHERE person=? AND session=?',(person,session)).fetchone()

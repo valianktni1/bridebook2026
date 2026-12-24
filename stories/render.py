@@ -49,3 +49,16 @@ with tempfile.TemporaryDirectory(prefix='ivory-stories-') as folder:
         c.cookies.clear()
         assert login(c,'charlotte@example.com').status_code==303
         render('portal','/bride')
+
+        # Private, disposable trial accounts. Rendering never contacts Stripe.
+        from test_trials import activate
+        c.cookies.clear()
+        shop=activate(c,'studio@example.org')
+        path='/shop/'+shop['slug']
+        with store.transaction() as db:
+            db.execute('UPDATE boutique_trials SET expires=? WHERE shop_id=?',(store.now()+259200,shop['id']))
+        os.environ.update(IVORY_BOUTIQUE_KEY='rk_test_fixture',IVORY_BOUTIQUE_PRICE='price_fixture',IVORY_BOUTIQUE_TAX='off')
+        render('trial-reminder',path+'/onboarding')
+        render('trial-review',path+'/trial')
+        os.environ.pop('IVORY_BOUTIQUE_KEY')
+        render('trial-help',path+'/trial')

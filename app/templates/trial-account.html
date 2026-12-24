@@ -1,1 +1,51 @@
-{% extends 'base.html' %}{% block content %}<section class="panel rose"><span class="eyebrow">{{ shop.name }}</span><h1>Your Ivory Bridal account</h1>{% if trial %}<p>{% if trial.state=='active' %}You’ve arranged continued access with Mark at £20 a month.{% elif trial.expired %}Your free trial has ended or is paused. You can still view and export your records. Editing and new online bookings are paused.{% else %}You have {{ trial.days }} days left to explore, until {{ trial.end }}.{% endif %}</p><h2>Your monthly plan</h2><p>Keep your diary, bride profiles and gown details together for <strong>£20 a month</strong>. If there’s something you wish it could do for your boutique, tell Mark. Additional bespoke development is scoped and priced separately before you agree.</p><p>Send Mark a request to arrange your subscription. No payment is taken here.</p>{% if trial.state!='active' %}{% if trial.requested %}<p class="notice">Your request is with Mark. He’ll be in touch to arrange your subscription. Nothing has been charged.</p>{% else %}<form action="{{ shop_root }}/trial" method="post">{{ hidden(shop) }}<label>Anything you’d like Mark to know? · optional<textarea name="note" maxlength="2000" placeholder="What’s been useful, or something you would love to add…"></textarea></label><button>Request continuation at £20/month</button></form>{% endif %}{% endif %}{% else %}<p>This boutique was set up directly by Mark. Contact him to discuss your account.</p>{% endif %}<div class="inline"><a href="mailto:sales@ivorydigital.uk">Email Mark for help</a></div><p class="help">You can export your bride and appointment records from their workspace sections. Trial expiry does not delete those records or cancel existing appointments.</p></section>{% endblock %}
+{% extends 'base.html' %}
+{% block content %}
+<section class="iv-plan">
+  <span class="eyebrow">{{ shop.name }}</span>
+  {% if not trial %}
+    <h1>Your Ivory Bridal account</h1><p>Mark set up your boutique directly. Contact him to discuss your account.</p>
+  {% elif trial.state=='paused' %}
+    <h1>Your account is paused</h1><p>Contact Mark about restoring access or checking payments.</p>
+  {% elif trial.phase=='scheduled' %}
+    <h1>Your card is set up</h1>
+    <p>Your first £20 payment is due on {{ trial.end }}. After that, Stripe collects £20 each month until you cancel.</p>
+    {% if trial.days==0 %}<p>We’re waiting for Stripe to confirm your first payment. Please don’t pay again.</p>{% endif %}
+  {% elif trial.phase in ('review','attention') %}
+    <h1>Let’s check your subscription</h1><p>Please contact Mark before trying another payment. We’ll check the status in Stripe with you.</p>
+  {% elif trial.state=='active' %}
+    <h1>Your boutique is active</h1>
+    {% if trial.phase=='paid' %}<p>Your £20 monthly payment is confirmed. You’re paid up to {{ trial.paid_until|stamp }} UK time.</p>
+    {% else %}<p>You’ve arranged continued access with Mark.</p>{% endif %}
+  {% else %}
+    <h1>{{ trial.heading if trial.days<=3 else 'Your Ivory Bridal account' }}</h1>
+    {% if trial.expired %}<p>Editing and new online bookings are paused. You can still view and export your records.</p>{% endif %}
+    {% if trial.custom %}<p>Mark can confirm the terms of your Advanced plan.</p>
+    {% else %}
+    <p>Keep taking online bookings with your existing diary, bride profiles and team.</p>
+    <dl>
+      <div><dt>Ivory Bridal</dt><dd>£20 a month</dd></div>
+      {% if trial.can_pay %}<div><dt>First payment</dt><dd>{{ 'Today' if trial.expired else trial.end }}</dd></div>
+      {% elif not trial.expired %}<div><dt>Free until</dt><dd>{{ trial.end }}</dd></div>{% endif %}
+    </dl>
+    {% if trial.can_pay %}
+      <p>{% if not trial.expired %}Your card won’t be charged before the trial ends. {% endif %}Stripe will charge your card £20 on the first payment date and each month after that until you cancel. Email Mark to cancel.</p>
+      <form action="{{ shop_root }}/trial" method="post">
+        {{ hidden(shop) }}<input type="hidden" name="deadline" value="{{ trial.expires }}">
+        <button name="action" value="stripe">{{ 'Resume secure checkout' if trial.phase=='open' else 'Pay £20 and subscribe' if trial.expired else 'Set up monthly payments' }}</button>
+      </form>
+      <p class="help">You’ll review the details on Stripe before you confirm. All you need is a payment card.</p>
+    {% elif trial.requested %}
+      <p class="notice">Your request is with Mark. He’ll be in touch to arrange your subscription. Nothing has been charged.</p>
+    {% else %}
+      <p>Send Mark a request to arrange your subscription. No payment is taken here.</p>
+      <form action="{{ shop_root }}/trial" method="post">{{ hidden(shop) }}
+        <label>Anything you’d like Mark to know? · optional<textarea name="note" maxlength="2000"></textarea></label>
+        <button>Request continuation at £20/month</button>
+      </form>
+    {% endif %}
+    {% endif %}
+  {% endif %}
+  <a href="mailto:admin@ivorydigital.uk">Email Mark for help</a>
+  <p class="help">Your records and existing appointments are kept even if your trial ends.</p>
+</section>
+{% endblock %}

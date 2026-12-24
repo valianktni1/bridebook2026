@@ -1,0 +1,16 @@
+<aside class="iv-renew-strip" aria-label="Trial reminder">
+  <span>{{ trial_info.heading }}</span>
+  <a href="{{ shop_root }}/trial">Review my plan</a>
+</aside>
+<dialog class="iv-renew" id="iv-renew" aria-labelledby="iv-renew-title" aria-describedby="iv-renew-info" data-end="{{ trial_info.expires }}" data-shop="{{ shop.slug }}">
+  <div class="iv-renew-date">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 2v6m10-6v6M3 11h18m-13 5 3 2 5-5"/></svg>
+    <span>{{ shop.name }}</span>
+  </div>
+  <h2 id="iv-renew-title">{{ trial_info.heading }}</h2>
+  <p id="iv-renew-info">Keep your diary open for new bookings after <strong>{{ trial_info.end }}</strong> for £20 a month.</p>
+  <p>{% if trial_info.can_pay %}Set up your card now. Your first payment is due when the free trial ends.{% else %}You can ask Mark to arrange this for you. Nothing is charged today.{% endif %}</p>
+  <a class="button" href="{{ shop_root }}/trial">{{ 'Review and set up payments' if trial_info.can_pay else 'Review my plan' }}</a>
+  <button type="button" class="outline" data-trial-close>Maybe later</button>
+</dialog>
+<script defer src="/static/trial-review.js?v=1"></script>

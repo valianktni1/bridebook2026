@@ -18,6 +18,7 @@
     <form class="ib-card" method="post" action="{{ shop_root }}/notifications">
       {{ hidden() }}<input type="hidden" name="action" value="save">
       <h2>My alerts</h2>
+      {% if user.role=='owner' and trial_info and trial_info.state=='trial' %}<p class="ib-note">Three days before your trial ends, we’ll remind you in the installed app. If we can’t send a phone alert, we’ll email you instead.</p>{% endif %}
       <p>Choose what goes into your inbox and to your connected devices. Email settings stay the same.</p>
       {% for key, pair in topics.items() %}
       <label class="ib-row">{{ pair[0] }}<input type="checkbox" role="switch" name="{{ key }}" {% if key in prefs.topics %}checked{% endif %}></label>

@@ -20,7 +20,7 @@
  <a href="{{ shop_root }}?tab=diary">Explore the diary</a>
  <a href="mailto:sales@ivorydigital.uk?subject=Help%20setting%20up%20my%20boutique">Ask Mark for help</a></div>
 </div>
-{% if trial_info and user.role=='owner' %}<p class="iv-trial"><a href="{{ shop_root }}/trial">{{ 'View access' if trial_info.expired or trial_info.state=='active' else trial_info.days|string+' trial days left · Continue for £20 a month' }}</a></p>{% endif %}
+{% if trial_info and not trial_prompt and user.role=='owner' %}<p class="iv-trial"><a href="{{ shop_root }}/trial">{{ 'View access' if trial_info.arranged or trial_info.expired or trial_info.state=='active' else trial_info.days|string+' trial days left · Continue for £20 a month' }}</a></p>{% endif %}
 {% endif %}
 <div class="setup-layout">
   <div class="setup-rail">

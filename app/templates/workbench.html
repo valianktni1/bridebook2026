@@ -1,6 +1,6 @@
-{% if trial_info and user.role=='owner' and setup_progress and not setup_progress.complete %}
+{% if trial_info and not trial_prompt and user.role=='owner' and setup_progress and not setup_progress.complete %}
 <div class="trial-access">
- <a href="{{ shop_root }}/trial">{{ 'Your account' if trial_info.state=='active' else 'Continuation requested' if trial_info.requested else 'Trial paused · Ask to continue' if trial_info.expired else trial_info.days|string+' trial days left · Continue for £20/month' }}</a>
+ <a href="{{ shop_root }}/trial">{{ 'Your account' if trial_info.arranged or trial_info.state=='active' else 'Continuation requested' if trial_info.requested else 'Trial paused · Ask to continue' if trial_info.expired else trial_info.days|string+' trial days left · Continue for £20/month' }}</a>
  {% if not trial_info.expired %}<a href="/book/{{ shop.slug }}" target="_blank" rel="noopener">See your booking page ↗</a>{% endif %}
 </div>
 {% endif %}

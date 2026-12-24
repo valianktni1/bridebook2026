@@ -22,7 +22,7 @@ import json,subprocess,sys
 target=json.load(sys.stdin)["services"]["app"].get("environment") or {}
 active=json.loads(subprocess.check_output(["docker","inspect","-f","{{json .Config.Env}}",sys.argv[1]]))
 current=dict(item.split("=",1) for item in active if "=" in item)
-for name in ("IVORY_STRIPE_KEY","IVORY_CONNECT_SECRET","IVORY_STRIPE_LIVE","IVORY_CONNECT_ACCOUNTS"):
+for name in ("IVORY_STRIPE_KEY","IVORY_CONNECT_SECRET","IVORY_STRIPE_LIVE","IVORY_CONNECT_ACCOUNTS","IVORY_BOUTIQUE_PRICE","IVORY_BOUTIQUE_KEY","IVORY_BOUTIQUE_TAX","IVORY_BOUTIQUE_LIVE"):
  if current.get(name) and target.get(name)!=current[name]:
   sys.exit("Payment settings differ from the running app. Check your Dockge compose file and environment before updating. The running app is unchanged.")
 ' "$CONTAINER"
@@ -31,7 +31,7 @@ safety_tag="bridebook2026:before-studio-$(date -u +%Y%m%d-%H%M%S)"
 docker image tag "$old_image" "$safety_tag"
 echo "Previous image retained as $safety_tag"
 echo 'Building the new image while your current app stays online…'
-candidate="bridebook2026:ivory-200-$(date -u +%Y%m%d-%H%M%S)"
+candidate="bridebook2026:ivory-201-$(date -u +%Y%m%d-%H%M%S)"
 docker build -t "$candidate" .
 echo 'Taking a complete private backup, including the database, encryption key and uploaded dresses…'
 archive=$(docker exec -i "$CONTAINER" python - <<'PY'
@@ -74,7 +74,7 @@ rollback() {
 echo 'Starting the updated app. Existing accounts, SMTP settings and shop data are kept.'
 docker compose -p bridebook2026 -f "$COMPOSE_FILE" up -d --no-deps --force-recreate app || { rollback; exit 1; }
 for attempt in $(seq 1 30); do
- if docker exec "$CONTAINER" python -c "import json,urllib.request; d=json.load(urllib.request.urlopen('http://127.0.0.1:8000/health',timeout=3)); assert d['status']=='ok' and d['version']=='2.0.0'; print('Healthy: Ivory Bridal '+d['version'])" 2>/dev/null; then
+ if docker exec "$CONTAINER" python -c "import json,urllib.request; d=json.load(urllib.request.urlopen('http://127.0.0.1:8000/health',timeout=3)); assert d['status']=='ok' and d['version']=='2.0.1'; print('Healthy: Ivory Bridal '+d['version'])" 2>/dev/null; then
   echo 'Verifying recovery from a fresh backup on this NAS…'
   if ! docker exec "$CONTAINER" python -m app.backups check; then
    echo 'The app is healthy, but its isolated recovery check failed. Live data was not restored or replaced. Open System & backups and check disk space/permissions.' >&2

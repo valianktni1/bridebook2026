@@ -13,3 +13,6 @@
     <p id="ib-help" role="status" hidden></p>
   </div>
 </aside>
+{% if invitation and not pwa_linked %}
+<p id="ib-opt-in" class="ib-opt-in" hidden><a href="{{ shop_root }}/notifications">Turn on alerts for enquiries and bookings</a></p>
+{% endif %}

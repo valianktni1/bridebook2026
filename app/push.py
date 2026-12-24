@@ -82,6 +82,13 @@ def eligible(c,row,stamp):
         AND u.active=1 AND u.role IN ('owner','staff')""",(row['session'],stamp,row['person'])).fetchone()
     if not u or not alerts.enabled(c,u['shop_id']):
         return False
+    if row['topic']=='trial':
+        from .trial_reminders import DUE,WINDOW
+        if not c.execute(f'''SELECT 1 FROM ({DUE}) q JOIN trial_reminders r
+          ON q.shop_id=r.shop AND q.expires=r.deadline AND q.owner=r.owner
+          WHERE r.notice=? AND r.owner=? AND r.channel IN ('waiting','push')''',
+          (stamp,stamp+WINDOW,row['notice'],row['person'])).fetchone():
+            return False
     pref=alerts.options(c,u)
     if row['topic']!='test':
         if (row['topic'] not in alerts.topics(u) or row['topic'] not in pref['topics']
@@ -110,6 +117,10 @@ def deliver():
                   (stamp+60,*job))
         key=signing_key(c)
         data=dict(id=row['notice'],count=alerts.unread(c,row['person']),test=row['topic']=='test')
+        if row['topic']=='trial':
+            data.update(trialEnd=int(row['ref']))
+        if row['topic']=='lead':
+            data.update(enquiry=True)
     # Never hold the booking database lock across a network call.
     try:
         sub=validate(store.cipher().decrypt(row['encrypted'].encode()).decode())
@@ -118,6 +129,8 @@ def deliver():
         log.warning('Push dispatch failed (%s)',type(error).__name__)
         status=503
     with store.transaction() as c:
+        if row['topic']=='trial' and 200<=status<300:
+            c.execute("UPDATE trial_reminders SET channel='push' WHERE notice=? AND channel='waiting'",(row['notice'],))
         if status in (404,410):
             c.execute('DELETE FROM pwa_devices WHERE endpoint=? AND session=?',(row['endpoint'],row['session']))
         elif (status in (408,429) or status>=500) and row['attempts']<3:

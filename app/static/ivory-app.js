@@ -1,6 +1,7 @@
 (() => {
   const el = id => document.getElementById('ib-' + id);
-  const {root,count,member} = document.getElementById('ivory-app').dataset;
+  const elApp = document.getElementById('ivory-app');
+  const {root,count,member} = elApp.dataset;
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const display = matchMedia('(display-mode: standalone), (display-mode: window-controls-overlay)');
@@ -79,7 +80,20 @@
   }
   async function setup() {
     const registration = await navigator.serviceWorker.register(root + '/worker.js', {scope:root,updateViaCache:'none'});
-    if (!device) return;
+    if (!device) {
+      if (standalone && 'PushManager' in window && 'Notification' in window) {
+        const config = elApp.dataset;
+        if (config.linked === '1') {
+          const subscription = await registration.pushManager.getSubscription();
+          if (config.standalone==='1' && subscription && Notification.permission==='granted') return;
+          const form = new FormData();
+          form.set('csrf', config.token);
+          form.set('action',subscription && Notification.permission==='granted' ? 'installed' : 'disable');
+          await fetch(root+'/notifications',{method:'POST',body:form,headers:{Accept:'application/json'}});
+        } else if (el('opt-in')) el('opt-in').hidden = false;
+      }
+      return;
+    }
     if (ios && !standalone) {
       status('Open the app from your home screen to enable alerts on iPhone or iPad.');
       return;
@@ -93,6 +107,7 @@
       const form = new FormData();
       form.set('csrf',device.dataset.token);
       form.set('action',action);
+      if (standalone) form.set('installed','1');
       if (subscription) form.set('subscription',JSON.stringify(subscription));
       const res = await fetch(root+'/notifications',{method:'POST',body:form,headers:{Accept:'application/json'}});
       if (res.redirected) throw Error('Sign in again to connect this device.');
@@ -109,6 +124,7 @@
     }
     const sub = await registration.pushManager.getSubscription();
     const linked = device.dataset.linked==='1';
+    if (linked && standalone && elApp.dataset.standalone!=='1' && sub && Notification.permission==='granted') await post('installed');
     buttons(linked && sub && Notification.permission==='granted');
     if (linked && (!sub || Notification.permission!=='granted')) await post('disable');
     for (const action of ['enable','disable','test']) {

@@ -1,0 +1,26 @@
+# Ivory Bridal trial reminders
+
+The existing trial stays free for 30 days. The seven-day check-in is retained. During the last 72 hours, the owner sees a dismissible reminder when opening a workspace page, plus a link to review the plan. The reminder can be dismissed for 24 hours on that device. Staff and brides do not receive subscription alerts.
+
+## On the server
+
+Use the existing TrueNAS update procedure and keep the existing environment and data volume. The new tables are additive. Check the health endpoint for 2.0.1 after updating. The mail worker schedules reminders every 15 seconds. Keep SMTP enabled and the push worker running. Until Stripe is configured, the link takes the owner to the existing manual continuation request and no charge can be started.
+
+Under **Trials & continuation**, use **Offer app notifications** for a boutique if app alerts are unavailable. Each person installs the app, opens it from the home screen and chooses **App & notifications → Enable notifications**. Use **Send a test** on your own test boutique. Team members can choose enquiry, booking and cancellation alerts. Only owners see trial alerts.
+
+The trial reminder goes to opted-in installed devices with a current session. Browser-only use, quiet hours, a disconnected device and disabled notifications use email. The email link continues to the correct shop’s plan after sign-in. The mail worker checks for failed pushes and falls back after at most ten minutes of pending attempts. A successful push service response is acceptance, not proof the phone displayed it. Opening the plan while delivery is still pending suppresses a second reminder. Signing out or session expiry disconnects the device. Re-enable notifications after signing in again.
+
+## Enabling monthly billing
+
+Use an isolated Stripe sandbox and a separate local app data directory for the initial checks. Set the following in the server environment. Never commit credentials.
+
+- `IVORY_BOUTIQUE_KEY` is a dedicated restricted platform key with read access to prices, subscriptions and expanded invoice data, plus read and create access for Checkout Sessions. The appointment payment key is independent.
+- `IVORY_BOUTIQUE_PRICE` is an active Stripe price ID for one Ivory Bridal subscription at £20 GBP per month. Use a fixed per-unit licensed price.
+- `IVORY_BOUTIQUE_TAX` accepts `off` or `inclusive` following the business owner’s decision. Inclusive requires an inclusive price and Stripe Tax configured with the appropriate registrations. The listed total stays £20.
+- `IVORY_BOUTIQUE_LIVE` stays unset for tests. Set to `enabled` only after sandbox validation and explicit approval for live payments. Live checkout is restricted to the production hostname. Local tests use a test key and a separate public URL.
+
+The app creates a Stripe-hosted subscription checkout for a single boutique after the owner clicks the payment button. The trial deadline determines the first monthly billing date with no prorated charge. An expired trial starts on checkout. A card setup is shown separately from a paid subscription. The app retrieves payment status from Stripe even if the browser closes. Only a verified £20 payment activates continuation. A verified scheduled subscription gets up to two hours at expiry while the first invoice settles. Later collection problems raise an admin alert for review. They do not suspend an active boutique automatically. Pausing app access does not cancel a subscription. Process cancellation requests in Stripe.
+
+## Release checks
+
+Run `python -m pytest tests -q`, `python tests/stripe_setup_smoke.py` and `python tests/advanced_smoke.py` with the repository root on PYTHONPATH. Build the three mobile trial stories with `npm run build-storybook`. The tests use simulated Stripe and push responses. Before enabling live payments, use a sandbox shop to verify the checkout total, billing date, first successful invoice, renewal and cancellation. Verify one real device and an email inbox belonging to your test boutique.

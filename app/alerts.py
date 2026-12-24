@@ -5,6 +5,7 @@ from . import store
 from .booking import TZ
 
 TOPICS = {
+    'trial': ('Free trial ending', 'Your Ivory Bridal trial'),
     'lead': ('New enquiries & leads', 'New online enquiry'),
     'visit': ('New appointments', 'New appointment'),
     'cancel': ('Cancellations', 'Appointment cancelled'),
@@ -20,7 +21,7 @@ TOPICS = {
     'summary': ('Daily overview · 8 am', 'Your day at a glance'),
 }
 FINANCE = {'payment','due'}
-DEFAULTS = ['lead','visit','move','cancel','wait','ready','payment']
+DEFAULTS = ['trial','lead','visit','move','cancel','wait','ready','payment']
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS pwa_gate(scope TEXT PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS pwa_preferences(
@@ -105,12 +106,15 @@ def configure(c,mode):
         c.execute('DELETE FROM pwa_devices WHERE person IN (SELECT person FROM pwa_preferences WHERE shop!=?)',(scope,))
 
 def topics(user):
-    return {k:v for k,v in TOPICS.items() if k not in FINANCE or user['role']=='owner'}
+    return {k:v for k,v in TOPICS.items() if k not in FINANCE | {'trial'} or user['role']=='owner'}
 
 def options(c,user,create=False):
     row=c.execute('SELECT options FROM pwa_preferences WHERE person=? AND shop=?',(user['id'],user['shop_id'])).fetchone()
     if row:
-        return json.loads(row[0])
+        prefs=json.loads(row[0])
+        if user['role']=='owner' and 'trial_choice' not in prefs and 'trial' not in prefs['topics']:
+            prefs['topics'].append('trial')
+        return prefs
     prefs=dict(topics=[k for k in DEFAULTS if k in topics(user)],mine=False,quiet=False,start='20:00',end='08:00')
     if create:
         save(c,user,prefs)

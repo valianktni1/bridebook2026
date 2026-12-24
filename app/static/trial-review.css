@@ -1,0 +1,22 @@
+.iv-renew-strip,.iv-renew-date,.iv-plan dl>div{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.iv-renew-strip{justify-content:space-between;padding:10px 18px;margin:0 0 20px;border:1px solid #dcc8ce;border-radius:12px;background:#f9eef1;color:#4a3042;font-weight:600}
+.iv-renew-strip a{display:inline-flex;align-items:center;min-height:44px;color:inherit;text-underline-offset:4px}
+dialog.iv-renew,.iv-plan{background:#fffdfa;color:#382e34;border:1px solid #eadde1;border-radius:20px;padding:clamp(20px,5vw,36px);box-sizing:border-box;overflow-wrap:anywhere}
+dialog.iv-renew{width:min(450px,calc(100vw - 32px));max-height:90dvh;margin:auto;position:fixed;inset:0;box-shadow:0 20px 70px #20111833;overflow:auto}
+.iv-renew::backdrop{background:rgba(34,21,30,.52)}
+.iv-renew-date{color:#71495f;font-size:16px;font-weight:600;flex-wrap:nowrap}
+.iv-renew-date svg{flex:none}
+.iv-renew h2,.iv-plan h1{color:inherit;text-wrap:balance;font-size:clamp(32px,7vw,42px);line-height:1.08;margin:20px 0 16px;letter-spacing:-.02em}
+.iv-plan{max-width:630px;margin:12px auto}
+.iv-plan dl{border-block:1px solid #e8dbdf;margin:16px 0}
+.iv-plan dl>div{align-items:baseline;justify-content:space-between;padding:12px 0;gap:4px 16px}
+.iv-plan dl>div+div{border-top:1px solid #e8dbdf}
+.iv-plan dd{margin:0;font-weight:600}
+.iv-plan p,.iv-renew p{color:inherit;line-height:1.5;font-size:16px;margin:12px 0 18px}
+.iv-plan .help{font-size:15px;margin-bottom:0}
+.iv-renew .button,.iv-renew button,.iv-plan button{display:flex;width:100%;justify-content:center;align-items:center;min-height:48px;line-height:1.25;padding:12px 16px;text-align:center;box-sizing:border-box}
+.iv-renew button.outline{margin-top:8px;background:transparent;color:inherit;border-color:transparent}
+.iv-renew :focus-visible,.iv-plan :focus-visible{outline:3px solid #ae7594;outline-offset:3px}
+.iv-plan a{display:inline-flex;align-items:center;min-height:44px;text-underline-offset:4px}
+.evening :is(.iv-renew,.iv-plan,.iv-renew-strip){background:#362b35;color:#f7ebf2;border-color:#765d70}
+.evening :is(.iv-renew-date,.iv-plan a){color:#ffdaed}

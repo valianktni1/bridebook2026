@@ -53,3 +53,6 @@
   .ib-install .ib-actions button{padding:10px 12px;flex:1}
   .ib-copy strong{font-size:18px}
 }
+
+.ib-opt-in:not([hidden]){background:#f4e9ee;padding:0 16px;text-align:center;margin:0}
+.ib-opt-in a{display:inline-flex;align-items:center;min-height:46px;color:#563b50;font-size:16px}

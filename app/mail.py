@@ -20,7 +20,7 @@ def invoice_pdf(row):
 def deliver(row,config):
  msg=EmailMessage();sender='Ivory Digital';reply=None
  if row['category'].startswith('trial'):reply='sales@ivorydigital.uk'
- if row['shop_id'] and row['category'] not in ('billing','account','trial','trial-checkin','trial-verify'):
+ if row['shop_id'] and row['category'] not in ('billing','account','trial','trial-checkin','trial-ending','trial-verify'):
   with connect() as c:shop=c.execute('SELECT name,email FROM shops WHERE id=?',(row['shop_id'],)).fetchone()
   if shop:sender=shop['name'].replace('\r',' ').replace('\n',' ')+' via Ivory Digital';reply=shop['email']
  msg['From']=formataddr((sender,config['from_email']))
@@ -70,7 +70,10 @@ def tick():
   with transaction() as c:c.execute("UPDATE outbox SET status=?,next_attempt=?,error=? WHERE id=?",('failed' if row['attempts']>=3 else 'queued',now()+min(3600,60*2**row['attempts']),code+'. Check email settings.',row['id']))
 def run(stop):
  while not stop.wait(15):
-  try:tick()
+  try:
+   from . import boutique_billing
+   tick()
+   boutique_billing.refresh()
   except Exception as exc:
    import logging
    logging.getLogger("bridebook").error("Email worker could not complete a cycle (%s)",type(exc).__name__)
