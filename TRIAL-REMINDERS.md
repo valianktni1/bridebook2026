@@ -21,6 +21,20 @@ Use an isolated Stripe sandbox and a separate local app data directory for the i
 
 The app creates a Stripe-hosted subscription checkout for a single boutique after the owner clicks the payment button. The trial deadline determines the first monthly billing date with no prorated charge. An expired trial starts on checkout. A card setup is shown separately from a paid subscription. The app retrieves payment status from Stripe even if the browser closes. Only a verified £20 payment activates continuation. A verified scheduled subscription gets up to two hours at expiry while the first invoice settles. Later collection problems raise an admin alert for review. They do not suspend an active boutique automatically. Pausing app access does not cancel a subscription. Process cancellation requests in Stripe.
 
+### Installing a separate billing key on TrueNAS
+
+Use a trusted HTTPS terminal or SSH connection as root. From the updated project directory, substitute the existing live £20 monthly **price ID** for `price_EXAMPLE`. Never put the API key in the command.
+
+```sh
+python3 scripts/connect-boutique.py price_EXAMPLE --tax off --new-key --verify-checkout --apply
+```
+
+Wait for **New restricted Stripe key (hidden)**. In the Stripe account that owns the price, create a dedicated live key with custom permissions. Give Prices, Subscriptions and Invoices **Read** access and Checkout Sessions **Write** access on the platform account. Paste the new restricted key only into the hidden prompt. The installer leaves the appointment key alone and refuses to overwrite an existing billing key.
+
+With `--verify-checkout`, the installer checks read permissions, creates one unshared live Checkout Session with no shop or customer details and immediately requests its expiry. It never submits a payment. If expiry cannot be confirmed, setup stops and the unused session has a one-hour expiry. The key is saved in the private, Git-ignored Compose `.env` only after these checks succeed. The update then backs up and restarts the app and checks the running configuration. Limit access to Docker and the server environment to trusted operators.
+
+For a read-only check of a proposed key, omit both `--verify-checkout` and `--apply`. To inspect an installed configuration, use `python3 scripts/connect-boutique.py --diagnose`. These checks do not verify actual payment collection or monthly renewals.
+
 ## Release checks
 
 Run `python -m pytest tests -q`, `python tests/stripe_setup_smoke.py` and `python tests/advanced_smoke.py` with the repository root on PYTHONPATH. Build the three mobile trial stories with `npm run build-storybook`. The tests use simulated Stripe and push responses. Before enabling live payments, use a sandbox shop to verify the checkout total, billing date, first successful invoice, renewal and cancellation. Verify one real device and an email inbox belonging to your test boutique.

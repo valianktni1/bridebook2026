@@ -1,11 +1,14 @@
 """Check an existing Ivory Bridal monthly price on the NAS. Never creates prices or customers."""
 import argparse
+import getpass
 import json
 import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 import tempfile
+import warnings
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = 'bridebook2026-app'
@@ -28,9 +31,12 @@ try:
 except Exception:
     fail('app','import')
 price, tax, field, phase = sys.argv[1:]
-key=os.environ.get(field,'')
+candidate=phase in ('candidate','verify-checkout')
+key=sys.stdin.read(300) if candidate else os.environ.get(field,'')
 if store.BASE!='https://bridebook.ivorydigital.uk':
     fail('app','url')
+if candidate and (field!='IVORY_BOUTIQUE_KEY' or not key.startswith('rk_live_')):
+    fail('app','key')
 if not key.startswith(('rk_live_', 'sk_live_')):
     fail('app','key')
 if field=='IVORY_STRIPE_KEY' and os.environ.get('IVORY_STRIPE_LIVE')!='enabled':
@@ -54,6 +60,8 @@ def denied(step,response):
         reason='policy'
     elif 'api version' in msg or 'stripe-version' in msg:
         reason='version'
+    elif 'checkout_session_write' in msg:
+        reason='checkout-write'
     else:
         for name,label in [('plan','prices'),('price','prices'),('invoice','invoices'),
                            ('subscription','subscriptions'),('checkout_session','checkout'),('product','products')]:
@@ -68,7 +76,7 @@ def denied(step,response):
     if not isinstance(rid,str) or not re.fullmatch(r'req_[a-zA-Z0-9]{6,64}',rid):
         rid='-'
     denials.append((step,reason,rid))
-    if phase!='diagnose' or reason in ('policy','unrecognised','version'):
+    if (phase!='diagnose' and not candidate) or reason in ('policy','unrecognised','version'):
         finish_denials()
 
 def finish_denials():
@@ -139,7 +147,7 @@ if price:
 # any customer's actual invoice, subscription or Checkout Session.
 future={'created[gte]':int(time.time())+86400,'limit':1}
 for stage,path in [('subscriptions','subscriptions'),('invoices','invoices'),('checkout','checkout/sessions')]:
-    if phase!='diagnose' and stage=='invoices':
+    if phase!='diagnose' and not candidate and stage=='invoices':
         continue
     params=dict(future)
     if price and stage=='subscriptions':
@@ -148,6 +156,50 @@ for stage,path in [('subscriptions','subscriptions'),('invoices','invoices'),('c
     if obj is not None and obj.get('object')!='list':
         fail(stage,'format')
 finish_denials()
+
+if phase=='verify-checkout':
+    # Only the explicit write check creates a session. Use the deployed app's
+    # payload with a random reference, no shop record and no payment details.
+    import secrets
+    ref=secrets.token_hex(16)
+    stamp=int(time.time())
+    data=b.checkout_data(cfg,dict(ref=ref,created=stamp,deadline=stamp+2*86400,price=price),'billing-check')
+    data['success_url']=data['cancel_url']=store.BASE+'/login'
+    def post(stage,path,body):
+        headers={'Authorization':'Bearer '+key,'Stripe-Version':'2026-12-16.endive',
+                 'Idempotency-Key':'ivory-check-'+stage+'-'+ref}
+        for attempt in range(2):
+            try:
+                response=requests.post('https://api.stripe.com/v1/checkout/sessions'+path,
+                    headers=headers,data=body,timeout=8,allow_redirects=False)
+                break
+            except requests.RequestException:
+                if attempt:
+                    fail(stage,'uncertain')
+        if response.status_code==403:
+            denied(stage,response)
+            finish_denials()
+        if response.status_code!=200:
+            fail(stage,'http'+str(response.status_code))
+        try:
+            obj=response.json()
+        except ValueError:
+            fail(stage,'uncertain')
+        if not isinstance(obj,dict):
+            fail(stage,'uncertain')
+        return obj
+    session=post('create','',data)
+    sid=session.get('id')
+    if not (isinstance(sid,str) and re.fullmatch('cs_live_[a-zA-Z0-9_]+',sid)
+            and session.get('client_reference_id')==ref and session.get('livemode') is True
+            and session.get('status')=='open'):
+        fail('create','uncertain')
+    closed=post('expire','/'+sid+'/expire',{})
+    if closed.get('id')!=sid or closed.get('status')!='expired':
+        fail('expire','uncertain')
+    if (session.get('mode')!='subscription' or session.get('subscription') or
+            not str(session.get('url','')).startswith('https://checkout.stripe.com/')):
+        fail('create','format')
 if phase=='diagnose':
     if b.config()!=cfg:
         fail('app','pending')
@@ -157,6 +209,7 @@ print('CHECK verified ok')
 """
 
 STEPS={'app':'App configuration','catalogue':'Price lookup','price':'Monthly price',
+       'create':'Checkout creation','expire':'Checkout expiry (no link shared, automatic expiry in one hour)',
        'subscriptions':'Subscriptions','invoices':'Invoices','checkout':'Checkout Sessions'}
 DENIED={
     'prices':'Stripe requires Prices read access.',
@@ -164,6 +217,7 @@ DENIED={
     'subscriptions':'Stripe requires Subscriptions read access.',
     'invoices':'Stripe requires Invoices read access.',
     'checkout':'Stripe requires Checkout Sessions read access. The app also needs Write to create checkout.',
+    'checkout-write':'Stripe requires Checkout Sessions Write access.',
     'policy':'Stripe reported an IP or access policy restriction. Check the server network against the key policy.',
     'permission':'Stripe reported insufficient permissions on this account.',
     'version':'Stripe rejected the API version.',
@@ -184,6 +238,8 @@ REASONS={
     'dns':'The app container could not resolve api.stripe.com.',
     'network':'The app container could not connect to Stripe.',
     'transport':'The secure request could not be sent.',
+    'uncertain':'Unable to confirm the check in Stripe. Any unshared session expires within one hour.',
+    'http400':'Stripe rejected the request. Review the failed request in the Stripe Dashboard.',
     'version':'Stripe rejected the API version.',
     'format':'Unexpected Stripe response format.',
     'missing':'No matching active plan on the account reached from the server.',
@@ -238,11 +294,34 @@ def compose_values(extra=()):
     doc=json.loads(capture([*COMPOSE,*extra,'config','--format','json']))
     return doc['services']['app'].get('environment') or {}
 
-def planned(original, current, price, tax):
+def read_restricted_key():
+    if not sys.stdin.isatty() or not sys.stderr.isatty():
+        raise SystemExit('Use an interactive TrueNAS terminal for hidden input.')
+    try:
+        with warnings.catch_warnings():
+            # getpass normally falls back to echoing on unsupported terminals.
+            warnings.simplefilter('error',getpass.GetPassWarning)
+            key=getpass.getpass('New restricted Stripe key (hidden) > ').strip()
+    except (EOFError,KeyboardInterrupt,getpass.GetPassWarning,OSError):
+        raise SystemExit('Secure input cancelled or unavailable. Nothing saved.') from None
+    if not re.fullmatch('rk_live_[a-zA-Z0-9_-]{16,256}',key):
+        raise SystemExit('Expected a live restricted key for monthly billing. Nothing saved.')
+    return key
+
+def planned(original, current, price, tax, new_key=False):
     if original.get('PUBLIC_URL')!='https://bridebook.ivorydigital.uk':
         raise SystemExit('Unexpected app URL. Check the production Compose file.')
     if any(current.get(k,'')!=original.get(k,'') for k in (*FIELDS,*PLATFORM)):
         raise SystemExit('Compose differs from the running payment settings. Check the Dockge project first.')
+    if new_key:
+        if current.get('IVORY_BOUTIQUE_KEY'):
+            raise SystemExit('A billing key already exists. Run --diagnose to check it. Nothing changed.')
+        if any(current.get(k) and current[k]!=v for k,v in zip(FIELDS[1:],(price,tax,'enabled'))):
+            raise SystemExit('Existing billing settings differ. Leaving them unchanged.')
+        key=read_restricted_key()
+        if key==current.get('IVORY_STRIPE_KEY'):
+            raise SystemExit('Use a separate billing key. The appointment key is unchanged.')
+        return 'IVORY_BOUTIQUE_KEY',dict(zip(FIELDS,(key,price,tax,'enabled')))
     source='IVORY_BOUTIQUE_KEY' if current.get('IVORY_BOUTIQUE_KEY') else 'IVORY_STRIPE_KEY'
     if not current.get(source,'').startswith(('rk_live_', 'sk_live_')):
         raise SystemExit('No live server key configured. Supply a restricted key in the private server environment.')
@@ -251,11 +330,19 @@ def planned(original, current, price, tax):
         raise SystemExit('Existing billing settings differ. Leaving them unchanged.')
     return source,desired
 
-def probe(price,tax,source,phase):
-    result=subprocess.run(['docker','exec','-i',APP,'python','-',price,tax,source,phase],
-                          input=PROBE,text=True,capture_output=True,timeout=60)
+def probe(price,tax,source,phase,candidate=None):
+    # Pipe the candidate through stdin. Never put it in an argument, script,
+    # process environment, shell history or command output.
+    if (candidate is not None)!=(phase in ('candidate','verify-checkout')):
+        raise SystemExit('Invalid billing check mode.')
+    command=['-c',PROBE] if candidate is not None else ['-']
+    result=subprocess.run(['docker','exec','-i',APP,'python',*command,price,tax,source,phase],
+                          input=candidate if candidate is not None else PROBE,
+                          text=True,capture_output=True,timeout=100 if phase=='verify-checkout' else 60)
     check_result(result)
     print('Verified the active £20 GBP monthly price and Stripe read access.',flush=True)
+    if phase=='verify-checkout':
+        print('Stripe created and expired the unshared checkout. No payment attempted.',flush=True)
 
 def diagnose(key_ending=None):
     current=running()
@@ -274,7 +361,9 @@ def diagnose(key_ending=None):
     probe(price,'off',field,'diagnose')
     print('Monthly checkout settings loaded with VAT off. No payment attempted.')
 
-def configure(price,tax,apply):
+def configure(price,tax,apply,new_key=False,verify_checkout=False):
+    if verify_checkout and not (new_key and apply):
+        raise SystemExit('Use --verify-checkout only with --new-key and --apply.')
     if not re.fullmatch('price_[a-zA-Z0-9]+',price) or tax not in ('off','inclusive'):
         raise SystemExit('Provide a valid Stripe price ID and tax setting.')
     if capture(['git','status','--porcelain','--untracked-files=normal']).strip():
@@ -286,10 +375,22 @@ def configure(price,tax,apply):
         raise SystemExit('Expected a regular private .env file.')
     if any(os.environ.get(k) for k in (*PLATFORM,*FIELDS)):
         raise SystemExit('Payment overrides found in this shell. Use the project environment.')
+    if apply:
+        if os.geteuid()!=0:
+            raise SystemExit('Run the update from the TrueNAS root shell.')
+        if not (ROOT/'.dockerignore').is_file() or '.env' not in (ROOT/'.dockerignore').read_text().splitlines():
+            raise SystemExit('The private .env must be excluded from the image.')
+        if subprocess.run(['git','check-ignore','-q','.env'],cwd=ROOT).returncode:
+            raise SystemExit('The private .env must be excluded from Git.')
+    was_file=envfile.exists()
+    before=envfile.read_bytes() if was_file else b''
     original=compose_values()
     current=running()
-    source,desired=planned(original,current,price,tax)
-    probe(price,tax,source,'before')
+    source,desired=planned(original,current,price,tax,new_key)
+    if new_key:
+        probe(price,tax,source,'verify-checkout' if verify_checkout else 'candidate',desired[source])
+    else:
+        probe(price,tax,source,'before')
     if all(current.get(k)==v for k,v in desired.items()):
         probe(price,tax,source,'after')
         print('Ivory Bridal already has these settings.')
@@ -297,27 +398,19 @@ def configure(price,tax,apply):
     if not apply:
         print('Read-only check complete. No billing settings changed.')
         return
-    if os.geteuid()!=0:
-        raise SystemExit('Run the update from the TrueNAS root shell.')
-    if not (ROOT/'.dockerignore').is_file() or '.env' not in (ROOT/'.dockerignore').read_text().splitlines():
-        raise SystemExit('The private .env must be excluded from the image.')
-    if subprocess.run(['git','check-ignore','-q','.env'],cwd=ROOT).returncode:
-        raise SystemExit('The private .env must be excluded from Git.')
-    was_file=envfile.exists()
-    before=envfile.read_bytes() if was_file else b''
-    # Append only non-secret values or a reference to the existing server variable.
+    # Only store the dedicated key in the ignored, private Compose environment.
     lines=[]
     for k,v in desired.items():
         if current.get(k)==v:
             continue
-        if k=='IVORY_BOUTIQUE_KEY':
+        if k=='IVORY_BOUTIQUE_KEY' and not new_key:
             v='${IVORY_STRIPE_KEY}'
         lines.append(k+'='+v)
     draft=before+('\n# Ivory Bridal monthly checkout\n'+'\n'.join(lines)+'\n').encode()
     with tempfile.TemporaryDirectory(dir=ROOT,prefix='.env.') as folder:
         preview=Path(folder)/'candidate'
-        preview.write_bytes(draft)
-        preview.chmod(0o600)
+        with os.fdopen(os.open(preview,os.O_CREAT|os.O_EXCL|os.O_WRONLY,0o600),'wb') as f:
+            f.write(draft)
         values=compose_values(['--env-file',str(preview)])
         if values!={**original,**desired}:
             raise SystemExit('The proposed configuration is incomplete or changes unrelated settings.')
@@ -328,6 +421,9 @@ def configure(price,tax,apply):
         if compose_values()!=values:
             raise SystemExit('Unexpected settings after loading the private environment.')
         subprocess.run(['bash','scripts/update-truenas.sh'],cwd=ROOT,check=True)
+        live=running()
+        if any(live.get(k,'')!=values.get(k,'') for k in (*FIELDS,*PLATFORM)):
+            raise SystemExit('Running payment settings differ from the verified configuration.')
         probe(price,tax,'IVORY_BOUTIQUE_KEY','after')
     except BaseException:
         # Restore the file only if the original container configuration is still running.
@@ -346,10 +442,12 @@ def configure(price,tax,apply):
     print('Ivory Bridal monthly checkout configured. No subscription or charge was created by this command.')
 
 if __name__=='__main__':
-    p=argparse.ArgumentParser(description=__doc__)
+    p=argparse.ArgumentParser(description=__doc__,allow_abbrev=False)
     p.add_argument('price',nargs='?')
     p.add_argument('--diagnose',action='store_true',help='Check the running container without saving or restarting anything.')
     p.add_argument('--key-ending',help='Compare the four visible characters of a masked Dashboard key locally with --diagnose.')
+    p.add_argument('--new-key',action='store_true',help='Prompt privately for a separate live restricted key for monthly billing.')
+    p.add_argument('--verify-checkout',action='store_true',help='Create and immediately expire an unshared live Checkout Session before installing the new key.')
     p.add_argument('--tax',choices=['off','inclusive'])
     p.add_argument('--apply',action='store_true',help='Save the verified configuration and run the existing update procedure.')
     args=p.parse_args()
@@ -357,11 +455,11 @@ if __name__=='__main__':
         if args.key_ending is not None and not args.diagnose:
             p.error('Use --key-ending only with --diagnose.')
         if args.diagnose:
-            if args.apply or args.price or args.tax:
+            if args.apply or args.price or args.tax or args.new_key or args.verify_checkout:
                 p.error('Use --diagnose on its own.')
             diagnose(args.key_ending)
         elif args.price and args.tax:
-            configure(args.price,args.tax,args.apply)
+            configure(args.price,args.tax,args.apply,args.new_key,args.verify_checkout)
         else:
             p.error('Use --diagnose, or supply a price and --tax.')
     except (OSError,subprocess.SubprocessError,KeyError,ValueError):

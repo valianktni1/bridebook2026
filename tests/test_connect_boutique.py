@@ -281,3 +281,195 @@ def test_invalid_report_rejected_in_full():
         with pytest.raises(SystemExit) as e:
             m.check_result(result)
         assert 'Container check did not complete' in str(e.value)
+
+
+def fake_key():
+    return 'rk_'+'live_'+'localBillingTestValueOnly'
+
+
+@pytest.mark.parametrize('apply,write_check',[(False,False),(True,False),(True,True)])
+def test_separate_key_is_kept_private_and_never_replaces_connect(nas,monkeypatch,capsys,apply,write_check):
+    m,active,path=nas
+    old=active.copy()
+    before=path.read_bytes()
+    prompt=Mock(return_value=fake_key())
+    monkeypatch.setattr(m,'read_restricted_key',prompt)
+    m.configure('price_example','off',apply,new_key=True,verify_checkout=write_check)
+    assert m.probe.call_args_list[0].args==('price_example','off','IVORY_BOUTIQUE_KEY',
+                                            'verify-checkout' if write_check else 'candidate',fake_key())
+    assert all(active[k]==old[k] for k in m.PLATFORM)
+    if apply:
+        assert active['IVORY_BOUTIQUE_KEY']==fake_key()
+        assert active['IVORY_BOUTIQUE_TAX']=='off' and active['IVORY_BOUTIQUE_LIVE']=='enabled'
+        assert path.stat().st_mode & 0o777==0o600
+        assert path.read_bytes().startswith(before) and path.read_text().count(fake_key())==1
+        assert m.probe.call_args.args==('price_example','off','IVORY_BOUTIQUE_KEY','after')
+        saved=path.read_bytes()
+        with pytest.raises(SystemExit,match='already exists'):
+            m.configure('price_example','off',True,new_key=True,verify_checkout=True)
+        assert path.read_bytes()==saved
+    else:
+        assert active==old and path.read_bytes()==before
+    prompt.assert_called_once_with()
+    out=capsys.readouterr()
+    assert fake_key() not in out.out+out.err
+
+
+@pytest.mark.parametrize('failure',['same-key','permission','deny-git','wrong-user','rollback','late-change','flags'])
+def test_separate_key_fails_closed(nas,monkeypatch,capsys,failure):
+    m,active,path=nas
+    old=active.copy()
+    before=path.read_bytes()
+    prompt=Mock(return_value=active['IVORY_STRIPE_KEY'] if failure=='same-key' else fake_key())
+    monkeypatch.setattr(m,'read_restricted_key',prompt)
+    original=m.subprocess.run
+    def run(cmd,**kwargs):
+        if (failure,cmd[0])==('deny-git','git'):
+            return subprocess.CompletedProcess(cmd,1)
+        if (failure,cmd[0])==('rollback','bash'):
+            raise subprocess.CalledProcessError(1,cmd)
+        return original(cmd,**kwargs)
+    monkeypatch.setattr(m.subprocess,'run',run)
+    if failure=='wrong-user':
+        monkeypatch.setattr(m.os,'geteuid',lambda:1)
+    if failure=='permission':
+        m.probe.side_effect=SystemExit('Checkout Sessions write access denied')
+    if failure=='late-change':
+        m.probe.side_effect=lambda *a:path.write_bytes(before+b'OTHER_SETTING=true\n')
+    with pytest.raises((SystemExit,subprocess.CalledProcessError)) as exc:
+        m.configure('price_example','off',failure!='flags',new_key=True,verify_checkout=True)
+    if failure in ('deny-git','wrong-user','flags'):
+        prompt.assert_not_called()
+    assert active==old and path.read_bytes()==before+(b'OTHER_SETTING=true\n' if failure=='late-change' else b'')
+    out=capsys.readouterr()
+    assert fake_key() not in str(exc.value)+out.out+out.err
+
+
+@pytest.mark.parametrize('value',['', 'sk_'+'live_'+'a'*40, 'rk_'+'test_'+'a'*30,
+                                  'rk_'+'live_'+'a'*30+'\nINJECT=1', 'rk_'+'live_'+'a'*30+'$x', 'masked'])
+def test_full_access_test_or_unsafe_key_rejected(monkeypatch,value):
+    m=helper()
+    for stream in [m.sys.stdin,m.sys.stderr]:
+        monkeypatch.setattr(stream,'isatty',lambda:True)
+    monkeypatch.setattr(m.getpass,'getpass',lambda *_:value)
+    with pytest.raises(SystemExit,match='restricted key') as exc:
+        m.read_restricted_key()
+    assert not value or value not in str(exc.value)
+
+
+def test_prompt_rejects_echo_fallback_and_non_terminals(monkeypatch):
+    import warnings
+    m=helper()
+    def fallback(*args):
+        warnings.warn('echoing input',m.getpass.GetPassWarning)
+        pytest.fail('Echoing fallback must never run')
+    monkeypatch.setattr(m.getpass,'getpass',fallback)
+    monkeypatch.setattr(m.sys.stdin,'isatty',lambda:False)
+    with pytest.raises(SystemExit,match='interactive'):
+        m.read_restricted_key()
+    for stream in [m.sys.stdin,m.sys.stderr]:
+        monkeypatch.setattr(stream,'isatty',lambda:True)
+    with pytest.raises(SystemExit,match='Secure input'):
+        m.read_restricted_key()
+
+
+def test_candidate_only_in_stdin(monkeypatch,capsys):
+    m=helper()
+    def run(cmd,**kwargs):
+        assert kwargs.pop('input')==fake_key()
+        assert fake_key() not in repr(cmd)+repr(kwargs)
+        assert cmd[:6]==['docker','exec','-i',m.APP,'python','-c']
+        assert kwargs['capture_output']
+        return subprocess.CompletedProcess(cmd,0,'CHECK verified ok',fake_key())
+    monkeypatch.setattr(m.subprocess,'run',run)
+    m.probe('price_example','off','IVORY_BOUTIQUE_KEY','candidate',fake_key())
+    out=capsys.readouterr()
+    assert fake_key() not in out.out+out.err
+
+
+@pytest.mark.parametrize('case',['reads-only','ok','retry','invoices','wrong-price','forbidden',
+                                'wrong-ref','expiry-failed','expiry-unconfirmed','unreachable','bad-url'])
+def test_isolated_checkout_can_only_expire_its_own_session(monkeypatch,capsys,case):
+    import io
+    from app import boutique_billing as billing,store
+    m=helper()
+    key=fake_key()
+    sid='cs_live_'+'PrivateFixtureSession'
+    monkeypatch.setattr(store,'BASE','https://bridebook.ivorydigital.uk')
+    monkeypatch.setenv('IVORY_STRIPE_KEY','never-use-the-appointment-key')
+    monkeypatch.setattr(sys,'stdin',io.StringIO(key))
+    phase='candidate' if case=='reads-only' else 'verify-checkout'
+    monkeypatch.setattr(sys,'argv',['-c','price_example','off','IVORY_BOUTIQUE_KEY',phase])
+    reads=[]
+    writes=[]
+    def check_headers(kwargs):
+        assert kwargs['headers']['Authorization']=='Bearer '+key
+        assert 'Stripe-Account' not in kwargs['headers']
+        assert kwargs['allow_redirects'] is False
+    def get(url,**kwargs):
+        check_headers(kwargs)
+        reads.append(url.split('/v1/')[1])
+        reply=Mock(status_code=200,headers={})
+        reply.json.return_value={'object':'list','data':[]}
+        if reads[-1]=='prices/price_example':
+            reply.json.return_value=dict(id='price_example',billing_scheme='per_unit',livemode=True,active=True,
+               unit_amount=2200 if case=='wrong-price' else 2000,currency='gbp',lookup_key='ivory_bridal_monthly_gbp_20',
+               recurring=dict(interval='month',interval_count=1,usage_type='licensed'))
+        if case=='invoices' and reads[-1]=='invoices':
+            reply.status_code=403
+            reply.json.return_value={'error':{'message':'Missing invoice_read '+key}}
+        return reply
+    def post(url,**kwargs):
+        check_headers(kwargs)
+        writes.append((url,kwargs['headers']['Idempotency-Key'],kwargs['data']))
+        root='https://api.stripe.com/v1/checkout/sessions'
+        reply=Mock(status_code=200,headers={})
+        if url==root:
+            data=kwargs['data']
+            assert data['mode']=='subscription' and data['line_items[0][price]']=='price_example'
+            assert data['automatic_tax[enabled]']=='false' and data['subscription_data[proration_behavior]']=='none'
+            assert data['success_url']==data['cancel_url']=='https://bridebook.ivorydigital.uk/login'
+            assert not set(data).intersection({'customer','customer_email','payment_method'})
+            if case=='unreachable' or (case=='retry' and len(writes)==1):
+                raise billing.requests.Timeout(key)
+            if case=='forbidden':
+                reply.status_code=403
+                reply.json.return_value={'error':{'message':'missing rak_checkout_session_write '+key}}
+                return reply
+            reply.json.return_value={'id':sid,'mode':'subscription','status':'open','livemode':True,
+               'url':'bad' if case=='bad-url' else 'https://checkout.stripe.com/c/pay/'+sid,
+               'client_reference_id':'different' if case=='wrong-ref' else data['client_reference_id']}
+        else:
+            assert url==root+'/'+sid+'/expire' and kwargs['data']=={}
+            assert writes[0][1]!=writes[-1][1]
+            if case=='expiry-failed':
+                reply.status_code=500
+            reply.json.return_value={'status':'open' if case=='expiry-unconfirmed' else 'expired','id':sid}
+        return reply
+    monkeypatch.setattr(billing.requests,'get',get)
+    monkeypatch.setattr(billing.requests,'post',post)
+    try:
+        exec(m.PROBE,{})
+        status=0
+    except SystemExit as exc:
+        status=exc.code
+    out=capsys.readouterr().out
+    proc=subprocess.CompletedProcess([],status,out,key)
+    if case in ('ok','retry','reads-only'):
+        m.check_result(proc)
+        assert reads==['prices/price_example','subscriptions','invoices','checkout/sessions']
+    else:
+        with pytest.raises(SystemExit) as exc:
+            m.check_result(proc)
+        out+=str(exc.value)
+        if case=='forbidden':
+            assert 'Checkout Sessions Write' in out
+    assert key not in out and sid not in out
+    if case in ('reads-only','wrong-price','invoices'):
+        assert not writes
+    elif case in ('forbidden','wrong-ref'):
+        assert len(writes)==1
+    elif case in ('unreachable','retry'):
+        assert writes[0]==writes[1] and len(writes)==(2 if case=='unreachable' else 3)
+    else:
+        assert len(writes)==2 and writes[-1][0].endswith('/expire')
