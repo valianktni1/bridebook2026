@@ -1,0 +1,13 @@
+<details class="iv-closure"><summary>Review UK bank holidays</summary>
+ <p>Choose your region. Each closure stops new bookings only. Existing appointments stay in the diary.</p>
+ {% for region,days in holidays.items() %}<details><summary>{{ region }}</summary>
+ {% for day,title,closed in days %}
+ <form class="split-line" method="post" action="{{ shop_root }}/closure">{{ hidden(shop) }}
+  <input type="hidden" name="date" value="{{ day }}"><input type="hidden" name="reason" value="{{ title }}">
+  <span>{{ day|pretty_day }}<small>{{ title }}</small></span>
+  {% if closed %}<b>Closed</b>{% else %}<button class="outline">Close date</button>{% endif %}
+ </form>{% else %}Check the official calendar for dates beyond 2029.{% endfor %}
+ </details>{% endfor %}
+ <small>Next 12 months from the <a href="https://www.gov.uk/bank-holidays" target="_blank" rel="noopener">GOV.UK calendar</a> through 2029. Check for changes.</small>
+ <form method="post" action="{{ shop_root }}/holiday-review">{{ hidden(shop) }}<button>Finish annual review</button></form>
+</details>

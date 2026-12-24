@@ -95,20 +95,16 @@
   }
   const nav=node('nav','','quick-nav');
   nav.setAttribute('aria-label','Boutique shortcuts');
-  for(const [id,label] of [['overview','Today'],['diary','Diary'],['add','New appointment'],['brides','Brides']]){
-    const link=node('a',id==='add'?'':label);
-    link.href=studioRoot+'?tab='+(id==='add'?'diary&new=1&date='+selectedDate:id);
+  for(const [id,label] of [['overview','Today'],['diary','Diary'],['brides','Brides'],['dresses','Gowns']]){
+    const link=node('a',label);
+    link.href=studioRoot+'?tab='+id;
     link.prepend(icon(icons[id]||'plus'));
     if(id===tab)link.setAttribute('aria-current','page');
-    if(id==='add'){
-      link.setAttribute('aria-label',label);
-      if(find('#visit-editor')&&!find('#visit-editor input[name=exclude]'))link.dataset.openDialog='visit-editor';
-      if(!['overview','diary'].includes(tab)){
-        const add=link.cloneNode(true);
+    if(id==='dresses' && !['overview','diary'].includes(tab)){
+        const add=node('a','');add.href=studioRoot+'?tab=diary&new=1&date='+selectedDate;
         add.className='button outline desktop-add';
-        add.textContent=label;
+        add.textContent='New appointment';
         find('.heading-actions').append(add);
-      }
     }
     nav.append(link);
   }
@@ -308,7 +304,7 @@
       while (day.getUTCMonth()===month.getUTCMonth()) {
         const date = day.toISOString().slice(0,10);
         const link = node('a',String(day.getUTCDate()));
-        link.href = studioRoot+'?tab=diary&date='+date;
+        const dest=new URL(location.href);dest.searchParams.set('date',date);dest.searchParams.delete('scope');dest.searchParams.delete('q');dest.searchParams.set('view','day');link.href=dest.href;
         link.style.gridColumn = String((day.getUTCDay()+6)%7+1);
         if (date===selectedDate) link.setAttribute('aria-current','date');
         link.append(node('small',String(totals[date]||0)));

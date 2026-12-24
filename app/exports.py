@@ -1,5 +1,6 @@
 """Complete scoped CSV exports with stable headers, including empty datasets."""
 import csv,io,json
+from datetime import datetime, timezone
 from .profiles import PROFILE_FIELDS,profile,PREP
 
 def csv_text(headers,rows):
@@ -14,13 +15,16 @@ def csv_text(headers,rows):
 def bride_rows(c,shop_id=None,all_accounts=False):
  fields=['id','shop_id','shop_name','name','email','phone','wedding','role','active','created','private_notes']
  if all_accounts:fields+=['job_title','working_hours']
- fields+=PROFILE_FIELDS+['favourite_dress_ids','favourite_dresses']
+ fields+=PROFILE_FIELDS+['favourite_dress_ids','favourite_dresses','fitting_history_utc']
  where="" if all_accounts else " WHERE u.role='bride'"
  if shop_id:where+=(" AND " if where else ' WHERE ')+'u.shop_id=?'
  users=c.execute('SELECT u.*,s.name AS shop_name FROM users u LEFT JOIN shops s ON s.id=u.shop_id'+where+' ORDER BY u.name',(shop_id,) if shop_id else ()).fetchall();rows=[]
  for u in users:
   data={**dict(u),'private_notes':u['notes']}
-  if u['role']=='bride':data.update(profile(c,u['id']))
+  if u['role']=='bride':
+   data.update(profile(c,u['id']))
+   history=c.execute('SELECT created,summary FROM fitting_records WHERE bride_id=? AND shop_id=? ORDER BY created DESC,rowid DESC',(u['id'],u['shop_id']))
+   data['fitting_history_utc']='\n'.join(datetime.fromtimestamp(ts,timezone.utc).isoformat()+' '+entry for ts,entry in history)
   if all_accounts:
    schedule=c.execute('SELECT hours FROM staff_schedules WHERE user_id=?',(u['id'],)).fetchone();data['working_hours']=schedule['hours'] if schedule else 'Boutique opening hours' if u['role'] in ('staff','owner') else ''
   favs=c.execute('SELECT d.id,d.name FROM favourites f JOIN dresses d ON d.id=f.dress_id WHERE f.user_id=? ORDER BY d.name',(u['id'],)).fetchall()

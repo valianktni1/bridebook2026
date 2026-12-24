@@ -67,7 +67,10 @@ def inspect_restored(root):
    image=PurePosixPath(row[0])
    if len(image.parts)!=1 or image.is_absolute() or image.name in ('.','..') or not (root/'uploads'/image.name).is_file():raise ValueError('The backup is missing an uploaded dress image.')
   for row in c.execute("SELECT value FROM settings WHERE key LIKE 'brand:%'"):
-   logo=json.loads(row[0]).get('logo')
+   brand=json.loads(row[0])
+   logo=brand.get('logo')
+   cover=brand.get('cover')
+   if cover and (not re.fullmatch(r'[0-9a-f]{32}\.jpg',cover) or not (root/'uploads'/cover).is_file()):raise ValueError('The backup is missing a booking page photograph.')
    if logo and (not re.fullmatch(r'[0-9a-f]{32}\.png',logo) or not (root/'uploads'/logo).is_file()):raise ValueError('The backup is missing a boutique logo.')
  manifest=root/'manifest.json'
  if manifest.exists():

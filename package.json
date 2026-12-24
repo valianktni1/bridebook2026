@@ -1,0 +1,13 @@
+{
+  "name": "ivory-bridal-ui",
+  "private": true,
+  "scripts": {
+    "storybook": "python stories/render.py && storybook dev -p 6006",
+    "build-storybook": "python stories/render.py && storybook build"
+  },
+  "devDependencies": {
+    "@storybook/html-vite": "9.1.22",
+    "storybook": "9.1.22",
+    "vite": "6.4.6"
+  }
+}

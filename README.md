@@ -1,6 +1,6 @@
 # Ivory Bridal · Bridebook 2026
 
-Self-hosted bridal appointments service for Ivory Digital. Current app version: **1.8.1**.
+Self-hosted bridal appointments service for Ivory Digital. Current app version **2.0.0**.
 
 On the daily overview and initial setup the install invitation appears before the
 navigation. Close or choose Maybe later to pause it for 14 days for this member in
@@ -40,6 +40,20 @@ Read [START-HERE.md](START-HERE.md) for the complete TrueNAS/Dockge installation
 
 The setup page keeps the current step and preview together, with a collapsible list of all eight steps. A clear diary shows the next setup or launch check and the booking form. Appointments, requests, outstanding tasks, waiting list entries and order alerts keep the full daily view.
 
+
+## Ivory Bridal 2.0
+
+* Shops & websites opens on the searchable shop register. Trial progress shows the recorded start and end dates, setup reviews, appointment count and latest recorded shop team action. Only recorded actions appear here. A sign-in alone may leave no trace. Copy setup link gives the owner a normal sign-in route without a password or token.
+* Owners can check hours, visit types and their booking link before completing optional branding and collection steps. The £20 monthly continuation request is available during setup. It still requires a separate agreement with the owner.
+* Your day includes team gaps, rooms and owner performance figures. Conversion counts distinct brides with an attended appointment who also have a qualifying gown order. Stylist counts overlap when two stylists saw the same bride.
+* Brides can browse bookable dates, filter times, join the waiting list, save a shortlist and download confirmed visits. Public waiting requests are unverified. Check contact details before making an offer. They do not create appointments or send invitations.
+* Fitting history is a new private team record in centimetres. It is included in the shop's bride CSV, backed up with the database and removed by the existing bride anonymisation action. The upgrade creates the table without changing existing account or trial dates.
+* The annual closure review uses a bundled [GOV.UK bank holiday calendar](https://www.gov.uk/bank-holidays.json) through 2029. Check for changes and refresh the data periodically. No dates close automatically. Contains public sector information licensed under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/).
+
+### Local design review
+
+With the Python development dependencies installed and the virtual environment active, use Node 22, run `npm install`, then `npm run storybook` or `npm run build-storybook`. Storybook uses temporary fictional boutiques rendered by FastAPI. The isolated views are for checking layout and local controls. Run `python -m pytest -q` and `python tests/run_browser.py` with Playwright and Chromium for the full save and navigation paths. Never point test scripts at a live database. Node and the generated views are excluded from the production image.
+
 ## Update your existing installation
 
 From the TrueNAS root shell (the app source is already installed):
@@ -50,7 +64,7 @@ git pull --ff-only origin main &&
 bash scripts/update-truenas.sh
 ```
 
-This builds the image while the old app stays online, keeps the previous image, takes a consistent full private backup, recreates the app and checks that `/health` reports **1.8.0**. It preserves the client dataset, passwords and encrypted SMTP configuration. Existing Dockge YAML/image tag `bridebook2026:1.0.0` stays compatible. No new setup password or dataset is required.
+This builds the image while the old app stays online, keeps the previous image, takes a consistent full private backup, recreates the app and checks that `/health` reports **2.0.0**. It preserves the client dataset, passwords and encrypted SMTP configuration. Existing Dockge YAML/image tag `bridebook2026:1.0.0` stays compatible. No new setup password or dataset is required.
 
 The command uses the supplied `compose.yaml`. If you customised your Dockge settings, pass your actual host Compose file as the script's first argument instead: `bash scripts/update-truenas.sh /absolute/path/to/compose.yaml`. The updater checks the active Stripe settings before building. It stops if those settings would change or if there are local source changes. Keep private backups private.
 

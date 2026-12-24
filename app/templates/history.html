@@ -1,0 +1,25 @@
+<div class="dialog-body iv-history">
+ <div class="split-line"><strong>{{ b.name }}</strong><span>{{ countdown(b.wedding) }}</span></div>
+ <div class="favourite-rail">
+ {% for f in favourites if f.user_id==b.id %}<figure>{% if f.image %}<img src="{{ shop_root }}/image/{{ f.id }}" alt="{{ f.name }}" loading="lazy" data-zoom>{% endif %}<figcaption>♡ {{ f.name }}</figcaption></figure>{% endfor %}
+ </div>
+ <details><summary>Measurements &amp; fitting history</summary>
+  <form action="{{ shop_root }}/measurements" method="post">
+   {{ token() }}<input type="hidden" name="bride" value="{{ b.id }}">
+   <p>Private team record in centimetres. Save profile edits before adding a new record.</p>
+   <div class="form-grid">{% for label in measures %}{{ field(label,label,'number','',false,'min="0" max="400" step="0.1"') }}{% endfor %}</div>
+   <button class="outline">Record measurements</button>
+  </form>
+  {% for r in measure_history %}<p><small>{{ r.created|recorded }}</small>{{ r.summary }}</p>{% endfor %}
+ </details>
+ <details><summary>Dresses tried · {{ reactions|length }}</summary>
+ {% for name,result,day,gown in reactions %}<div class="split-line">
+ {% if gown and gown.image %}<img class="reaction-photo" src="{{ shop_root }}/image/{{ gown.id }}" data-zoom alt="{{ gown.name }}" loading="lazy">{% endif %}
+ <span>{{ name }}<small>{{ day|pretty_day }}</small></span><b>{{ result }}</b></div>
+ {% else %}Save gown reactions during a visit consultation to see them here.{% endfor %}
+ </details>
+ <details><summary>Contact history</summary>
+ {% for msg in sent_history %}<div class="split-line"><span>{{ msg.subject }}<small>{{ msg.created|recorded }}</small></span>{{ msg.status|title }}</div>{% else %}No emails recorded.{% endfor %}
+ </details>
+ <a href="{{ shop_root }}?tab=messages&amp;recipient={{ b.id }}">Write to {{ b.name.split(' ')[0] }} ↗</a>
+</div>

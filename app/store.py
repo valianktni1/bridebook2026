@@ -66,6 +66,10 @@ CREATE TABLE IF NOT EXISTS attendance_history(
  appointment_id TEXT PRIMARY KEY REFERENCES appointments(id) ON DELETE CASCADE,
  previous TEXT NOT NULL CHECK(previous IN ('requested','confirmed')));
 CREATE TABLE IF NOT EXISTS dresses(id TEXT PRIMARY KEY,shop_id TEXT NOT NULL REFERENCES shops(id),name TEXT NOT NULL,designer TEXT DEFAULT '',price INTEGER DEFAULT 0,size TEXT DEFAULT '',description TEXT DEFAULT '',image TEXT DEFAULT '',active INTEGER DEFAULT 1);
+CREATE TABLE IF NOT EXISTS fitting_records(
+ shop_id TEXT NOT NULL REFERENCES shops(id),bride_id TEXT NOT NULL REFERENCES users(id),
+ created INTEGER NOT NULL, summary TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS fitting_history ON fitting_records(shop_id,bride_id,created);
 CREATE TABLE IF NOT EXISTS favourites(user_id TEXT REFERENCES users(id),dress_id TEXT REFERENCES dresses(id),PRIMARY KEY(user_id,dress_id));
 CREATE TABLE IF NOT EXISTS waitlist(id TEXT PRIMARY KEY,shop_id TEXT REFERENCES shops(id),user_id TEXT REFERENCES users(id),preferred TEXT DEFAULT '',notes TEXT DEFAULT '',status TEXT DEFAULT 'waiting',created INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS invoices(id TEXT PRIMARY KEY,number TEXT UNIQUE NOT NULL,shop_id TEXT REFERENCES shops(id),recipient TEXT NOT NULL,name TEXT NOT NULL,description TEXT NOT NULL,amount INTEGER NOT NULL,due TEXT NOT NULL,status TEXT DEFAULT 'draft',created INTEGER NOT NULL,paid INTEGER,issued INTEGER);

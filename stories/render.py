@@ -1,0 +1,51 @@
+"""Generate disposable Storybook views from the same templates used by FastAPI."""
+from pathlib import Path
+import os
+import re
+import sys
+import tempfile
+
+root = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(root))
+sys.path.insert(0, str(root/'tests'))
+dest = root/'stories'/'generated'
+dest.mkdir(exist_ok=True)
+
+with tempfile.TemporaryDirectory(prefix='ivory-stories-') as folder:
+    os.environ.update(DATA_DIR=folder, MAIL_WORKER='false', BACKUP_WORKER='false',
+                      PUBLIC_URL='https://testserver', ALLOWED_HOSTS='testserver')
+    from test_service import main, store, send, login, P, TestClient, free_day, make_booking, set_password
+    assert store.DATA == Path(folder)
+    with TestClient(main.app, base_url='https://testserver') as c:
+        key=(Path(folder)/'bootstrap-token.txt').read_text()
+        assert send(c, '/setup', dict(setup_key=key,password=P,confirm=P)).status_code==303
+        assert login(c,store.ADMIN).status_code==303
+        assert send(c,'/admin/shop',dict(name='Willow Bridal Studio',slug='willow',
+                    owner_name='Emma',email='store@example.invalid',owner_email='emma@example.invalid'),
+                    '/admin?tab=shops').status_code==303
+        studio='/admin/shops/willow'
+        def render(name,url):
+            r=c.get(url)
+            assert r.status_code==200, name
+            html=re.sub(r'(<input[^>]*name="csrf"[^>]*value=")[^"]*"', r'\1"',r.text)
+            html=re.sub(r'<script\b[^>]*>.*?</script>', '', html, flags=re.S)
+            html=re.sub(r'<link rel="manifest"[^>]*>', '', html)
+            (dest/(name+'.html')).write_text(html,encoding='utf-8')
+        render('trial','/signup')
+        render('setup',studio+'/onboarding')
+        render('empty',studio+'?tab=overview')
+        day=free_day()
+        for name in ('Olivia','Isla','Charlotte'):
+            ident=make_booking(suffix=name.lower())
+            with store.transaction() as db:
+                row=db.execute('SELECT * FROM appointments WHERE id=?',(ident,)).fetchone()
+                db.execute("UPDATE users SET name=? WHERE id=?",(name,row['bride_id']))
+                db.execute("UPDATE appointments SET status=? WHERE id=?",('requested' if name=='Isla' else 'confirmed',ident))
+        render('day',studio+'?tab=overview&date='+day)
+        render('week',studio+'?tab=diary&view=week&date='+day)
+        render('brides',studio+'?tab=brides')
+        render('booking','/book/willow?date='+day)
+        set_password(row['bride_id'])
+        c.cookies.clear()
+        assert login(c,'charlotte@example.com').status_code==303
+        render('portal','/bride')

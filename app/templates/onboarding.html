@@ -11,6 +11,17 @@
 </header>
 {% if setup_progress.complete %}<p role="status">Your setup is complete. You can still change any of these settings.</p>{% endif %}
 {% if step!='collection' %}{% include 'collection-job-status.html' %}{% endif %}
+{% if not setup_progress.complete %}
+<div class="start-here">
+ <div><span class="eyebrow">{{ shop.name }}</span>
+ <strong>{{ 'Start with the essentials' if not setup_progress.count else 'Pick up where you left off' }}</strong>
+ <p>Check your hours and visit lengths first. You can add branding, dresses and staff later.</p></div>
+ <div><a class="button" href="{{ shop_root }}/onboarding?step={{ 'details' if 'details' not in setup_progress.done else 'visits' if 'visits' not in setup_progress.done else 'website' }}#setup-step">{{ 'Check opening hours' if 'details' not in setup_progress.done else 'Review appointment types' if 'visits' not in setup_progress.done else 'Get booking link' }}</a>
+ <a href="{{ shop_root }}?tab=diary">Explore the diary</a>
+ <a href="mailto:sales@ivorydigital.uk?subject=Help%20setting%20up%20my%20boutique">Ask Mark for help</a></div>
+</div>
+{% if trial_info and user.role=='owner' %}<p class="iv-trial"><a href="{{ shop_root }}/trial">{{ 'View access' if trial_info.expired or trial_info.state=='active' else trial_info.days|string+' trial days left · Continue for £20 a month' }}</a></p>{% endif %}
+{% endif %}
 <div class="setup-layout">
   <div class="setup-rail">
     <label class="setup-progress-label">{{ setup_progress.count }} of {{ setup_progress.total }} steps reviewed
@@ -28,7 +39,7 @@
       </nav>
     </details>
   </div>
-  <section class="setup-content">
+  <section class="setup-content" id="setup-step">
     <header>
       <span class="eyebrow">Step {{ step_index+1 }} of {{ steps|length }}</span>
       <h2>{{ steps[step_index][1] }}</h2>

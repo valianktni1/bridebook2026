@@ -1,0 +1,47 @@
+{% if trial_info and user.role=='owner' and setup_progress and not setup_progress.complete %}
+<div class="trial-access">
+ <a href="{{ shop_root }}/trial">{{ 'Your account' if trial_info.state=='active' else 'Continuation requested' if trial_info.requested else 'Trial paused · Ask to continue' if trial_info.expired else trial_info.days|string+' trial days left · Continue for £20/month' }}</a>
+ {% if not trial_info.expired %}<a href="/book/{{ shop.slug }}" target="_blank" rel="noopener">See your booking page ↗</a>{% endif %}
+</div>
+{% endif %}
+<div class="workbench">
+  <a href="{{ shop_root }}?tab=brides&amp;new_bride=1" data-open-dialog="bride-editor">{{ icon('users') }} Add bride</a>
+  <a href="{{ shop_root }}?tab=waitlist&amp;new_wait=1" data-open-dialog="waitlist-editor">{{ icon('clock') }} Add to waiting list</a>
+  <button class="plain" type="button" data-open-dialog="team-day">{{ icon('calendar') }} Team &amp; rooms</button>
+  {% if insights %}<button class="plain" type="button" data-open-dialog="insights">{{ icon('heart') }} Performance</button>{% endif %}
+  {% if pwa %}<a href="{{ shop_root }}/notifications">{{ icon('mail') }} Inbox{% if pwa_count %} · {{ pwa_count }}{% endif %}</a>{% endif %}
+  {% if guides and guides.payments_access %}<a href="{{ shop_root }}/payments">Payments</a>{% endif %}
+  {% if guides %}<a href="{{ shop_root }}/orders">Orders</a>{% endif %}
+</div>
+<dialog class="studio-dialog" id="team-day" aria-labelledby="team-day-title">
+  {{ dialog_head('Team & rooms',selected|pretty_day,'team-day-title') }}
+  <div class="dialog-body iv-data">
+    <h3>Stylist gaps</h3>
+    <p>Working hours after breaks, leave, visits and buffers. Check a visit type in the diary to confirm the room and duration.</p>
+    {% for name,gaps in capacity %}<p><b>{{ name }}</b> {{ gaps|join(' · ') or 'No gaps' }}</p>{% else %}<p>Boutique closed or no active team.</p>{% endfor %}
+    <h3>Room bookings</h3>
+    {% for i in range(1,shop.rooms+1) %}<section><strong>Room {{ i }}</strong>
+      {% for a in today_apps if a.room==i or a.exclusive %}<a class="history-visit" href="{{ shop_root }}?tab=diary&amp;date={{ selected }}&amp;visit={{ a.id }}">{{ a.time }}–{{ a|end_time }} · {{ a.bride_name }}{% if a.exclusive %} · Whole boutique{% endif %}</a>{% else %}<small>No visits recorded</small>{% endfor %}
+    </section>{% endfor %}
+    <a class="button" href="{{ shop_root }}?tab=diary&amp;view=day&amp;date={{ selected }}">Open day diary</a>
+  </div>
+</dialog>
+{% if insights %}{% set p=insights %}
+<dialog class="studio-dialog wide-dialog" id="insights" aria-labelledby="insights-title">
+ {{ dialog_head('Boutique performance','All recorded visits and gown orders · '+shop.name,'insights-title') }}
+ <div class="dialog-body iv-data">
+  <div class="totals">
+   {% for label,value in [('Conversion',p.conversion),('Order value',p.sales|pounds),('Average order',p.average|pounds),('Outstanding',p.due|pounds),('Brides seen',p.attended),('Repeat brides',p.returning),('Cancelled visits',p.cancelled),('No-shows',p.missed)] %}
+   <div><small>{{ label }}</small><b>{{ value }}</b></div>{% endfor %}
+  </div>
+  <p class="help">Conversion counts brides who attended and have a gown order. Considering and cancelled orders are excluded. Repeat brides attended at least twice. Values include recorded orders, not booking fees.</p>
+  <div class="iv-ranks">
+   {% for title,rows in [('Enquiry sources',p.sources),('Designers by favourites',p.designers),('Most shortlisted',p.styles)] %}
+    <section><h3>{{ title }}</h3>{% for label,n in rows %}<div class="split-line"><span>{{ label }}</span><b>{{ n }}</b></div>{% else %}No entries yet{% endfor %}</section>
+   {% endfor %}
+   <section><h3>Stylist visits</h3>{% for name,n,rate in p.team %}<div class="split-line"><span>{{ name }}</span><b>{{ n }} · {{ rate }}</b></div>{% endfor %}<small>Unique brides seen and conversion. A bride can see several stylists.</small></section>
+  </div>
+ </div>
+</dialog>
+{% endif %}
+{% if holiday_review %}<a class="holiday-hint" href="{{ shop_root }}?tab=settings#closure-dates">Review upcoming bank holidays ↗</a>{% endif %}

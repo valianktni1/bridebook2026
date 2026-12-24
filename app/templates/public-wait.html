@@ -1,0 +1,21 @@
+<dialog class="studio-dialog" id="join-queue" aria-labelledby="queue-title">
+ <div class="dialog-body">
+  <form method="dialog"><button class="outline">Close</button></form>
+  <h2 id="queue-title">Join the waiting list</h2>
+  <p>No booking fee or reservation. The boutique can contact you if a space opens.</p>
+  <form method="post" action="/book/{{ shop.slug }}/waiting">
+   <input name="csrf" type="hidden" value="{{ wait_csrf }}">
+   <input type="hidden" name="type_id"><input type="hidden" name="guests">
+   <label class="honeypot" aria-hidden="true">Company<input name="company" tabindex="-1" autocomplete="off"></label>
+   <p data-wait-info></p>
+   <div class="form-grid">
+    {{ field('Available from','from_date','date',day,true,'min="'+today+'" max="'+maxdate+'"') }}
+    {{ field('Until','to_date','date',day,true,'min="'+today+'" max="'+maxdate+'"') }}
+    {{ field('Name','name') }}{{ field('Email','email','email') }}
+    {{ field('Phone','phone','tel') }}{{ field('Preferred times','preferred','text','',false) }}
+   </div>
+   <label class="check"><input type="checkbox" name="privacy" required> I agree to the boutique using these details for my waiting list request.</label>
+   <button>Send waiting list request</button>
+  </form>
+ </div>
+</dialog>

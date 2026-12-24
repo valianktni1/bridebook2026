@@ -1,0 +1,7 @@
+<details class="iv-closure"><summary>Booking page photograph</summary>
+ <img class="cover-preview" src="{{ '/brand/'+shop.slug+'/cover' if brand.cover else '/static/landing/hero.webp' }}" alt="Current booking page cover">
+ <form action="{{ shop_root }}/cover" enctype="multipart/form-data" method="post">{{ hidden(shop) }}
+ <label>Public boutique photo · landscape, up to 5 MB<input type="file" name="cover" accept="image/png,image/webp,image/jpeg"></label>
+ <button>Save photo</button>{% if brand.cover %}<button class="outline" name="remove" value="1">Use default photo</button>{% endif %}
+ </form>
+</details>

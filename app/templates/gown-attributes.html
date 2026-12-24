@@ -1,0 +1,1 @@
+data-gown="{{ d.name }}" data-designer="{{ d.designer }}" data-price="{{ d.price }}" data-fit="{{ d.size }}" data-shape="{{ d.silhouette }}" data-available="{{ 1 if d.sample_available else 0 }}" data-description="{{ d.description }}" data-favourite="{{ 1 if user.role=='bride' and d.id in favourites else 0 }}"

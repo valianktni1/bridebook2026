@@ -1,0 +1,37 @@
+// Local visual reviews only. Preview frames cannot submit, navigate or call a service.
+const views = import.meta.glob('./generated/*.html',{query:'?raw',import:'default',eager:true});
+export default {title:'Ivory Bridal/Workflows',parameters:{layout:'fullscreen'}};
+
+function story(page,width='100%',dialog='',dark=false){
+  return {render(){
+    const frame=document.createElement('iframe');
+    frame.setAttribute('sandbox','allow-scripts');
+    frame.title='Fictional boutique · '+page;
+    frame.style.cssText='display:block;border:0;height:100vh;margin:auto;max-width:100%;width:'+width;
+    const html=views['./generated/'+page+'.html'];
+    const scripts=['studio','trial-signup','atelier','boutique-preview']
+      .map(name=>'<script defer src="/static/'+name+'.js"></script>').join('');
+    const boot=`<script>
+      addEventListener('click', e=>{if(e.target.closest('a'))e.preventDefault()});
+      addEventListener('submit', e=>e.preventDefault());
+      window.fetch=async()=>new Response(JSON.stringify({days:[],times:[]}),{status:503});
+      addEventListener('DOMContentLoaded',()=>{
+        if(${dark})document.body.classList.add('evening');
+        if('${dialog}')document.getElementById('${dialog}')?.showModal();
+      });
+    </script>`;
+    frame.srcdoc=html.replace('</head>',scripts+boot+'</head>');
+    return frame;
+  }};
+}
+export const TrialOnPhone=story('trial','390px');
+export const Setup=story('setup');
+export const FirstDay=story('empty','390px');
+export const YourDay=story('day');
+export const Evening=story('day','100%','',true);
+export const Diary=story('week');
+export const Brides=story('brides');
+export const TeamAndRooms=story('day','100%','team-day');
+export const Performance=story('day','100%','insights');
+export const Booking=story('booking');
+export const BridalPortal=story('portal');

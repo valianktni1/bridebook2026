@@ -87,7 +87,9 @@ def workspace(request):
   if prefill['bride_id'] and not any(b['id']==prefill['bride_id'] for b in brides):raise HTTPException(404,'Bride not found.')
   smtp_ready=bool(settings(c,'smtp',{}).get('enabled'))
   gown_order=order_for(c,sid,bride_detail['id']) if bride_detail else None
- return core.render(request,'studio.html',requests=requests,tomorrow=(today()+timedelta(days=1)).isoformat(),matches=matches,all_dates=all_dates,diary_filters=diary_filters,readiness=readiness,workflow=workflow,actions=actions,gown_order=gown_order,order_stages=ORDER_STAGES,shop=shop,tab=tab,selected=selected,view=plan['view'],plan=plan,appointments=appointments,brides=brides,bride_detail=bride_detail,team=team,types=types,dresses=dresses,favourites=favourites,waitlist=waitlist,closures=closures,hours=json.loads(shop['hours']),invoices=invoices,messages=messages,activity=activity,stats=stats,today_apps=today_apps,next_visit=next_visit,week_counts=week_counts,visit=visit,visit_dresses=visit_dresses,wait_matches=wait_matches,editing=chosen,prefill=prefill,statuses=STATUS,sources=SOURCES,journeys=JOURNEYS,prep_labels=PREP,staff_filter=staff,status_filter=status,room_filter=room,type_filter=kind,q=q,today=today().isoformat(),maxdate=(today()+timedelta(days=365)).isoformat(),smtp_ready=smtp_ready,notice=request.query_params.get('notice',''))
+  from .atelier import studio_data
+  extras=studio_data(c,shop,core.current(request)['role'],tab,selected,team,today_apps,appointments,brides,dresses,favourites,bride_detail,{r['date'] for r in closures})
+ return core.render(request,'studio.html',**extras,requests=requests,tomorrow=(today()+timedelta(days=1)).isoformat(),matches=matches,all_dates=all_dates,diary_filters=diary_filters,readiness=readiness,workflow=workflow,actions=actions,gown_order=gown_order,order_stages=ORDER_STAGES,shop=shop,tab=tab,selected=selected,view=plan['view'],plan=plan,appointments=appointments,brides=brides,bride_detail=bride_detail,team=team,types=types,dresses=dresses,favourites=favourites,waitlist=waitlist,closures=closures,hours=json.loads(shop['hours']),invoices=invoices,messages=messages,activity=activity,stats=stats,today_apps=today_apps,next_visit=next_visit,week_counts=week_counts,visit=visit,visit_dresses=visit_dresses,wait_matches=wait_matches,editing=chosen,prefill=prefill,statuses=STATUS,sources=SOURCES,journeys=JOURNEYS,prep_labels=PREP,staff_filter=staff,status_filter=status,room_filter=room,type_filter=kind,q=q,today=today().isoformat(),maxdate=(today()+timedelta(days=365)).isoformat(),smtp_ready=smtp_ready,notice=request.query_params.get('notice',''))
 
 async def profile_save(request:Request):
  d=await core.form(request)
@@ -144,7 +146,7 @@ async def compose(request:Request):
  with transaction() as c:
   shop=core.shop_for(request,c);b=c.execute("SELECT * FROM users WHERE id=? AND shop_id=? AND role='bride' AND active=1",(d.get('bride_id'),shop['id'])).fetchone()
   if not b:raise ValueError('Choose a bride from this boutique.')
-  queue(c,b['email'],subject,body,shop['id'],b['id']);audit(c,core.current(request),'Queued message to bride '+b['id'],shop['id'])
+  queue(c,b['email'],subject,body,shop['id'],b['id'],category='boutique-note');audit(c,core.current(request),'Queued message to bride '+b['id'],shop['id'])
  return core.redirect(core.shop_url(request,shop,'messages','Message queued for email delivery'))
 async def message_action(request:Request):
  d=await core.form(request)
@@ -176,6 +178,19 @@ def public_availability(request:Request,slug:str):
   if not shop:raise HTTPException(404,'Boutique not found.')
   type_id=request.query_params.get('type_id','');t=c.execute('SELECT * FROM types WHERE id=? AND shop_id=? AND active=1 AND public=1',(type_id,shop['id'])).fetchone();day=request.query_params.get('date','')
   if not t:return {'times':[],'maxGuests':0}
+  if request.query_params.get('week')=='1':
+   start=date.fromisoformat(day)
+   if not today()<=start<=today()+timedelta(days=365):raise ValueError('Choose dates in the next year.')
+   staff=request.query_params.get('staff_id') or 'any'
+   days=[]
+   for n in range(7):
+    d=start+timedelta(days=n)
+    if d>today()+timedelta(days=365):break
+    h=json.loads(shop['hours'])[d.weekday()]
+    free=h['open'] and any(available(c,shop,type_id,d.isoformat(),clock(i),staff)
+         for i in range(((minute(h['from'])+14)//15)*15,minute(h['to'])-t['duration']+1,15))
+    days.append(dict(day=d.isoformat(),free=free,limit=guest_limit(t,d.isoformat())))
+   return {'days':days}
   if request.query_params.get('next')=='1':
    start=max(today(),date.fromisoformat(day)+timedelta(days=1))
    staff=request.query_params.get('staff_id') or 'any'
@@ -204,6 +219,9 @@ def visit_brief(request:Request,ident:str):
 
 def calendar_file(request:Request,ident:str):
  with connect() as c:shop=core.shop_for(request,c);a=own_visit(c,shop,ident)
+ return calendar_response(shop,a)
+
+def calendar_response(shop,a):
  def esc(v):return str(v).replace('\\','\\\\').replace('\r','').replace('\n','\\n').replace(',','\\,').replace(';','\\;')
  def utc(d):return d.astimezone(timezone.utc).strftime('%Y%m%dT%H%M%SZ')
  start=local_visit(a['date'],a['time']);end=start+timedelta(minutes=a['duration'])

@@ -1,0 +1,10 @@
+{% set info=adoption[sid] %}
+<div class="adoption">
+ <small>{{ 'Trial started' if trial else 'Shop created' }} · {{ (trial.started if trial else s.created)|recorded }} UK</small>
+ <strong>{{ 'Setup finished' if info.setup.complete else 'Setup saved for later' if info.setup.deferred else 'Setup in progress' }} · {{ info.setup.count }}/{{ info.setup.total }}</strong>
+ <progress value="{{ info.setup.count }}" max="{{ info.setup.total }}" aria-label="Steps reviewed"></progress>
+ {% if not info.setup.complete %}<span>Next unchecked step · {{ info.next }}</span>{% endif %}
+ <small>Last recorded team action · {{ info.last|recorded if info.last else 'None recorded' }}</small>
+ <small>Appointments recorded · {{ info.visits }}</small>
+ {% if trial and not info.setup.complete %}<button type="button" class="outline" data-copy-return="{{ base }}/shop/{{ trial.slug }}/onboarding">Copy setup link</button>{% endif %}
+</div>

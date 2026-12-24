@@ -1,0 +1,12 @@
+<div class="bride-plan">
+ <section><span class="eyebrow">{{ until or 'Your plans' }}</span>
+ {% if upcoming %}{% set n=upcoming[0] %}<h2>{{ n.type_name }}</h2><p>{{ n.date|pretty_day }} · {{ n.time }} UK · {{ n.status|title }}</p>
+ {% if n.status=='confirmed' %}<a href="/bride/visits/{{ n.id }}/calendar">Add to calendar</a>{% else %}<a href="#my-visits">Check request</a>{% endif %}
+ {% else %}<h2>Plan your next visit</h2><a href="/book/{{ shop.slug }}">See available times ↗</a>{% endif %}</section>
+ <section><span class="eyebrow">Your shortlist</span><h2>{{ favourites|length }} favourite{{ 's' if favourites|length!=1 }}</h2>
+ <a href="#dresses" data-my-list>View gowns ↗</a></section>
+ {% if gown_order %}<section><span class="eyebrow">Your order</span><h2>{{ gown_order.stage }}</h2><p>{{ ([0,gown_order.total-gown_order.paid]|max)|pounds }} remaining</p></section>{% endif %}
+</div>
+<details class="iv-closure"><summary>Before you arrive</summary><p>Save the gowns you’d like to try and share any access needs in your preferences. For fittings, bring the shoes and underwear you plan to wear.</p><p>{{ shop.address }} · <a href="mailto:{{ shop.email }}">Contact {{ shop.name }}</a></p></details>
+<details class="iv-closure"><summary>Messages from your boutique · {{ letters|length }}</summary>
+{% for m in letters %}<h3>{{ m.subject }}</h3><small>{{ m.created|recorded }}</small><p class="preserve">{{ m.body }}</p>{% else %}Personal emails from your stylist will appear here once sent.{% endfor %}</details>

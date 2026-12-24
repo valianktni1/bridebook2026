@@ -1,0 +1,213 @@
+/* Ivory Bridal: warm paper, ink and brand-coloured controls. */
+body{--surface:#fff;--pale:color-mix(in srgb,var(--plum) 6%,white);--iv-line:color-mix(in srgb,var(--plum) 17%,white)}
+[hidden]{display:none!important}
+:where(.workbench,.bride-plan,.iv-ranks,.start-here,.gown-filters,.shop-links) > *{min-width:0}
+:where(.iv-closure,.iv-history,.workbench,.gown-filters,.start-here,.adoption,.iv-data){overflow-wrap:anywhere}
+:where(a,button,summary,input,select,textarea):focus-visible{outline:3px solid currentColor;outline-offset:3px}
+.iv-closure,.adoption,.iv-history details,.iv-data section{border-block-start:1px solid var(--iv-line);margin-block:12px;padding-block:12px}
+.iv-closure summary,.iv-history summary{color:var(--plum);font-weight:500;cursor:pointer;line-height:1.4;padding:10px 0}
+.shop-links,.workbench,.gown-facts,.split-line,.iv-ranks,.periods,.bride-plan,.start-here,.start-here>div:last-child{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+.shop-links{margin-bottom:20px}.adoption{display:grid;gap:5px}.adoption progress{width:100%;height:9px;accent-color:var(--plum)}.adoption button{justify-self:start;margin-top:7px}
+.panel.searchable:has(.adoption)>.button{margin:0 6px 8px 0}
+.start-here{background:var(--plum);color:#fff;padding:22px 26px;border-radius:16px;margin:0 0 14px;justify-content:space-between;gap:20px}
+.start-here .eyebrow{color:#f6e0cd;display:block;font-size:12px}
+.start-here strong{font:600 31px/1.1 var(--serif);display:block;margin:5px 0}
+.start-here p{font-size:15px;margin:0;color:#fff}
+.start-here>div:first-child{flex:1 1 365px}.start-here>div:last-child{gap:12px 18px;flex:0 1 320px}
+.start-here a{color:white;font-size:15px}.start-here a.button{background:white;color:var(--plum);width:100%;border:0}
+.iv-trial{font-size:15px;text-align:right;margin:0 0 12px}
+.mode-switch,.atelier .sidebar .mode-switch{display:block;text-align:left;justify-content:start;padding:10px 12px;background:transparent;border:1px solid #ffffff40;color:white;font-size:14px;margin:12px 0}
+.boutique-preview .atelier .studio-heading{margin-bottom:14px}
+.boutique-preview .atelier .studio-heading h1{font-weight:600;letter-spacing:-.038em}
+.boutique-preview .atelier .sidebar{background:linear-gradient(157deg,var(--plum),color-mix(in srgb,var(--plum) 64%,#140e13) 85%)}
+.boutique-preview .atelier .sidebar .brand{padding-bottom:24px;border-bottom:1px solid #ffffff30}
+.boutique-preview .atelier .sidebar .selected{background:#ffffff20;box-shadow:inset 3px 0 #f3d7bf}
+.workbench{gap:3px 22px;border-block:1px solid var(--iv-line);margin-bottom:20px;padding:4px 0}
+.workbench a,.atelier .workbench .plain,.workbench .plain{font:500 15px/1.25 var(--sans);display:inline-flex;align-items:center;gap:8px;color:var(--plum);background:none;padding:8px 0;border:0;min-height:43px;text-decoration:none;box-shadow:none}
+.workbench a:hover,.workbench button:hover{text-decoration:underline}
+.workbench svg{width:18px;height:18px;flex:none}
+.holiday-hint{display:block;margin:-8px 0 18px;font-size:14px}
+.atelier .studio .day-columns .next-visit{isolation:isolate;overflow:hidden;position:relative;background:linear-gradient(113deg,var(--plum),color-mix(in srgb,var(--plum) 72%,#180e18));color:white;border:0;padding:24px}
+.atelier .studio .next-visit:after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,var(--plum) 22%,transparent 110%),url('/static/landing/hero.webp') 65% 53%/cover;opacity:.32}
+.atelier .studio .next-visit h2{font-size:clamp(29px,2.3vw,40px);font-weight:600;letter-spacing:-.03em;color:white}
+.atelier .studio .next-visit :is(div,span,strong,small){color:white}
+.atelier .studio .day-list,.atelier .studio .priorities>section{background:var(--surface);padding:18px;border:1px solid var(--iv-line);border-radius:15px}
+.atelier .studio .day-list .visit-list,.atelier .studio .priorities .visit-list{border:none;border-radius:0}
+.atelier .studio .day-list .visit-row{position:relative;padding-block:19px}
+.atelier .studio .day-list .visit-row:not(:last-child){border-bottom:1px solid var(--iv-line)}
+.atelier .studio .studio-stats{background:var(--surface);border:1px solid var(--iv-line);border-radius:14px;padding:5px;gap:0}
+.atelier .studio .studio-stats .studio-stat{background:transparent;border:0;border-inline-end:1px solid var(--iv-line);border-radius:0;box-shadow:none}
+.atelier .studio .studio-stats .studio-stat:last-child{border:0}
+.atelier .studio .studio-stat:hover{background:var(--pale)}
+.iv-data .totals{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:2px;background:var(--surface);margin-bottom:12px}
+.iv-data .totals div{background:var(--pale);padding:12px}
+.iv-data .totals b{font:600 27px/1.25 var(--serif);font-variant-numeric:lining-nums}
+.iv-ranks{align-items:flex-start;gap:6px 22px}.iv-ranks section{flex:1 1 250px}
+.split-line{justify-content:space-between;gap:6px 12px;margin-block:8px}
+.split-line span{flex:1 1 100px}
+.iv-history .split-line>strong{font:600 29px var(--serif)}
+.iv-history .split-line>span:last-child{text-align:right}
+.iv-history .split-line:has(img){justify-content:start}
+.iv-history details{padding:0;margin:0}
+.iv-history form{margin-bottom:14px}
+#bride-editor[open]:has(.iv-history){overflow:auto;display:block}
+#bride-editor[open]:has(.iv-history) .dialog-body{height:auto;max-height:none;overflow:visible}
+#bride-editor[open]:has(.iv-history) .dialog-heading{position:sticky;top:0;z-index:2;background:var(--surface)}
+#bride-editor[open]:has(.iv-history) .dialog-actions{position:static}
+.cover-preview{width:100%;max-height:220px;object-fit:cover;border-radius:10px}
+.favourite-rail{display:flex;gap:10px;overflow:auto;margin-bottom:10px}
+.favourite-rail figure{flex:none;margin:0;max-width:135px;font-size:14px}
+.image-opener{padding:0;border:none;background:none;display:block}
+.favourite-rail img,.reaction-photo{width:104px;height:128px;object-fit:cover;border-radius:9px}
+.reaction-photo{width:54px;height:65px}
+.gown-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:12px;align-items:end;padding:15px 0 22px}
+.gown-filters label{margin:0}.gown-filters label:first-child{grid-column:span 2}
+.gown-filters :is(select,input){max-width:100%;min-width:0}.gown-filters .check{min-height:44px;display:flex;align-items:center;gap:6px}
+.gown-filters output{line-height:44px}
+.dress-card[data-gown] img{cursor:zoom-in;aspect-ratio:4/5;object-fit:cover}
+.dress-card[data-gown] h2{font-weight:600;margin:12px 0 6px;overflow-wrap:anywhere}
+.gown-facts{margin:10px 0;font-size:14px;color:var(--plum)}
+.dress-card .quick-look{padding:6px 12px;min-height:40px;margin-bottom:10px;font-size:14px}
+.zoom-view{color:var(--ink);background:var(--surface);width:min(94vw,720px);max-height:94dvh;border:none;padding:18px;border-radius:16px;overflow:auto}
+.zoom-view::backdrop{background:#1c101cd6}
+.zoom-view img{width:100%;max-height:68dvh;object-fit:contain;display:block;margin:10px 0}
+.zoom-view button{margin:4px}.zoom-view button:first-child{position:sticky;top:0}
+.bride-lead.page-heading{background:linear-gradient(90deg,#301d2ce8 5%,#321f2fa1 65%,#26122145),var(--portrait) center 47%/cover;color:white;padding:clamp(25px,5vw,68px);border-radius:18px}
+.bride-lead.page-heading :is(h1,p,.eyebrow){color:white;max-width:640px}
+.bride-lead.page-heading a{color:var(--plum);background:white}
+.bride-plan{align-items:stretch;margin:20px 0}.bride-plan section{flex:1 1 210px;border-top:2px solid var(--iv-line);padding:18px 0}
+.bride-plan h2{margin:6px 0}.bride-plan p{margin:0 0 8px}
+.public-main .booking-page .welcome-image{display:grid;position:relative;isolation:isolate;min-height:174px;align-items:end;background:var(--plum);border-radius:15px;overflow:hidden;margin:10px 0 18px}
+.welcome-image img,.welcome-image:after{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:60% 41%;z-index:-2}
+.welcome-image:after{content:"";background:linear-gradient(90deg,#24101fdb 0%,#2b122376 53%,#210d1a10),linear-gradient(0deg,#2a102782,transparent 65%);z-index:-1}
+.welcome-image>div{padding:22px 26px;color:white}.welcome-image>div span{font:500 11px var(--sans);text-transform:uppercase;letter-spacing:.16em}
+.booking-page .welcome-image h1,.booking-page .welcome-image p{color:white;margin:4px 0;font-weight:600}
+.booking-page .booking-stepper button{min-height:44px}
+.booking-page .availability-days{margin-bottom:15px}
+.availability-days>div:first-child{display:flex;align-items:center;justify-content:space-between}
+.availability-days button,.booking-page .join-list,.periods button{background:transparent;color:var(--plum);box-shadow:none;border:1px solid var(--iv-line);min-height:42px;padding:5px 12px}
+.availability-days>div:first-child button{font-size:24px;border:0;padding:0;width:44px}
+.day-options{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.day-options button{display:grid;justify-items:center;padding:7px 0;background:white;line-height:1.2;gap:4px}
+.day-options span{font-size:13px}.day-options b{font-size:17px}
+.day-options button:disabled{opacity:.63;text-decoration:line-through;background:var(--paper)}
+.day-options button[aria-pressed=true]:enabled,.periods button[aria-pressed=true]{background:var(--plum);color:white}
+.periods:not(:empty){margin:8px 0;gap:6px}.periods button{font-size:14px;min-height:40px}
+.booking-page .join-list{font-size:14px;font-weight:500;border:none;text-decoration:underline;padding:5px 0}
+.booking-page .recap{padding:12px 14px;background:var(--rose);border-radius:12px;margin-bottom:18px;font-size:15px}
+.booking-page .chosen-type{background:white;border-radius:12px}
+.booking-page .visit-type-option{border-inline-start:4px solid var(--plum)}
+.booking-page .visit-type-option:has(input:checked){background:var(--pale)}
+.booking-page .shortlist-choice:has(input:checked){outline:2px solid var(--plum)}
+.booking-page .shortlist-choice img{object-fit:cover}
+#join-queue{width:min(94vw,600px);overflow:auto;background:white;color:var(--ink);border:0;padding:0;border-radius:16px}
+#join-queue form[method=dialog]{text-align:right}
+#join-queue form[method=post] button{width:100%}
+#join-queue .dialog-body{max-height:86dvh;overflow:auto;padding:20px}
+@media(min-width:1060px){
+ .public-main .booking-page:has(.booking-wizard){max-width:1360px;display:grid;grid-template-columns:minmax(0,1fr) minmax(530px,1.2fr);gap:0 clamp(32px,5vw,88px);padding:0 4vw 18px;align-items:start}
+ .booking-page:has(.booking-wizard) :is(.booking-brand,footer,.notice){grid-column:1/-1}
+ .public-main .booking-page:has(.booking-wizard) .welcome-image{min-height:min(74vh,830px);position:sticky;top:22px;margin-top:10px}
+ .booking-page .welcome-image img{object-position:63% center}
+ .booking-page .welcome-image h1{font-size:clamp(44px,4vw,64px)}
+ .welcome-image>div{padding:38px}
+ .booking-page .booking-wizard{padding-top:10px}
+ .public-main:has(.auth-card){max-width:1000px;margin:auto;padding-block:8vh}
+ .auth-card{position:relative;isolation:isolate;overflow:hidden}
+}
+@media(max-width:760px){
+ .atelier .quick-nav a:nth-child(3){background:white;color:var(--plum);width:auto;height:auto;align-self:stretch;justify-self:stretch;border-radius:10px}
+ .atelier .quick-nav a:nth-child(3) svg{width:19px;height:19px}
+ .atelier .quick-nav a:nth-child(3)[aria-current]{background:var(--pale)}
+ .atelier .studio:is([data-tab=overview],[data-tab=diary]) .heading-actions>a.button:not(.mobile-filter){display:inline-flex;font-size:13px;min-height:40px;gap:4px;padding:6px 9px}
+ .atelier .studio-heading{flex-wrap:wrap}
+ .atelier .studio .day-list,.atelier .studio .priorities>section,.atelier .studio .day-columns .next-visit{padding:14px}
+ .atelier .studio .studio-stats .studio-stat:nth-child(2){border-right:0}
+ .workbench{display:grid;grid-template-columns:1fr 1fr;gap:0 8px;padding:3px 0;margin-bottom:14px}
+ .workbench a,.atelier .workbench .plain{font-size:14px;min-height:44px;justify-content:start;gap:6px}
+ .workbench svg{width:16px;height:16px}
+ .start-here{padding:16px;gap:10px}.start-here strong{font-size:25px}.start-here>div:last-child{flex-basis:100%;gap:6px 12px;justify-content:space-between}
+ .start-here p,.start-here a{font-size:14px}
+ .iv-trial{text-align:left}
+ .public-main .booking-page .welcome-image{min-height:115px;margin:5px 0 10px}
+ .welcome-image>div{padding:13px 15px}
+ .booking-page .welcome-image h1{font-size:32px}
+ .day-options{gap:4px}.day-options span{font-size:12px}.day-options b{font-size:16px}
+ .periods button{flex:1;padding:5px}
+ .booking-page .wizard-actions{padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+ .gown-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .panel.searchable:has(.adoption)>.button{width:100%;margin-right:0}
+ .shop-links{justify-content:space-between;gap:8px}.shop-links a{font-size:14px}
+ body :is(input,textarea,select){font-size:16px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .studio-dialog[open],.zoom-view[open],.booking-step:not([hidden]){animation:iv-enter .2s ease-out}
+ .day-options button,.time-buttons button,.visit-row{transition:background-color .16s,color .16s}
+ @keyframes iv-enter{from{opacity:0;translate:0 5px}to{opacity:1;translate:0 0}}
+}
+@media screen{
+ body.evening{color-scheme:dark;--ink:#f6edf3;--muted:#d1bfcd;--plum:#f0c9dc;--paper:#1c171e;--surface:#2c232c;--line:#584453;--iv-line:#594351;--pale:#463443;--rose:#493442;--sage:#313e39;--gold:#443633;--lilac:#413449;background:var(--paper);color:var(--ink)}
+ body.evening .workspace{--surface:#2c232c;--tint:#443543;--plum:#f1ccde;--ink:#faf1f6;--muted:#d5c3d0;--line:#604e5b;background:var(--paper);color:var(--ink)}
+ body.evening .sidebar,body.evening .sidebar .mode-switch{background:#322430;color:white}
+ body.evening .workspace :is(.topbar,.panel,.day-list,.priorities>section,.visit-list,.studio-stats,.visit-row,.studio-stat,.dialog-body,.dialog-heading,.dialog-actions,.setup-rail,.setup-content,.diary-main,.diary-controls,.diary-board,.planner-column,.time-heading,.time-ruler,.date-heading,.toolbar,.quick-nav,.clear-calendar,.launch-card,.workspace-search,.agenda-list,.topbar,dialog,details,.setup-heading,.setup-steps a,.visit-bar,.prep-fold,.bride-card,.dress-card,.diary-layout,.booking-page,.version,.task-row,.trial-banner,.setup-reminder,input,textarea,select){background-color:var(--surface);color:var(--ink);border-color:var(--line)}
+ body.evening .workspace :is(.sidebar details,.sidebar .mode-switch){background:transparent;color:white}
+ body.evening .workspace :is(h1,h2,h3,p,label,summary,.line-title,.visit-info,.visit-time,.visit-name,.day-list,.badge,.status,small,.eyebrow,.step-title,.free-day,.card-head){color:var(--ink)}
+ body.evening .workspace :is(.badge,.mini-tags span,.journey-tag,.free-day,.date-strip a,.visit-facts,.notice,.setup-progress-label,.agenda-list .day-header,.warning,.journey-strip li,.history-visit,.quick-nav [aria-current]){background:#493242;color:var(--ink)}
+ body.evening .workspace :is(button,.button),body.evening .zoom-view button{color:#281621;background:#f0c9dc;border-color:transparent}
+ body.evening .workspace :is(.outline,.workbench button,.quick-nav a,.quick-nav button,.quiet,.icon-button,.date-button){background:var(--surface);color:var(--plum);border-color:var(--iv-line)}
+ body.evening .workspace :is(.next-visit,.start-here){background:#452d41;color:#fff}
+ body.evening .workspace .sidebar :is(a,button){color:white;background-color:transparent}
+ body.evening .workspace .sidebar .selected,body.evening .workspace .date-strip a[aria-current]{background:#64465c}
+ body.evening .workspace .calendar-event,body.evening .workspace .calendar-event *{color:#221924}
+}
+
+/* Keep the compact masthead legible over the shop's navigation colour. */
+.boutique-preview .atelier .sidebar .brand{color:#fff}
+.boutique-preview .atelier .sidebar .brand .monogram{color:#fff;background:transparent;border-color:#ffffff85}
+body.evening .atelier .sidebar{background:#322430}
+body.evening .atelier .studio .day-columns .next-visit{background:#46273c}
+body.evening .atelier .studio .next-visit:after{opacity:.14}
+body.evening .atelier .studio .next-visit :is(h2,div,span,strong,small){color:white}
+body.evening .workspace :is(.setup-reminder,.setup-reminder.trial-banner,.date-strip a,.day-list,.visit-list,.priorities>section,.studio-stats,.launch-card,.clear-message,.setup-rail,.setup-content,.day-tools,.day-tools section,.date-heading,.studio-stat,.visit-row,.diary-main,.agenda-list,.week-summary,.studio-heading,.planner-day,.diary-controls,.booking-summary,.section-toolbar){background:var(--surface);color:var(--ink);border-color:var(--line)}
+body.evening .workspace .date-strip a[aria-current]{background:#714b68}
+body.evening .workspace .date-strip a:hover{background:#684360}
+body.evening .workspace button svg{color:inherit}
+body.evening .start-here a.button{color:#281621}
+body.evening .bride-lead.page-heading a{color:#442c40}
+#setup-step{scroll-margin-top:24px}
+.trial-landing .two-col>section:before{content:'';display:block;background:linear-gradient(30deg,#39162e38,transparent),url('/static/landing/hero.webp') center 48%/cover;height:clamp(148px,18vw,260px);border-radius:16px;margin-bottom:22px}
+.trial-landing .trial-signup-form{align-self:start}
+@media(max-width:1000px){
+ .boutique-preview .atelier .sidebar .brand{padding:0;border:none}
+ .boutique-preview .atelier .sidebar .nav-drawer[open] :is(nav a,summary,.mode-switch,.quiet){color:#fff}
+ .boutique-preview .atelier .studio .heading-actions .desktop-add{display:inline-flex;min-height:42px;font-size:14px;padding:6px 10px}
+ .boutique-preview .atelier .studio .heading-actions{flex-wrap:wrap}
+}
+@media(max-width:760px){
+ .trial-landing .two-col{display:flex;flex-direction:column;gap:20px}
+ .trial-landing .trial-signup-form{order:-1;width:100%}
+ .trial-landing header>h1{font-size:clamp(34px,9vw,48px);line-height:1.06;margin:14px 0}
+ .trial-landing .trial-lead{font-size:17px;line-height:1.45;margin-bottom:16px}
+}
+.trial-access{display:flex;align-items:center;justify-content:space-between;gap:6px 15px;flex-wrap:wrap;font-size:15px;margin-bottom:14px}
+.trial-access a{padding-block:5px}
+@media(max-width:760px){
+ .trial-landing .trial-signup-form{padding:16px}
+ .trial-landing .trial-signup-form label{margin-bottom:12px}
+ .trial-landing .trial-signup-form input:not([type=checkbox]){min-height:44px;padding:8px 10px}
+ .trial-landing .trial-signup-form h2{margin:10px 0}
+}
+#add-shop{margin-top:30px;scroll-margin-top:18px}
+#shop-list{display:block;margin-bottom:18px}
+.panel.searchable:has(.adoption){overflow-wrap:anywhere}
+.panel.searchable:has(.adoption) h2{font-size:clamp(27px,2.4vw,36px);font-weight:600;line-height:1.12}
+.panel.searchable:has(.adoption) .card-head{gap:12px}
+body.evening .atelier .studio :is(.visit-list,.visit-row){background:#2c232c}
+body.evening .atelier .studio .visit-row:hover{background:#453444}
+body.evening .atelier .studio :is(.studio-heading,.day-tools){background:none}
+.import-review{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;padding:12px 0;gap:12px;border-bottom:1px solid var(--iv-line);margin-bottom:18px}
+.import-review label{margin:0}
+.collection-import-grid .dress-card:has([name=selected]:checked){outline:2px solid var(--plum);background:var(--pale)}
+.collection-import-grid .image-opener{width:100%;cursor:zoom-in}
+.collection-import-grid .image-opener img{width:100%;height:auto;aspect-ratio:4/5;object-fit:contain;border-radius:10px}
+.collection-import-grid .image-opener:has(img[hidden]){display:none}

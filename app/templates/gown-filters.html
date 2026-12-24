@@ -1,0 +1,8 @@
+<div class="gown-filters" hidden>
+ <label>Find a gown<input type="search" placeholder="Name or style" data-query></label>
+ {% for key,label in [('designer','Designer'),('fit','Size'),('shape','Silhouette')] %}<label>{{ label }}<select data-choice="{{ key }}"><option value="">All</option></select></label>{% endfor %}
+ <label>Up to £<input data-budget type="number" min="0" placeholder="Any"></label>
+ <label class="check"><input type="checkbox" data-ready> Available</label>
+ {% if user.role=='bride' %}<label class="check"><input type="checkbox" data-loved> Favourites</label>{% endif %}
+ <button type="button" class="outline">Clear</button><output aria-live="polite"></output>
+</div>

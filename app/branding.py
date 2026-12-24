@@ -90,3 +90,55 @@ def logo(request:Request,slug:str):
  return FileResponse(path,media_type='image/png',headers={'Cache-Control':'no-store'})
 for prefix in ('/shop/{slug}','/admin/shops/{slug}'):
  router.add_api_route(prefix+'/brand',save_brand,methods=['POST'])
+
+async def save_cover(request: Request):
+ core.owner_only(request)
+ d=await core.form(request)
+ filename=''
+ if not d.get('remove'):
+  upload=d.get('cover')
+  if not getattr(upload,'filename',None):
+   raise ValueError('Choose a boutique photo first.')
+  raw=await upload.read(5*1024*1024+1)
+  if len(raw)>5*1024*1024:
+   raise ValueError('Choose a photo smaller than 5 MB.')
+  try:
+   with warnings.catch_warnings():
+    warnings.simplefilter('error',Image.DecompressionBombWarning)
+    with Image.open(io.BytesIO(raw)) as src:
+     if src.format not in ('PNG','JPEG','WEBP') or src.width*src.height>24000000:
+      raise ValueError()
+     src.thumbnail((1800,1800))
+     photo=ImageOps.exif_transpose(src).convert('RGB')
+     dest=io.BytesIO()
+     photo.save(dest,format='JPEG',quality=87)
+  except (OSError,ValueError,Image.DecompressionBombWarning,Image.DecompressionBombError) as exc:
+   raise ValueError('Please choose a JPEG, PNG or WebP up to 24 megapixels.') from exc
+  filename=uid()+'.jpg'
+ try:
+  with transaction() as c:
+   shop=core.shop_for(request,c)
+   brand=identity(c,shop['id'])
+   if filename:
+    (core.DATA/'uploads'/filename).write_bytes(dest.getvalue())
+    brand['cover']=filename
+   else:
+    brand.pop('cover',None)
+   put(c,'brand:'+shop['id'],brand)
+   audit(c,core.current(request),'Updated booking photo',shop['id'])
+ except Exception:
+  if filename:(core.DATA/'uploads'/filename).unlink(missing_ok=True)
+  raise
+ return core.redirect(core.shop_url(request,shop,'settings','Booking photo updated'))
+
+@router.get('/brand/{slug}/cover')
+def cover(slug:str):
+ with connect() as c:
+  s=c.execute('SELECT id FROM shops WHERE slug=? AND active=1',(slug,)).fetchone()
+  filename=identity(c,s['id']).get('cover','') if s else ''
+ if not re.fullmatch(r'[0-9a-f]{32}\.jpg',filename) or not (core.DATA/'uploads'/filename).is_file():
+  raise HTTPException(404)
+ return FileResponse(core.DATA/'uploads'/filename,media_type='image/jpeg')
+
+for prefix in ('/shop/{slug}', '/admin/shops/{slug}'):
+ router.add_api_route(prefix+'/cover',save_cover,methods=['POST'])

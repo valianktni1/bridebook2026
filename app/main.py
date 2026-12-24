@@ -16,6 +16,7 @@ ROOT=Path(__file__).parent
 COOKIE_SECURE=os.environ.get('COOKIE_SECURE','true').lower()=='true'
 HOSTS=set(os.environ.get('ALLOWED_HOSTS','bridebook.ivorydigital.uk,localhost,127.0.0.1,testserver').split(','))
 env=Environment(loader=FileSystemLoader(ROOT/'templates'),autoescape=select_autoescape(['html']))
+env.filters['recorded']=lambda ts:datetime.fromtimestamp(ts,TZ).strftime('%d %b %Y · %H:%M')
 env.filters['pounds']=lambda v:f'£{v/100:,.2f}'
 env.filters['from_json']=json.loads
 env.filters['pretty_day']=lambda v: (v if isinstance(v,date) else date.fromisoformat(v)).strftime('%a %-d %b %Y')
@@ -95,7 +96,7 @@ def render(request,template,**context):
   if u['role']=='owner' and context['advanced'] and context['advanced']['stage']=='Inventory enabled':
    from .guides import progress as guide_progress
    with connect() as c:context['guides']=guide_progress(c,context['advanced']['id'])
- return HTMLResponse(env.get_template(template).render(request=request,user=u,csrf=token,base=BASE,version='1.8.1',public_layout=template in ('auth.html','book.html','trial-signup.html','trial-paused.html','email-check.html'),shop_root=root,shop_workspace=template in ('shop.html','studio.html','brief.html','onboarding.html','collection-import.html','readiness.html'),account_url=root+'/account' if u and u['role'] in ('owner','staff') else '/account',logout_url=root+'/logout' if u and u['role'] in ('owner','staff') else '/logout',**context))
+ return HTMLResponse(env.get_template(template).render(request=request,user=u,csrf=token,base=BASE,version='2.0.0',public_layout=template in ('auth.html','book.html','trial-signup.html','trial-paused.html','email-check.html'),shop_root=root,shop_workspace=template in ('shop.html','studio.html','brief.html','onboarding.html','collection-import.html','readiness.html'),account_url=root+'/account' if u and u['role'] in ('owner','staff') else '/account',logout_url=root+'/logout' if u and u['role'] in ('owner','staff') else '/logout',**context))
 def require_admin(request):
  if not current(request) or current(request)['role']!='admin':raise HTTPException(403,'Administrator access is required.')
 def shop_for(request,c,ident=None):
@@ -204,7 +205,7 @@ async def http_error(request,exc):
 @app.get('/health')
 def health():
  with connect() as c:c.execute('SELECT 1').fetchone()
- return {'status':'ok','version':'1.8.1'}
+ return {'status':'ok','version':'2.0.0'}
 @app.get('/')
 def index(request:Request):
  with connect() as c:ready=c.execute("SELECT 1 FROM users WHERE role='admin'").fetchone()
@@ -310,8 +311,10 @@ def admin_page(request:Request):
   stats={'shops':sum(s['active'] for s in shops),'brides':sum(u['role']=='bride' for u in users),'appointments':c.execute('SELECT count(*) FROM appointments').fetchone()[0],'awaiting':c.execute("SELECT count(*) FROM appointments WHERE status='requested'").fetchone()[0],'unpaid':sum(i['amount'] for i in invoices if i['status']=='issued'),'mail':c.execute("SELECT count(*) FROM outbox WHERE status IN ('queued','failed','sending')").fetchone()[0]}
   from .trials import status as trial_status
   trials=[{**dict(row),**trial_status(c,row['shop_id'])} for row in c.execute('SELECT t.shop_id,s.name,s.slug FROM boutique_trials t JOIN shops s ON s.id=t.shop_id ORDER BY t.started DESC')]
+  from .atelier import adoption
+  usage=adoption(c,shops) if tab in ('shops','trials') else {}
   db_size=(DATA/'bridebook.sqlite3').stat().st_size
- return render(request,'admin.html',trials=trials,tab=tab,shops=shops,users=users,appointments=apps,invoices=invoices,outbox=outbox,logs=logs,smtp=smtp,billing=billing,backup_config={**backups.DEFAULT,**settings_for_backup('backup_schedule')},backup_health=settings_for_backup('backup_health'),stats=stats,db_size=db_size,notice=request.query_params.get('notice',''))
+ return render(request,'admin.html',adoption=usage,trials=trials,tab=tab,shops=shops,users=users,appointments=apps,invoices=invoices,outbox=outbox,logs=logs,smtp=smtp,billing=billing,backup_config={**backups.DEFAULT,**settings_for_backup('backup_schedule')},backup_health=settings_for_backup('backup_health'),stats=stats,db_size=db_size,notice=request.query_params.get('notice',''))
 @app.post('/admin/shop')
 async def admin_shop(request:Request):
  d=await form(request);name=text(d.get('name'));slug=text(d.get('slug')).lower();address=email(d.get('email',''))
@@ -349,6 +352,7 @@ async def admin_user(request:Request):
   elif action=='anonymise':
    if target['role']!='bride':raise ValueError('Only bride accounts can be anonymised here.')
    c.execute('DELETE FROM visit_updates WHERE appointment_id IN (SELECT id FROM appointments WHERE bride_id=?)',(target['id'],))
+   c.execute('DELETE FROM fitting_records WHERE bride_id=?',(target['id'],))
    c.execute('DELETE FROM bride_profiles WHERE user_id=?',(target['id'],));c.execute('DELETE FROM visit_favourites WHERE appointment_id IN (SELECT id FROM appointments WHERE bride_id=?)',(target['id'],))
    c.execute("UPDATE users SET name='Removed customer',email=?,phone='',wedding='',notes='',password=NULL,active=0 WHERE id=?",(uid()+'@removed.invalid',target['id']));c.execute("UPDATE appointments SET notes='',staff_notes='' WHERE bride_id=?",(target['id'],));c.execute('DELETE FROM outbox WHERE user_id=?',(target['id'],));c.execute('DELETE FROM waitlist WHERE user_id=?',(target['id'],));c.execute('DELETE FROM favourites WHERE user_id=?',(target['id'],));c.execute('DELETE FROM sessions WHERE user_id=?',(target['id'],));c.execute('DELETE FROM tokens WHERE user_id=?',(target['id'],))
   else:raise ValueError('Choose an account action.')
@@ -654,6 +658,11 @@ async def dress_save(request:Request):
   if bool(first)!=bool(last) or first and last<first:raise ValueError('Choose both sample-unavailable dates, ending on or after the first date.')
   if kind not in ('Made to order','Sample sale','Off the peg'):raise ValueError('Choose a valid gown type.')
   c.execute('UPDATE dresses SET colour=?,location=?,stock_kind=?,unavailable_from=?,unavailable_until=? WHERE id=? AND shop_id=?',(text(d.get('colour'),80),text(d.get('location'),100),kind,first,last,ident,shop['id']))
+  if 'silhouette' in d:
+   key='silhouettes:'+shop['id']
+   silhouettes=settings(c,key,{})
+   silhouettes[ident]=text(d['silhouette'],60)
+   put(c,key,silhouettes)
   audit(c,current(request),'Saved dress '+ident,shop['id'])
  return redirect(shop_url(request,shop,'dresses'))
 @app.get('/image/{ident}')
@@ -687,7 +696,7 @@ def public_booking(request:Request,slug:str):
  from .profiles import SOURCES
  from .payments import policy,quote,fee
  with connect() as c:rules=policy(c,shop['id'])
- return render(request,'book.html',rules=rules,fee=fee,quote=quote,team=team,sources=SOURCES,shop=shop,types=types,type_id=type_id,day=day,times=times,dresses=dresses,today=today().isoformat(),maxdate=(today()+timedelta(days=365)).isoformat(),success=False)
+ return render(request,'book.html',wait_csrf=request.state.session['csrf'] if current(request) else public_token('/book/'+slug+'/waiting'),rules=rules,fee=fee,quote=quote,team=team,sources=SOURCES,shop=shop,types=types,type_id=type_id,day=day,times=times,dresses=dresses,today=today().isoformat(),maxdate=(today()+timedelta(days=365)).isoformat(),success=False)
 @app.post('/book/{slug}')
 async def public_submit(request:Request,slug:str):
  d=await form(request)
@@ -747,7 +756,12 @@ def bride_page(request:Request):
   offers=[{**dict(o),'amount':fee(rules,o['type_id']),'quote':fee_quote(rules,o['type_id']),'terms':rules.get('terms',''),'credit':rules.get('credit')} for o in offers]
   apps=[{**dict(a),'can_change':a['status'] in ('requested','confirmed') and local_visit(a['date'],a['time']).timestamp()-now()>=prefs['change_hours']*3600} for a in apps]
   dresses=[gown_info(d) for d in dresses]
- return render(request,'bride.html',shop=shop,appointments=apps,dresses=dresses,favourites=favourites,wait=wait,profile=p,workflow=prefs,gown_order=gown_order,offers=offers,today=today().isoformat(),notice=request.query_params.get('notice',''))
+  from .atelier import countdown
+  upcoming=sorted((a for a in apps if a['status'] in ('confirmed','requested') and local_visit(a['date'],a['time']).timestamp()>=now()),key=lambda a:(a['date'],a['time']))
+  letters=c.execute("SELECT subject,body,created FROM outbox WHERE shop_id=? AND user_id=? AND category='boutique-note' AND status='sent' ORDER BY created DESC LIMIT 20",(shop['id'],u['id'])).fetchall()
+  silhouettes=settings(c,'silhouettes:'+shop['id'],{})
+  for dress in dresses:dress['silhouette']=silhouettes.get(dress['id'],'')
+ return render(request,'bride.html',until=countdown(u['wedding']),upcoming=upcoming,letters=letters,shop=shop,appointments=apps,dresses=dresses,favourites=favourites,wait=wait,profile=p,workflow=prefs,gown_order=gown_order,offers=offers,today=today().isoformat(),notice=request.query_params.get('notice',''))
 @app.post('/bride/favourite')
 async def favourite(request:Request):
  d=await form(request);u=current(request)
@@ -859,6 +873,8 @@ for suffix,endpoint,methods in [('logout',logout,['POST']),('account',account_pa
 
 from .studio import router as studio_router
 app.include_router(studio_router)
+from .atelier import router as atelier_router
+app.include_router(atelier_router)
 
 @app.post('/admin/reassign')
 async def admin_reassign(request:Request):
