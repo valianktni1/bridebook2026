@@ -134,6 +134,27 @@ def stripe(monkeypatch):
     monkeypatch.setattr(billing,'api',api)
     return price,created,session,sub
 
+@pytest.mark.parametrize('remaining',[-60,2*86400])
+def test_endive_checkout_encoded_card_filter(monkeypatch,remaining):
+    from urllib.parse import parse_qs
+    def capture_request(session,request,**kwargs):
+        assert request.method=='POST' and request.url=='https://api.stripe.com/v1/checkout/sessions'
+        assert request.headers['Stripe-Version']=='2026-12-16.endive'
+        fields=parse_qs(request.body)
+        assert {k:v for k,v in fields.items() if 'payment_method_types' in k}=={'allowed_payment_method_types[0]':['card']}
+        assert fields['payment_method_collection']==['always'] and fields['automatic_tax[enabled]']==['false']
+        assert ('subscription_data[billing_cycle_anchor]' in fields)==(remaining>0)
+        response=billing.requests.Response()
+        response.status_code=200
+        response._content=b'{"mode":"subscription"}'
+        return response
+    monkeypatch.setattr(billing.requests.Session,'send',capture_request)
+    cfg=dict(key='rk_test_demo',tax='off')
+    stamp=store.now()
+    row=dict(ref='a'*32,created=stamp,deadline=stamp+remaining,price='price_demo')
+    data=billing.checkout_data(cfg,row,'boutique')
+    assert billing.api(cfg,'checkout/sessions',data=data,idem=row['ref'])=={'mode':'subscription'}
+
 def test_no_early_charge_or_duplicate_and_verified_activation(boutique,stripe):
     c,s,path=boutique
     price,created,session,sub=stripe
@@ -150,6 +171,8 @@ def test_no_early_charge_or_duplicate_and_verified_activation(boutique,stripe):
     assert data['subscription_data[proration_behavior]']=='none'
     assert data['line_items[0][price]']=='price_demo'
     assert data['payment_method_collection']=='always'
+    assert data['automatic_tax[enabled]']=='false'
+    assert {k:v for k,v in data.items() if 'payment_method_types' in k}=={'allowed_payment_method_types[0]':'card'}
     c.get(url+'?checkout=return')
     assert rows('SELECT state FROM boutique_trials')[0]['state']=='trial'
     session['status']='complete'

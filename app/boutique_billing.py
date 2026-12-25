@@ -65,7 +65,7 @@ def checkout_data(cfg,r,slug):
     suffix=''.join(chr(97+int(c,16)) for c in r['ref'][:8])
     values={'integration_identifier':'ivory_bridal_'+suffix,'mode':'subscription','line_items[0][price]':r['price'],'line_items[0][quantity]':1,
             'client_reference_id':r['ref'],'subscription_data[metadata][ivory_ref]':r['ref'],
-            'payment_method_types[0]':'card','payment_method_collection':'always',
+            'allowed_payment_method_types[0]':'card','payment_method_collection':'always',
             'automatic_tax[enabled]':'true' if cfg['tax']=='inclusive' else 'false',
             'cancel_url':url,'success_url':url+'?checkout=return',
             'expires_at':r['created']+3600,

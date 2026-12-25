@@ -15,6 +15,9 @@ APP = 'bridebook2026-app'
 COMPOSE = ['docker','compose','-p','bridebook2026','-f',str(ROOT/'compose.yaml')]
 FIELDS = ('IVORY_BOUTIQUE_KEY','IVORY_BOUTIQUE_PRICE','IVORY_BOUTIQUE_TAX','IVORY_BOUTIQUE_LIVE')
 PLATFORM = ('IVORY_STRIPE_KEY','IVORY_STRIPE_LIVE','IVORY_CONNECT_SECRET','IVORY_CONNECT_ACCOUNTS')
+CHECKOUT_FIELDS = ('allowed_payment_method_types','payment_method_types','payment_method_collection',
+                   'integration_identifier','mode','line_items','client_reference_id','subscription_data',
+                   'automatic_tax','cancel_url','success_url','expires_at','custom_text')
 # The existing container hides provider errors in its customer-facing responses.
 # Only status tokens and validated Stripe request IDs may cross this boundary.
 PROBE = r"""
@@ -54,6 +57,10 @@ cfg=dict(key=key,price=price,live=True,tax=tax)
 if phase=='after' and b.config()!=cfg:
     fail('app','config')
 
+def request_id(response):
+    rid=getattr(response,'headers',{}).get('Request-Id','')
+    return rid if isinstance(rid,str) and re.fullmatch(r'req_[a-zA-Z0-9]{6,64}',rid) else '-'
+
 def denied(step,response):
     # Stripe messages may contain credentials, IPs and customer identifiers.
     # Map known indicators to fixed labels. Never print a message or a URL.
@@ -79,10 +86,7 @@ def denied(step,response):
             reason='permission'
         if not msg.strip():
             reason='unrecognised'
-    rid=getattr(response,'headers',{}).get('Request-Id','')
-    if not isinstance(rid,str) or not re.fullmatch(r'req_[a-zA-Z0-9]{6,64}',rid):
-        rid='-'
-    denials.append((step,reason,rid))
+    denials.append((step,reason,request_id(response)))
     if (phase!='diagnose' and not candidate) or reason in ('policy','unrecognised','version'):
         finish_denials()
 
@@ -164,9 +168,8 @@ for stage,path in [('subscriptions','subscriptions'),('invoices','invoices'),('c
         fail(stage,'format')
 finish_denials()
 
-if phase=='verify-checkout':
-    # Only the explicit write check creates a session. Use the deployed app's
-    # payload with a random reference, no shop record and no payment details.
+if phase in ('verify-checkout','after'):
+    # Check the real payload both before and after rebuilding the app.
     import secrets
     ref=secrets.token_hex(16)
     stamp=int(time.time())
@@ -174,6 +177,17 @@ if phase=='verify-checkout':
         data=b.checkout_data(cfg,dict(ref=ref,created=stamp,deadline=stamp+2*86400,price=price),'billing-check')
     except Exception:
         fail('app','release')
+    # Only the pre-upgrade check can use an older running image. The new
+    # image must produce the Endive card filter itself, without a rewrite.
+    methods={k:v for k,v in data.items() if k.split('[',1)[0] in
+             ('payment_method_types','allowed_payment_method_types')}
+    if phase=='verify-checkout' and methods=={'payment_method_types[0]':'card'}:
+        data['allowed_payment_method_types[0]']=data.pop('payment_method_types[0]')
+    elif methods!={'allowed_payment_method_types[0]':'card'}:
+        fail('app','release')
+
+if phase=='verify-checkout':
+    # Only this explicit check posts to Stripe. No shop record or payment data.
     data['success_url']=data['cancel_url']=store.BASE+'/login'
     def post(stage,path,body):
         headers={'Authorization':'Bearer '+key,'Stripe-Version':'2026-12-16.endive',
@@ -189,6 +203,16 @@ if phase=='verify-checkout':
         if response.status_code==403:
             denied(stage,response)
             finish_denials()
+        if response.status_code==400:
+            try:
+                param=response.json()['error']['param']
+                name=re.split(r'[.\[]',param,1)[0]
+            except (ValueError,KeyError,TypeError):
+                name='-'
+            if name not in __CHECKOUT_FIELDS__:
+                name='-'
+            print('CHECK',stage,'http400',name,request_id(response))
+            sys.exit(2)
         if response.status_code!=200:
             fail(stage,'http'+str(response.status_code))
         try:
@@ -216,7 +240,7 @@ if phase=='diagnose':
     if b.config()['tax']!='off':
         fail('app','tax')
 print('CHECK verified ok')
-"""
+""".replace('__CHECKOUT_FIELDS__',repr(CHECKOUT_FIELDS))
 
 STEPS={'app':'App configuration','catalogue':'Price lookup','price':'Monthly price',
        'create':'Checkout creation','expire':'Checkout expiry (no link shared, automatic expiry in one hour)',
@@ -269,6 +293,14 @@ def check_result(result,phase=None):
     expected='CHECK preflight ready' if phase=='preflight' else 'CHECK verified ok'
     if result.returncode==0 and lines==[expected]:
         return
+    if result.returncode==2 and len(lines)==1:
+        fields=lines[0].split()
+        if (len(fields)==5 and fields[0]=='CHECK' and fields[1] in ('create','expire')
+                and fields[2]=='http400' and fields[3] in (*CHECKOUT_FIELDS,'-')
+                and re.fullmatch(r'-|req_[a-zA-Z0-9]{6,64}',fields[4])):
+            reason='Stripe rejected the field '+fields[3]+'.' if fields[3]!='-' else REASONS['http400']
+            ref=' Stripe request '+fields[4] if fields[4]!='-' else ''
+            raise SystemExit(f'{STEPS[fields[1]]} [http400] {reason}{ref}')
     if result.returncode==2 and 1<=len(lines)<=4:
         details=[]
         for line in lines:
