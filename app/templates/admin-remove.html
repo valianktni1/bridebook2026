@@ -1,0 +1,29 @@
+{% if is_bin %}
+<p>Shop code · {{ s.slug }}. Restoring returns the previous access setting. Trial dates stay the same and cancelled emails stay cancelled.</p>
+<form method="post" action="/admin/shop-removal">
+  {{ hidden() }}<input type="hidden" name="shop_id" value="{{ s.id }}"><input type="hidden" name="slug" value="{{ s.slug }}">
+  <input type="hidden" name="revision" value="{{ row.removal.revision }}"><input type="hidden" name="confirm" value="on">
+  <button name="action" value="restore">Restore boutique</button>
+</form>
+{% endif %}
+<details class="iv-danger"><summary>{{ 'Delete permanently' if is_bin else 'Remove boutique' }}</summary>
+{% if row.protected %}
+  <p>{{ row.protected }} {{ 'You can leave this boutique in the bin or restore it.' if is_bin else 'Removal is unavailable.' }}</p>
+{% else %}
+  <form action="/admin/shop-removal" method="post">
+    {{ hidden() }}<input type="hidden" name="shop_id" value="{{ s.id }}"><input type="hidden" name="slug" value="{{ s.slug }}">
+    {% if is_bin %}
+    <input type="hidden" name="revision" value="{{ row.removal.revision }}">
+    <p>This permanently removes {{ s.name }} from the app, including team accounts, trial details, setup and email history. Audit entries and existing backups remain.</p>
+    <label>Type “{{ s.name }}” to confirm<input required autocomplete="off" name="name" spellcheck="false"></label>
+    <label class="check"><input type="checkbox" name="confirm" required> I understand that I cannot undo this in the app.</label>
+    <button class="danger" name="action" value="delete">Delete permanently</button>
+    {% else %}
+    {% if s.brides or info.visits %}<p class="warning">This shop has {{ s.brides }} bride account{{ 's' if s.brides!=1 }} and {{ info.visits }} appointment{{ 's' if info.visits!=1 }}. Check with the owner before stopping access. These records block permanent deletion.</p>{% endif %}
+    <p>This signs everyone out, stops public booking and cancels queued shop emails. You can restore the shop from the bin. No Stripe payments are cancelled.</p>
+    <label class="check"><input type="checkbox" name="confirm" required> Move {{ s.name }} ({{ s.slug }}) to the bin.</label>
+    <button class="danger" name="action" value="bin">Move to bin</button>
+    {% endif %}
+  </form>
+{% endif %}
+</details>

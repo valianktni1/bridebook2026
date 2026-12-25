@@ -1,0 +1,11 @@
+<div class="iv-bottom">
+  <section class="iv-sheet"><h2>Platform totals</h2>
+    {% for label,value,key in [('Enabled shops',stats.shops,'shops'),('Bride accounts',stats.brides,'accounts'),('Appointments awaiting confirmation',stats.awaiting,'appointments'),('Manual invoices outstanding',stats.unpaid|pounds,'invoices'),('Emails pending or failed',stats.mail,'email')] %}
+      <a class="iv-line" href="/admin?tab={{ key }}">{{ label }}<b>{{ value }}</b>{{ icon('chevron') }}</a>
+    {% endfor %}
+  </section>
+  <section class="iv-sheet"><h2>Recent activity</h2>
+    {% for log in logs[:4] %}<div class="iv-line"><span>{{ log.action|human_activity }}</span><small>{{ log.created|stamp }}</small></div>{% else %}<p>No activity yet.</p>{% endfor %}
+    <a class="iv-line" href="/admin?tab=activity">All activity {{ icon('arrow') }}</a>
+  </section>
+</div>

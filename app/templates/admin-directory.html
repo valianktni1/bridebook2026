@@ -1,0 +1,116 @@
+{% set counts=dashboard.counts %}
+{% set is_bin=tab=='bin' %}
+{% if tab in ('overview','trials') %}
+<section class="iv-metrics" aria-label="Billing summary">
+  {% for key,label,value,detail,symbol in [
+     ('paid','Monthly value','£'~dashboard.monthly,counts.paid|string~(' paid shop' if counts.paid==1 else ' paid shops'),'card'),
+     ('trial','Free trials',counts.trial,counts.ending|string~' ending within 3 days','clock'),
+     ('scheduled','Cards set up',counts.scheduled,'Awaiting first payment','calendar'),
+     ('attention','Needs attention',counts.attention,counts.expired|string~' expired · '~counts.review|string~' to check','alert')] %}
+    <a class="iv-metric{{ ' iv-paid' if key=='paid' }}" href="/admin?tab={{ tab }}&amp;filter={{ key }}#directory" data-metric="{{ key }}">
+      <span>{{ icon(symbol) }}{{ label }}</span><strong>{{ value }}</strong><small>{{ detail }}</small>
+    </a>
+  {% endfor %}
+</section>
+<div class="iv-caption">
+  <span><span class="iv-dot{% if dashboard.stripe!='Live' %} idle{% endif %}"></span>Stripe · {{ {'Live':'Live mode','Test':'Test mode','Off':'Not configured'}[dashboard.stripe] }}{% if dashboard.tax=='off' %} · Automatic tax off{% endif %}</span>
+  <span>Monthly value counts current £20 Stripe payments only.</span>
+</div>
+{% endif %}
+{% if is_bin %}<p>Shops in the bin are off the dashboard. Sign-in and booking are disabled. You can restore them at any time.</p>{% endif %}
+<section id="directory" class="iv-sheet" aria-label="Boutique directory">
+  <div class="iv-tools">
+    <div class="iv-list-title">
+      <h2>{{ 'Removed shops' if is_bin else 'Trial accounts' if tab=='trials' else 'Boutiques' }}</h2>
+      <span role="status" data-result-count>{{ counts[dashboard.selected] }}</span>
+    </div>
+    <form class="iv-filter" method="get" action="/admin#directory" role="search">
+      <input type="hidden" name="tab" value="{{ tab }}">
+      <label class="iv-search">{{ icon('search') }}<span class="sr-only">Find a shop by name, email or shop code</span>
+        <input data-shop-search type="search" placeholder="Find a shop" maxlength="120">
+      </label>
+      {% if not is_bin %}<label><span class="sr-only">Filter by payment or shop status</span>
+        <select name="filter" data-shop-filter>
+          {% for key,label in dashboard.filters.items() %}<option value="{{ key }}"{% if key==dashboard.selected %} selected{% endif %}>{{ label }} ({{ counts[key] }})</option>{% endfor %}
+        </select>
+      </label>{% endif %}
+      <noscript><style>.iv-search{display:none}</style>{% if not is_bin %}<button>Filter</button>{% endif %}</noscript>
+    </form>
+  </div>
+  {% if not is_bin %}
+  <div class="iv-quick">
+    {% for key,name in [('all','All'),('attention','Needs attention'),('ending','Ending soon'),('expired','Expired'),('renewing','Renewing soon'),('quiet','No brides or bookings'),('setup','Setup unfinished')] %}
+    <a href="/admin?tab={{ tab }}&amp;filter={{ key }}#directory" data-metric="{{ key }}" {% if key==dashboard.selected %}aria-current="true"{% endif %}>{{ name }} <b>{{ counts[key] }}</b></a>
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% if dashboard.rows %}
+  <div class="iv-grid iv-columns" aria-hidden="true"><span>Boutique</span><span>{{ 'Records' if is_bin else 'Plan & payment' }}</span><span>{{ 'Removed' if is_bin else 'Key date · UK' }}</span><span>Setup</span><span></span></div>
+  {% for row in dashboard.rows %}
+    {% set s=row.shop %}{% set t=row.trial %}{% set info=row.usage %}
+    <details class="iv-row" data-flags="{{ row.flags|join(' ') }}" data-find="{{ s.name }} {{ s.slug }} {{ s.email }} {{ t.email if t }}" id="boutique-{{ s.slug }}"
+        {% if not is_bin and dashboard.selected not in row.flags %}hidden{% endif %}>
+      <summary class="iv-grid">
+        <span class="iv-name"><span class="iv-initial" aria-hidden="true">{{ s.name|initials }}</span>
+          <span><strong>{{ s.name }}</strong><small>{{ s.email }}</small></span>
+        </span>
+        <span class="iv-status">
+          {% if is_bin %}<strong>{{ s.brides }} bride{{ 's' if s.brides!=1 }}</strong><small>{{ info.visits }} appointment{{ 's' if info.visits!=1 }}</small>
+          {% else %}<span class="iv-tag {{ row.tone }}">{{ row.label }}</span><small>{{ row.hint }}</small>{% endif %}
+        </span>
+        <span class="iv-date">
+          {% if is_bin %}<small>Removed</small>{{ row.removal.removed|stamp }}
+          {% elif row.date %}<small>{{ row.caption }}</small>{{ (row.date|stamp).split(' · ')[0] }}
+          {% else %}<small>Joined</small>{{ (s.created|stamp).split(' · ')[0] }}{% endif %}
+        </span>
+        <span class="iv-setup">{{ 'Complete' if info.setup.complete else info.setup.count|string~' / '~info.setup.total|string }}<progress aria-label="Setup steps reviewed" value="{{ info.setup.count }}" max="{{ info.setup.total }}"></progress></span>
+        {{ icon('down') }}
+      </summary>
+      <div class="iv-detail">
+      {% if not is_bin %}
+        <div class="iv-links">
+          <a class="button" href="/admin/shops/{{ s.slug }}">Manage shop {{ icon('arrow') }}</a>
+          {% if t and s.active and t.state=='trial' and not t.arranged %}<button class="outline" type="button" data-plan-link="{{ base }}/shop/{{ s.slug }}/trial">{{ icon('copy') }} Copy plan link</button>{% endif %}
+          {% if row.stripe_url %}<a href="{{ row.stripe_url }}" target="_blank" rel="noopener noreferrer">View in Stripe ↗</a>{% endif %}
+          <a href="mailto:{{ s.email|urlencode }}">Email boutique</a>
+          {% if s.active %}<a href="/shop/{{ s.slug }}" target="_blank" rel="noopener">Staff sign-in ↗</a>
+          <a href="/book/{{ s.slug }}" target="_blank" rel="noopener">Booking form ↗</a>{% endif %}
+          <a href="/admin/shops/{{ s.slug }}/readiness">Ready for bookings</a>
+        </div>
+        <div class="iv-pair">
+          <section><h3>Shop details</h3><p>{{ s.email }} · {{ s.brides }} bride{{ 's' if s.brides!=1 }}<br>Shop code · {{ s.slug }}</p>
+            {% with sid=s.id,trial=t %}{% include 'adoption.html' %}{% endwith %}
+          </section>
+          <section><h3>Payments & reminders</h3>
+          {% if t %}
+            <p><strong>{{ row.label }}</strong> · {{ row.hint }}{% if t.phase and t.phase in ['open','creating'] %} · Checkout incomplete{% endif %}</p>
+            {% if t.state=='trial' and not t.expired and t.days>0 %}<strong>{{ t.days }} trial day{{ 's' if t.days!=1 }} left</strong>{% endif %}
+            <small>Trial end · {{ t.end }}</small>
+            {% if t.paid_until %}<small>Last confirmed paid period ends {{ t.paid_until|stamp }} UK</small>{% endif %}
+            {% if t.requested %}<small>Continuation requested</small>{% endif %}
+            <small>Seven-day check-in · {{ 'Queued previously' if t.reminded else 'Not queued' }}</small>
+            <small>Three-day reminder · {{ t.reminder or 'None recorded' }}</small>
+            <small>{{ 'App alerts available to opted-in owners' if t.push_enabled else 'Email reminders only' }}</small>
+            {% if t.email!=s.email %}<small>Signup email · {{ t.email }}</small>{% endif %}
+            {% if not t.push_enabled and s.active and not t.expired %}<form method="post" action="/admin/trial/notifications">{{ hidden() }}<input type="hidden" name="shop_id" value="{{ t.shop_id }}"><button class="outline">Offer app notifications</button></form>{% endif %}
+            {% if t.can_pay %}<small>The owner can sign in using the plan link to set up payments.</small>{% endif %}
+          {% else %}<p>This shop was created manually. No trial or Stripe subscription is recorded here.</p>{% endif %}
+          </section>
+        </div>
+        <div class="iv-controls">
+          {% if t %}{% include 'admin-trial-form.html' %}{% endif %}
+          {% include 'admin-edit.html' %}
+        </div>
+      {% endif %}
+      {% include 'admin-remove.html' %}
+      </div>
+    </details>
+  {% endfor %}
+  {% endif %}
+  <div class="iv-empty" data-empty {% if dashboard.rows and counts[dashboard.selected] %}hidden{% endif %}>
+    {% if dashboard.rows %}<p>No boutiques match this view.</p><a href="/admin?tab={{ tab }}#directory" data-reset>Clear search and filters</a>
+    {% else %}{{ 'The bin is empty.' if is_bin else 'No trials yet.' if tab=='trials' else 'No boutiques yet.' }}{% endif %}
+  </div>
+</section>
+<div class="iv-caption"><span>{% if not is_bin %}Open a boutique row for details and actions.{% else %}Nothing is deleted automatically.{% endif %}</span>
+<a href="/admin?tab={{ 'shops' if is_bin else 'bin' }}">{{ 'Back to boutiques' if is_bin else 'View bin ('~bin_count~')' }} {{ icon('arrow') }}</a></div>

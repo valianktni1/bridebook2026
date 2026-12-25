@@ -9,7 +9,7 @@ function story(page,width='100%',dialog='',dark=false){
     frame.title='Fictional boutique · '+page;
     frame.style.cssText='display:block;border:0;height:100vh;margin:auto;max-width:100%;width:'+width;
     const html=views['./generated/'+page+'.html'];
-    const scripts=['app','studio','trial-signup','atelier','boutique-preview']
+    const scripts=['app','studio','trial-signup','atelier','boutique-preview','platform']
       .map(name=>'<script defer src="/static/'+name+'.js"></script>').join('');
     const boot=`<script>
       addEventListener('click', e=>{if(e.target.closest('a'))e.preventDefault()});
@@ -38,3 +38,8 @@ export const BridalPortal=story('portal');
 export const ThreeDayReminder=story('trial-reminder','390px','iv-renew');
 export const MonthlyPlan=story('trial-review','390px');
 export const RequestHelp=story('trial-help','390px');
+export const PlatformOverview=story('admin-overview');
+export const PlatformPhone=story('admin-overview','390px');
+export const TrialDirectory=story('admin-trials');
+export const ShopDirectory=story('admin-shops');
+export const BoutiqueBin=story('admin-bin','390px');

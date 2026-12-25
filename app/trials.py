@@ -116,6 +116,7 @@ async def manage(request:Request):
  with transaction() as c:
   t=c.execute('SELECT * FROM boutique_trials WHERE shop_id=?',(d.get('shop_id'),)).fetchone()
   if not t:raise HTTPException(404,'Trial not found.')
+  if c.execute('SELECT 1 FROM admin_bin WHERE shop=?',(t['shop_id'],)).fetchone():raise HTTPException(409,'Restore this boutique before changing access.')
   action=d.get('action')
   if action in ('activate','extend') and c.execute("SELECT 1 FROM boutique_checkout WHERE shop=?",(t['shop_id'],)).fetchone():
    raise ValueError('A Stripe checkout or subscription exists. Review it in Stripe before changing the trial.')

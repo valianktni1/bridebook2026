@@ -1,0 +1,18 @@
+<details><summary>Manage trial & access</summary>
+<p>Changing access does not take payment or cancel a Stripe subscription.</p>
+{% if t.phase %}<p>Check Stripe before changing access. A checkout or subscription is linked.</p>{% endif %}
+{% if not t.phase or t.state!='paused' %}
+<form action="/admin/trial" method="post" data-trial-change>
+  {{ hidden() }}<input type="hidden" name="shop_id" value="{{ t.shop_id }}">
+  <label>Action<select name="action" required>
+    <option value="">Choose an action</option>
+    {% if not t.phase and t.state!='active' %}<option value="extend">Extend the free trial</option>
+    <option value="activate">Continue manually at £20/month</option>{% endif %}
+    {% if t.state!='paused' %}<option value="pause">Pause editing and public booking</option>{% endif %}
+  </select></label>
+  <label data-extension>Extension for a free trial<select name="extension_days">{% for n in [7,14,30] %}<option value="{{ n }}">{{ n }} days</option>{% endfor %}</select></label>
+  <label class="check"><input type="checkbox" name="confirm" required> I’ve reviewed this change for {{ s.name }} and agreed any manual continuation with the owner.</label>
+  <button>Apply trial change</button>
+</form>
+{% endif %}
+</details>

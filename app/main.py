@@ -110,7 +110,7 @@ def shop_for(request,c,ident=None):
  if u['role']=='admin':ident=ident or request.query_params.get('shop')
  else:ident=u['shop_id']
  s=c.execute('SELECT * FROM shops WHERE id=?',(ident,)).fetchone()
- if not s:raise HTTPException(404,'Shop not found.')
+ if not s or c.execute('SELECT 1 FROM admin_bin WHERE shop=?',(ident,)).fetchone():raise HTTPException(404,'Shop not found.')
  return s
 async def form(request):
  raw=await request.form();d=dict(raw);d['dress_ids']=raw.getlist('dress_ids');d['days']=raw.getlist('days');d['exclusive_days']=raw.getlist('exclusive_days');u=current(request);value=d.get('csrf','')
@@ -145,7 +145,7 @@ async def guard(request,call_next):
    if shop_portal or admin_shop:
     slug=parts[1] if shop_portal else parts[2]
     shop=c.execute('SELECT * FROM shops WHERE slug=?',(slug,)).fetchone()
-    if not shop or shop_portal and not shop['active']:return HTMLResponse('This boutique is not currently available.',status_code=404)
+    if not shop or shop_portal and not shop['active'] or (not shop_portal and c.execute('SELECT 1 FROM admin_bin WHERE shop=?',(shop['id'],)).fetchone()):return HTMLResponse('This boutique is not currently available.',status_code=404)
     request.state.portal_shop=dict(shop);request.state.shop_portal=shop_portal
     if shop_portal:request.state.cookie_name=shop_cookie(shop)
    names=[request.state.cookie_name]
@@ -287,7 +287,7 @@ async def forgot(request:Request):
  with transaction() as c:
   if limited(c,'forgot:'+request.client.host,10):raise HTTPException(429,'Please wait 15 minutes before requesting another link.')
   portal=getattr(request.state,'portal_shop',None) if request.state.shop_portal else None
-  users=c.execute("SELECT * FROM users WHERE email=? AND active=1 AND (? IS NULL OR (shop_id=? AND role IN ('owner','staff')))",(text(d.get('email')).lower(),portal['id'] if portal else None,portal['id'] if portal else None)).fetchall()
+  users=c.execute("SELECT * FROM users WHERE email=? AND active=1 AND NOT EXISTS (SELECT 1 FROM admin_bin WHERE shop=users.shop_id) AND (? IS NULL OR (shop_id=? AND role IN ('owner','staff')))",(text(d.get('email')).lower(),portal['id'] if portal else None,portal['id'] if portal else None)).fetchall()
   if request.url.path=='/admin/forgot':users=[u for u in users if u['role']=='admin']
   for u in users:queue(c,u['email'],'Set your Bridebook password',f"Use this private link to choose a password. It expires in seven days and works once.\n\n{invite(c,u)}",u['shop_id'],u['id'])
  return render(request,'auth.html',mode='forgot',admin_login=request.url.path=='/admin/forgot',login_shop=getattr(request.state,'portal_shop',None),notice='If an active account matches, a password link has been queued for email delivery.')
@@ -301,28 +301,41 @@ async def account_save(request:Request):
  encoded=password_hash(d.get('password',''))
  with transaction() as c:c.execute('UPDATE users SET password=? WHERE id=?',(encoded,u['id']));c.execute('DELETE FROM sessions WHERE user_id=?',(u['id'],));audit(c,u,'Changed password and revoked sessions')
  return redirect('/shop/'+request.state.portal_shop['slug'] if request.state.shop_portal else '/admin' if u['role']=='admin' else '/login')
+from . import admin_bin
+app.add_api_route('/admin/shop-removal',admin_bin.manage,methods=['POST'])
 @app.get('/admin')
 def admin_page(request:Request):
  if not current(request):return render(request,'auth.html',mode='login',admin_login=True)
  require_admin(request)
  tab=request.query_params.get('tab','overview')
  with connect() as c:
+  # Render the directory and all its counts from one snapshot, even during a Stripe refresh.
+  c.execute('BEGIN')
   shops=c.execute('SELECT s.*,(SELECT count(*) FROM users u WHERE u.shop_id=s.id AND u.role=\'bride\') AS brides FROM shops s ORDER BY name').fetchall()
-  users=c.execute('SELECT u.*,s.name AS shop_name,s.slug FROM users u LEFT JOIN shops s ON s.id=u.shop_id ORDER BY u.created DESC').fetchall()
-  apps=c.execute('SELECT a.*,s.name AS shop_name,s.slug AS shop_slug,u.name AS bride_name FROM appointments a JOIN shops s ON s.id=a.shop_id JOIN users u ON u.id=a.bride_id ORDER BY date DESC,time DESC LIMIT 500').fetchall()
-  invoices=c.execute('SELECT i.*,s.name AS shop_name FROM invoices i LEFT JOIN shops s ON s.id=i.shop_id ORDER BY created DESC').fetchall()
-  outbox=c.execute('SELECT * FROM outbox ORDER BY created DESC LIMIT 300').fetchall();logs=c.execute('SELECT a.*,u.email FROM audit a LEFT JOIN users u ON u.id=a.actor ORDER BY a.id DESC LIMIT 300').fetchall()
+  users=c.execute('SELECT u.*,s.name AS shop_name,s.slug FROM users u LEFT JOIN shops s ON s.id=u.shop_id ORDER BY u.created DESC').fetchall() if tab=='accounts' else []
+  apps=c.execute('SELECT a.*,s.name AS shop_name,s.slug AS shop_slug,u.name AS bride_name FROM appointments a JOIN shops s ON s.id=a.shop_id JOIN users u ON u.id=a.bride_id WHERE NOT EXISTS(SELECT 1 FROM admin_bin b WHERE b.shop=a.shop_id) ORDER BY date DESC,time DESC LIMIT 500').fetchall() if tab=='appointments' else []
+  invoices=c.execute('SELECT i.*,s.name AS shop_name FROM invoices i LEFT JOIN shops s ON s.id=i.shop_id ORDER BY created DESC').fetchall() if tab=='invoices' else []
+  outbox=c.execute('SELECT * FROM outbox ORDER BY created DESC LIMIT 300').fetchall() if tab=='email' else []
+  logs=c.execute('SELECT a.*,u.email FROM audit a LEFT JOIN users u ON u.id=a.actor ORDER BY a.id DESC LIMIT 300').fetchall()
   smtp=settings(c,'smtp',{});smtp={k:v for k,v in smtp.items() if k!='password'};smtp['has_password']=bool(settings(c,'smtp',{}).get('password'));billing=settings(c,'billing',{})
-  stats={'shops':sum(s['active'] for s in shops),'brides':sum(u['role']=='bride' for u in users),'appointments':c.execute('SELECT count(*) FROM appointments').fetchone()[0],'awaiting':c.execute("SELECT count(*) FROM appointments WHERE status='requested'").fetchone()[0],'unpaid':sum(i['amount'] for i in invoices if i['status']=='issued'),'mail':c.execute("SELECT count(*) FROM outbox WHERE status IN ('queued','failed','sending')").fetchone()[0]}
+  removed={r['shop']:dict(r) for r in c.execute('SELECT * FROM admin_bin ORDER BY removed DESC')}
+  if removed or tab=='bin':
+   shops=[s for s in shops if (s['id'] in removed)==(tab=='bin')]
+   users=[u for u in users if u['shop_id'] not in removed]
+  stats={'shops':sum(s['active'] for s in shops),'brides':c.execute("SELECT count(*) FROM users WHERE role='bride' AND shop_id NOT IN (SELECT shop FROM admin_bin)").fetchone()[0],'awaiting':c.execute("SELECT count(*) FROM appointments WHERE status='requested' AND shop_id NOT IN (SELECT shop FROM admin_bin)").fetchone()[0],'unpaid':c.execute("SELECT coalesce(sum(amount),0) FROM invoices WHERE status='issued'").fetchone()[0],'mail':c.execute("SELECT count(*) FROM outbox WHERE status IN ('queued','failed','sending')").fetchone()[0]}
   from .trials import status as trial_status
   from .boutique_billing import config as checkout_config
   rollout={r[0] for r in c.execute('SELECT scope FROM pwa_gate')}
   receipts={r['shop']:r['result'] for r in c.execute('''SELECT r.shop,CASE r.channel WHEN 'email' THEN 'Email '||o.status WHEN 'waiting' THEN 'Push pending' WHEN 'push' THEN 'Push accepted' WHEN 'read' THEN 'Opened' END AS result FROM trial_reminders r LEFT JOIN outbox o ON r.mail=o.id JOIN boutique_trials t ON t.shop_id=r.shop AND t.expires=r.deadline''')}
   trials=[{**dict(row),'push_enabled':'all' in rollout or row['shop_id'] in rollout,'reminder':receipts.get(row['shop_id']),**trial_status(c,row['shop_id'])} for row in c.execute('SELECT t.shop_id,s.name,s.slug FROM boutique_trials t JOIN shops s ON s.id=t.shop_id ORDER BY t.started DESC')]
+  trials=[t for t in trials if (t['shop_id'] in removed)==(tab=='bin')]
   from .atelier import adoption
-  usage=adoption(c,shops) if tab in ('shops','trials') else {}
+  from .admin_overview import overview
+  directory=tab in ('shops','trials','overview','bin')
+  usage=adoption(c,shops) if directory else {}
+  dashboard=overview(c,shops,trials,usage,tab,request.query_params,checkout_config()) if directory else None
   db_size=(DATA/'bridebook.sqlite3').stat().st_size
- return render(request,'admin.html',boutique_checkout_enabled=bool(checkout_config()),adoption=usage,trials=trials,tab=tab,shops=shops,users=users,appointments=apps,invoices=invoices,outbox=outbox,logs=logs,smtp=smtp,billing=billing,backup_config={**backups.DEFAULT,**settings_for_backup('backup_schedule')},backup_health=settings_for_backup('backup_health'),stats=stats,db_size=db_size,notice=request.query_params.get('notice',''))
+ return render(request,'admin.html',dashboard=dashboard,bin_count=len(removed),boutique_checkout_enabled=bool(checkout_config()),adoption=usage,trials=trials,tab=tab,shops=shops,users=users,appointments=apps,invoices=invoices,outbox=outbox,logs=logs,smtp=smtp,billing=billing,backup_config={**backups.DEFAULT,**settings_for_backup('backup_schedule')},backup_health=settings_for_backup('backup_health'),stats=stats,db_size=db_size,notice=request.query_params.get('notice',''))
 @app.post('/admin/shop')
 async def admin_shop(request:Request):
  d=await form(request);name=text(d.get('name'));slug=text(d.get('slug')).lower();address=email(d.get('email',''))
@@ -331,6 +344,7 @@ async def admin_shop(request:Request):
  with transaction() as c:
   ident=d.get('id')
   if ident:
+   if c.execute('SELECT 1 FROM admin_bin WHERE shop=?',(ident,)).fetchone():raise HTTPException(409,'Restore this boutique before editing.')
    c.execute('UPDATE shops SET name=?,slug=?,email=?,phone=?,address=?,active=? WHERE id=?',(name,slug,address,text(d.get('phone'),50),text(d.get('address'),500),int(d.get('active')=='on'),ident));audit(c,current(request),'Updated shop '+ident,ident)
   else:
    ident=uid();c.execute('INSERT INTO shops(id,name,slug,email,hours,created) VALUES(?,?,?,?,?,?)',(ident,name,slug,address,json.dumps(DEFAULT_HOURS),now()))
@@ -343,6 +357,7 @@ async def admin_user(request:Request):
  with transaction() as c:
   target=c.execute('SELECT * FROM users WHERE id=?',(d.get('id'),)).fetchone()
   if not target:raise HTTPException(404,'Account not found.')
+  if c.execute('SELECT 1 FROM admin_bin WHERE shop=?',(target['shop_id'],)).fetchone():raise HTTPException(409,'Restore this boutique before editing its team.')
   if target['role']=='admin':raise ValueError('Use My account to change the administrator password. The administrator cannot be disabled here.')
   action=d.get('action')
   from .working import account_guard
@@ -393,7 +408,7 @@ async def admin_mail(request:Request):
   if d.get('shop_id')=='all':
    if d.get('confirm')!='on':raise ValueError('Tick the confirmation before sending to every active shop owner.')
    recipients=c.execute("SELECT u.* FROM users u JOIN shops s ON s.id=u.shop_id WHERE u.role='owner' AND u.active=1 AND s.active=1").fetchall()
-  else:recipients=c.execute("SELECT * FROM users WHERE shop_id=? AND role='owner' AND active=1",(d.get('shop_id'),)).fetchall()
+  else:recipients=c.execute("SELECT * FROM users WHERE shop_id=? AND role='owner' AND active=1 AND NOT EXISTS (SELECT 1 FROM admin_bin WHERE shop=users.shop_id)",(d.get('shop_id'),)).fetchall()
   if not recipients:raise ValueError('There are no active owners for that selection.')
   for u in recipients:queue(c,u['email'],subject,body,u['shop_id'],u['id'])
   audit(c,current(request),'Queued notice to '+str(len(recipients))+' shop owners')
@@ -419,7 +434,7 @@ async def invoice_create(request:Request):
  except ValueError:raise ValueError('Choose a payment due date.')
  with transaction() as c:
   shop=c.execute('SELECT * FROM shops WHERE id=?',(d.get('shop_id'),)).fetchone()
-  if not shop:raise ValueError('Choose a shop to invoice.')
+  if not shop or c.execute('SELECT 1 FROM admin_bin WHERE shop=?',(shop['id'],)).fetchone():raise ValueError('Choose a shop to invoice.')
   description=text(d.get('description'),4000)
   if not description:raise ValueError('Add an invoice description.')
   sequence=int(settings(c,'invoice_sequence',0))+1;put(c,'invoice_sequence',sequence);ident=uid();number=f'ID-{date.today().year}-{sequence:05}'
@@ -433,6 +448,7 @@ async def invoice_action(request:Request):
   if not row:raise HTTPException(404,'Invoice not found.')
   action=d.get('action')
   if action=='issue':
+   if c.execute('SELECT 1 FROM admin_bin WHERE shop=?',(row['shop_id'],)).fetchone():raise HTTPException(409,'Restore this boutique before issuing an invoice.')
    if row['status']!='draft':raise ValueError('Only draft invoices can be issued.')
    c.execute("UPDATE invoices SET status='issued',issued=? WHERE id=?",(now(),row['id']));billing=settings(c,'billing',{})
    queue(c,row['recipient'],'Invoice '+row['number']+' · Ivory Digital',f"Invoice {row['number']}\nTo: {row['name']}\n{row['description']}\nTotal: GBP {row['amount']/100:.2f}\nDue: {row['due']}\n\n{billing.get('payment','Please contact admin@ivorydigital.uk for payment details.')}\n\nA printable PDF is attached.",row['shop_id'],invoice=row['id'])

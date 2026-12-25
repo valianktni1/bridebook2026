@@ -1,0 +1,10 @@
+{% from 'admin-symbols.html' import icon %}
+{% for key,name,symbol in [
+    ('overview','Your overview','grid'), ('trials','Trials & payments','card'),
+    ('shops','Shops & websites','shop'),('accounts','People & access','users'),
+    ('appointments','Appointments','calendar'),('advanced','Advanced enquiries','spark'),
+    ('invoices','Manual invoices','file'),('email','Email delivery','mail'),
+    ('activity','Activity history','clock'),('system','System & backups','settings'),('bin','Boutique bin','bin')] %}
+  {% if key in ['overview','shops','email'] %}<span class="iv-group">{{ {'overview':'Business','shops':'Boutiques','email':'Platform'}[key] }}</span>{% endif %}
+  <a href="{{ '/admin/advanced' if key=='advanced' else '/admin?tab='+key }}"{% if tab==key %} class="selected" aria-current="page"{% endif %}>{{ icon(symbol) }}{{ name }}{% if key=='advanced' and advanced %}<b class="adv-count">{{ advanced }} new</b>{% endif %}</a>
+{% endfor %}

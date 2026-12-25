@@ -1,0 +1,15 @@
+{% macro icon(name) -%}
+<svg class="iv-symbol" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7">
+{% if name=='grid' %}<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>
+{% elif name=='card' %}<rect x="2" y="5" width="20" height="14" rx="3"/><path d="M2 10h20M6 15h4"/>
+{% elif name=='shop' %}<path d="M4 11v10h16V11M2 8l2-5h16l2 5a3.34 3.34 0 0 1-6.67 0 3.33 3.33 0 0 1-6.66 0A3.34 3.34 0 0 1 2 8ZM9 21v-7h6v7"/>
+{% elif name=='bin' %}<path d="M3 6h18M5 6l1 15h12l1-15M9 6V3h6v3M10 10v7m4-7v7"/>
+{% elif name=='file' %}<path d="M5 3h14v18l-3.5-2-3.5 2-3.5-2L5 21ZM9 8h6M9 12h6"/>
+{% elif name=='spark' %}<path d="m10 4 2.5 6 6 2.5-6 2.5-2.5 6-2.5-6-6-2.5 6-2.5zM19 2v5m-2.5-2.5h5"/>
+{% elif name=='alert' %}<circle cx="12" cy="12" r="9"/><path d="M12 7v6m0 3v.2"/>
+{% elif name=='copy' %}<rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V3H4v12h1"/>
+{% elif name=='down' %}<path d="m6 9 6 6 6-6"/>
+{% elif name=='arrow' %}<path d="M4 12h16m-6-6 6 6-6 6"/>
+{% else %}<use href="/static/icons.svg#{{ name }}"/>{% endif %}
+</svg>
+{%- endmacro %}

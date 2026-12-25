@@ -62,3 +62,40 @@ with tempfile.TemporaryDirectory(prefix='ivory-stories-') as folder:
         render('trial-review',path+'/trial')
         os.environ.pop('IVORY_BOUTIQUE_KEY')
         render('trial-help',path+'/trial')
+
+        # Fictional local records for the platform dashboard. No keys, customers or network calls.
+        c.cookies.clear()
+        assert login(c,store.ADMIN).status_code==303
+        os.environ['IVORY_BOUTIQUE_KEY']='rk_test_fixture'
+        from app.onboarding import KEYS, STEPS
+        with store.transaction() as db:
+            now=store.now()
+            store.put(db,'smtp',{'enabled':True})
+            db.execute("UPDATE shops SET name='Wren & Rose',email='hello@wren.example' WHERE id=?",(shop['id'],))
+            db.execute("UPDATE boutique_trials SET started=?,expires=? WHERE shop_id=?",(now-28*86400,now+2*86400,shop['id']))
+            for i,(slug,name,days,phase) in enumerate([
+               ('clover','Clover Bridal',-3,''),('fern','Fern & Pearl',-25,'paid'),
+               ('lunar','Luna Atelier',2,'scheduled'),('maison','Maison Elodie',-28,'attention'),
+               ('opal','Opal Brides',20,''),('sample','Sample Boutique',-16,'')]):
+                sid=store.uid()
+                start=now+(days-30)*86400
+                end=now+days*86400
+                db.execute("INSERT INTO shops(id,name,slug,email,hours,created) VALUES(?,?,?,?,?,?)",
+                           (sid,name,slug,'hello@'+slug+'.example','{}',start))
+                db.execute("INSERT INTO boutique_trials(shop_id,email,started,expires,state,updated) VALUES(?,?,?,?,?,?)",
+                           (sid,'hello@'+slug+'.example',start,end,'active' if phase in ('paid','attention') else 'trial',start))
+                done=[k for k,_,_ in STEPS][:(8 if phase else i+1)]
+                store.put(db,'onboarding:'+sid,dict(done=done,complete=len(done)==len(KEYS)))
+                if phase:
+                    db.execute("INSERT INTO boutique_checkout(shop,ref,price,phase,paid_until,live,subscription,deadline,created) VALUES(?,?,?,?,?,1,?,?,?)",
+                               (sid,store.uid(),'price_fixture',phase,now+5*86400 if phase=='paid' else 0,
+                                'sub_Story'+slug,end,start))
+                if slug=='sample':
+                    db.execute("INSERT INTO admin_bin VALUES(?,1,?,?)",(sid,now,'story'))
+                    db.execute("UPDATE shops SET active=0 WHERE id=?",(sid,))
+        render('admin-overview','/admin')
+        render('admin-trials','/admin?tab=trials')
+        render('admin-bin','/admin?tab=bin')
+        render('admin-shops','/admin?tab=shops')
+        for tab in ('accounts','appointments','email','invoices','system','activity'):
+            render('admin-'+tab,'/admin?tab='+tab)
