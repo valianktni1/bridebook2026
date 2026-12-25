@@ -31,10 +31,17 @@ try:
 except Exception:
     fail('app','import')
 price, tax, field, phase = sys.argv[1:]
-candidate=phase in ('candidate','verify-checkout')
-key=sys.stdin.read(300) if candidate else os.environ.get(field,'')
+candidate=phase in ('candidate','verify-checkout','preflight')
+key=sys.stdin.readline(300).rstrip('\n') if candidate else os.environ.get(field,'')
 if store.BASE!='https://bridebook.ivorydigital.uk':
     fail('app','url')
+if phase=='preflight':
+    if key!='ivory-input-check':
+        fail('app','stdin')
+    if not callable(getattr(b,'checkout_data',None)) or not callable(getattr(b,'validate_price',None)):
+        fail('app','release')
+    print('CHECK preflight ready')
+    sys.exit(0)
 if candidate and (field!='IVORY_BOUTIQUE_KEY' or not key.startswith('rk_live_')):
     fail('app','key')
 if not key.startswith(('rk_live_', 'sk_live_')):
@@ -163,7 +170,10 @@ if phase=='verify-checkout':
     import secrets
     ref=secrets.token_hex(16)
     stamp=int(time.time())
-    data=b.checkout_data(cfg,dict(ref=ref,created=stamp,deadline=stamp+2*86400,price=price),'billing-check')
+    try:
+        data=b.checkout_data(cfg,dict(ref=ref,created=stamp,deadline=stamp+2*86400,price=price),'billing-check')
+    except Exception:
+        fail('app','release')
     data['success_url']=data['cancel_url']=store.BASE+'/login'
     def post(stage,path,body):
         headers={'Authorization':'Bearer '+key,'Stripe-Version':'2026-12-16.endive',
@@ -225,6 +235,8 @@ DENIED={
     'unknown':'Reason unclear. Check this request in Stripe before editing permissions.',
 }
 REASONS={
+    'stdin':'The container did not receive the private input stream.',
+    'release':'The running app cannot prepare the monthly checkout. Check the deployed release.',
     'import':'The container could not load the billing module. Check the installed release.',
     'url':'The production app URL differs from the expected URL.',
     'key':'The container has no live server key for checkout.',
@@ -251,9 +263,12 @@ REASONS={
     'http429':'Stripe rate limit reached. Retry later.',
 }
 
-def check_result(result):
+def check_result(result,phase=None):
     # Never relay the container logs, raw exceptions, keys or payment details.
     lines=result.stdout.strip().splitlines()
+    expected='CHECK preflight ready' if phase=='preflight' else 'CHECK verified ok'
+    if result.returncode==0 and lines==[expected]:
+        return
     if result.returncode==2 and 1<=len(lines)<=4:
         details=[]
         for line in lines:
@@ -269,8 +284,6 @@ def check_result(result):
         else:
             raise SystemExit('\n'.join(details))
     parts=result.stdout.strip().split()
-    if result.returncode==0 and parts==['CHECK','verified','ok']:
-        return
     if result.returncode==2 and len(parts)==3 and parts[0]=='CHECK' and parts[1] in STEPS:
         reason=parts[2]
         message=REASONS.get(reason)
@@ -278,7 +291,22 @@ def check_result(result):
             message='Stripe returned an unexpected HTTP status.'
         if message:
             raise SystemExit(f'{STEPS[parts[1]]} [{reason}] {message}')
-    raise SystemExit('Container check did not complete. Check that bridebook2026-app is running.')
+    # Only report fixed classifications and the numeric exit code. A failed
+    # container launch can echo the entire command in stdout or stderr.
+    error=((result.stderr or '')+' '+result.stdout).lower()
+    reason='unexpected response'
+    for indicator,description in [
+            ('is not running','app stopped'),('no such container','app container missing'),
+            ('permission denied','Docker access denied'),('cannot connect to the docker daemon','Docker unavailable'),
+            ('argument list too long','launcher argument limit'),('syntaxerror','Python syntax error'),
+            ('modulenotfounderror','Python dependency missing'),('attributeerror','incompatible app code'),
+            ('traceback (most recent call last)','Python execution error'),('oci runtime','container launch failed')]:
+        if indicator in error:
+            reason=description
+            break
+    stage={'preflight':'before key entry','verify-checkout':'checkout verification','candidate':'key check',
+           'before':'initial check','after':'after restart','diagnose':'read-only diagnosis'}.get(phase,'app check')
+    raise SystemExit(f'Container check did not complete ({stage}, {reason}, exit {result.returncode}).')
 
 def capture(cmd):
     run = subprocess.run(cmd,cwd=ROOT,capture_output=True,text=True)
@@ -318,6 +346,9 @@ def planned(original, current, price, tax, new_key=False):
             raise SystemExit('A billing key already exists. Run --diagnose to check it. Nothing changed.')
         if any(current.get(k) and current[k]!=v for k,v in zip(FIELDS[1:],(price,tax,'enabled'))):
             raise SystemExit('Existing billing settings differ. Leaving them unchanged.')
+        # Exercise the same transport and image with a public sentinel first.
+        # No Stripe request, key entry or settings change during this step.
+        probe(price,tax,'IVORY_BOUTIQUE_KEY','preflight')
         key=read_restricted_key()
         if key==current.get('IVORY_STRIPE_KEY'):
             raise SystemExit('Use a separate billing key. The appointment key is unchanged.')
@@ -335,11 +366,24 @@ def probe(price,tax,source,phase,candidate=None):
     # process environment, shell history or command output.
     if (candidate is not None)!=(phase in ('candidate','verify-checkout')):
         raise SystemExit('Invalid billing check mode.')
-    command=['-c',PROBE] if candidate is not None else ['-']
+    # Never pass the multi-line program as an argument to Docker. The small
+    # loader reads exactly the source bytes. The subsequent line is data only.
+    if candidate is not None or phase=='preflight':
+        code=PROBE.encode('utf-8')
+        command=['-c',f'import sys;exec(sys.stdin.buffer.read({len(code)}))']
+        value='ivory-input-check' if phase=='preflight' else candidate
+        payload=code+value.encode('ascii')+b'\n'
+    else:
+        command=['-']
+        payload=PROBE.encode('utf-8')
     result=subprocess.run(['docker','exec','-i',APP,'python',*command,price,tax,source,phase],
-                          input=candidate if candidate is not None else PROBE,
-                          text=True,capture_output=True,timeout=100 if phase=='verify-checkout' else 60)
-    check_result(result)
+                          input=payload,capture_output=True,timeout=100 if phase=='verify-checkout' else 60)
+    result.stdout=result.stdout.decode('utf-8','replace')
+    result.stderr=result.stderr.decode('utf-8','replace')
+    check_result(result,phase)
+    if phase=='preflight':
+        print('App and hidden input check passed. No Stripe key sent yet.',flush=True)
+        return
     print('Verified the active £20 GBP monthly price and Stripe read access.',flush=True)
     if phase=='verify-checkout':
         print('Stripe created and expired the unshared checkout. No payment attempted.',flush=True)

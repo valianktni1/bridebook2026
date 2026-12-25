@@ -295,7 +295,8 @@ def test_separate_key_is_kept_private_and_never_replaces_connect(nas,monkeypatch
     prompt=Mock(return_value=fake_key())
     monkeypatch.setattr(m,'read_restricted_key',prompt)
     m.configure('price_example','off',apply,new_key=True,verify_checkout=write_check)
-    assert m.probe.call_args_list[0].args==('price_example','off','IVORY_BOUTIQUE_KEY',
+    assert m.probe.call_args_list[0].args==('price_example','off','IVORY_BOUTIQUE_KEY','preflight')
+    assert m.probe.call_args_list[1].args==('price_example','off','IVORY_BOUTIQUE_KEY',
                                             'verify-checkout' if write_check else 'candidate',fake_key())
     assert all(active[k]==old[k] for k in m.PLATFORM)
     if apply:
@@ -333,7 +334,7 @@ def test_separate_key_fails_closed(nas,monkeypatch,capsys,failure):
     if failure=='wrong-user':
         monkeypatch.setattr(m.os,'geteuid',lambda:1)
     if failure=='permission':
-        m.probe.side_effect=SystemExit('Checkout Sessions write access denied')
+        m.probe.side_effect=[None,SystemExit('Checkout Sessions write access denied')]
     if failure=='late-change':
         m.probe.side_effect=lambda *a:path.write_bytes(before+b'OTHER_SETTING=true\n')
     with pytest.raises((SystemExit,subprocess.CalledProcessError)) as exc:
@@ -376,11 +377,12 @@ def test_prompt_rejects_echo_fallback_and_non_terminals(monkeypatch):
 def test_candidate_only_in_stdin(monkeypatch,capsys):
     m=helper()
     def run(cmd,**kwargs):
-        assert kwargs.pop('input')==fake_key()
-        assert fake_key() not in repr(cmd)+repr(kwargs)
+        assert kwargs.pop('input')==m.PROBE.encode()+fake_key().encode()+b'\n'
+        assert fake_key() not in repr(cmd)+repr(kwargs) and m.PROBE not in cmd
         assert cmd[:6]==['docker','exec','-i',m.APP,'python','-c']
+        assert len(cmd[6])<100 and '\n' not in cmd[6]
         assert kwargs['capture_output']
-        return subprocess.CompletedProcess(cmd,0,'CHECK verified ok',fake_key())
+        return subprocess.CompletedProcess(cmd,0,b'CHECK verified ok',fake_key().encode())
     monkeypatch.setattr(m.subprocess,'run',run)
     m.probe('price_example','off','IVORY_BOUTIQUE_KEY','candidate',fake_key())
     out=capsys.readouterr()
@@ -473,3 +475,75 @@ def test_isolated_checkout_can_only_expire_its_own_session(monkeypatch,capsys,ca
         assert writes[0]==writes[1] and len(writes)==(2 if case=='unreachable' else 3)
     else:
         assert len(writes)==2 and writes[-1][0].endswith('/expire')
+
+
+def test_failed_startup_never_prompts_or_saves(nas,monkeypatch):
+    m,active,path=nas
+    old=path.read_bytes()
+    prompt=Mock()
+    monkeypatch.setattr(m,'read_restricted_key',prompt)
+    m.probe.side_effect=SystemExit('preflight error')
+    with pytest.raises(SystemExit,match='preflight error'):
+        m.configure('price_example','off',True,new_key=True,verify_checkout=True)
+    prompt.assert_not_called()
+    assert not active['IVORY_BOUTIQUE_KEY'] and path.read_bytes()==old
+
+
+@pytest.mark.parametrize('out,err,status,reason',[
+    ('CHECK verified ok','',0,'unexpected response'),
+    ('CHECK preflight ready','',1,'unexpected response'),
+    ('CHECK price http403\nCHECK preflight ready','',0,'unexpected response'),
+    ('','OCI runtime exec failed',126,'container launch failed'),
+    ('','is not running',1,'app stopped'),
+    ('','SyntaxError',1,'Python syntax error')])
+def test_launch_details_are_sanitised(out,err,status,reason):
+    m=helper()
+    proc=subprocess.CompletedProcess([],status,out,err+' '+fake_key())
+    with pytest.raises(SystemExit) as exc:
+        m.check_result(proc,'preflight')
+    shown=str(exc.value)
+    assert reason in shown and 'before key entry' in shown and fake_key() not in shown
+
+
+@pytest.mark.parametrize('phase',['preflight','candidate','verify-checkout'])
+def test_real_interpreter_receives_program_and_data_separately(tmp_path,monkeypatch,capsys,phase):
+    """Run the actual Python command and pipe, substituting only Docker and Stripe."""
+    import os
+    m=helper()
+    (tmp_path/'requests.py').write_text("""
+from types import SimpleNamespace
+import os
+
+def response(obj):
+    return SimpleNamespace(status_code=200,json=lambda:obj)
+
+def get(url,headers,**kwargs):
+    assert headers['Authorization']=='Bearer rk_'+'live_'+'localBillingTestValueOnly'
+    if url.endswith('/prices/price_example'):
+        return response(dict(id='price_example',billing_scheme='per_unit',livemode=True,
+           active=True,unit_amount=2000,currency='gbp',lookup_key='ivory_bridal_monthly_gbp_20',
+           recurring=dict(interval='month',interval_count=1,usage_type='licensed')))
+    return response({'object':'list','data':[]})
+
+def post(url,data,**kwargs):
+    assert os.environ['CHECK_PHASE']=='verify-checkout'
+    sid='cs_live_FixtureOnly'
+    if url.endswith('/sessions'):
+        return response({'id':sid,'mode':'subscription','livemode':True,'status':'open',
+            'client_reference_id':data['client_reference_id'],'url':'https://checkout.stripe.com/example'})
+    assert url.endswith('/'+sid+'/expire')
+    return response({'id':sid,'status':'expired'})
+""")
+    actual=subprocess.run
+    def execute(cmd,**kwargs):
+        assert cmd[:5]==['docker','exec','-i',m.APP,'python']
+        assert all(len(arg)<120 and '\n' not in arg and fake_key() not in arg for arg in cmd)
+        env=dict(os.environ,DATA_DIR=str(tmp_path),PYTHONPATH=str(m.ROOT),
+                 PUBLIC_URL='https://bridebook.ivorydigital.uk',CHECK_PHASE=phase)
+        return actual([sys.executable,*cmd[5:]],cwd=tmp_path,env=env,**kwargs)
+    monkeypatch.setattr(m.subprocess,'run',execute)
+    m.probe('price_example','off','IVORY_BOUTIQUE_KEY',phase,None if phase=='preflight' else fake_key())
+    out=capsys.readouterr().out
+    assert fake_key() not in out
+    assert ('hidden input check passed' in out)==(phase=='preflight')
+    assert ('created and expired' in out)==(phase=='verify-checkout')
