@@ -17,7 +17,7 @@ FIELDS = ('IVORY_BOUTIQUE_KEY','IVORY_BOUTIQUE_PRICE','IVORY_BOUTIQUE_TAX','IVOR
 PLATFORM = ('IVORY_STRIPE_KEY','IVORY_STRIPE_LIVE','IVORY_CONNECT_SECRET','IVORY_CONNECT_ACCOUNTS')
 CHECKOUT_FIELDS = ('allowed_payment_method_types','payment_method_types','payment_method_collection',
                    'integration_identifier','mode','line_items','client_reference_id','subscription_data',
-                   'automatic_tax','cancel_url','success_url','expires_at','custom_text')
+                   'managed_payments','automatic_tax','cancel_url','success_url','expires_at','custom_text')
 # The existing container hides provider errors in its customer-facing responses.
 # Only status tokens and validated Stripe request IDs may cross this boundary.
 PROBE = r"""
@@ -185,6 +185,14 @@ if phase in ('verify-checkout','after'):
         data['allowed_payment_method_types[0]']=data.pop('payment_method_types[0]')
     elif methods!={'allowed_payment_method_types[0]':'card'}:
         fail('app','release')
+    # Older builds inherit Stripe's account default. Managed Payments conflicts
+    # with both custom_text and our explicit tax choice. Only correct the probe
+    # before upgrading. After restart the app must set this on its own.
+    if phase=='verify-checkout':
+        data.setdefault('managed_payments[enabled]','false')
+    if (data.get('managed_payments[enabled]')!='false' or
+            data.get('automatic_tax[enabled]')!=('true' if tax=='inclusive' else 'false')):
+        fail('app','release')
 
 if phase=='verify-checkout':
     # Only this explicit check posts to Stripe. No shop record or payment data.
@@ -205,9 +213,12 @@ if phase=='verify-checkout':
             finish_denials()
         if response.status_code==400:
             try:
-                param=response.json()['error']['param']
+                error=response.json()['error']
+                param=error.get('param')
+                if not param and 'managed payments' in str(error.get('message','')).lower():
+                    param='managed_payments'
                 name=re.split(r'[.\[]',param,1)[0]
-            except (ValueError,KeyError,TypeError):
+            except (ValueError,KeyError,TypeError,AttributeError):
                 name='-'
             if name not in __CHECKOUT_FIELDS__:
                 name='-'

@@ -143,6 +143,8 @@ def test_endive_checkout_encoded_card_filter(monkeypatch,remaining):
         fields=parse_qs(request.body)
         assert {k:v for k,v in fields.items() if 'payment_method_types' in k}=={'allowed_payment_method_types[0]':['card']}
         assert fields['payment_method_collection']==['always'] and fields['automatic_tax[enabled]']==['false']
+        assert fields['managed_payments[enabled]']==['false']
+        assert '£20 a month' in fields['custom_text[submit][message]'][0]
         assert ('subscription_data[billing_cycle_anchor]' in fields)==(remaining>0)
         response=billing.requests.Response()
         response.status_code=200
@@ -172,6 +174,7 @@ def test_no_early_charge_or_duplicate_and_verified_activation(boutique,stripe):
     assert data['line_items[0][price]']=='price_demo'
     assert data['payment_method_collection']=='always'
     assert data['automatic_tax[enabled]']=='false'
+    assert data['managed_payments[enabled]']=='false'
     assert {k:v for k,v in data.items() if 'payment_method_types' in k}=={'allowed_payment_method_types[0]':'card'}
     c.get(url+'?checkout=return')
     assert rows('SELECT state FROM boutique_trials')[0]['state']=='trial'

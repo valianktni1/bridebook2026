@@ -391,6 +391,7 @@ def test_candidate_only_in_stdin(monkeypatch,capsys):
 
 @pytest.mark.parametrize('case',['reads-only','ok','retry','invoices','wrong-price','forbidden',
                                 'old-image','after','old-after','conflict','bad-param','private-param',
+                                'prior-card-fix','missing-after','managed-on','managed-rejection',
                                 'wrong-ref','expiry-failed','expiry-unconfirmed','unreachable','bad-url'])
 def test_isolated_checkout_can_only_expire_its_own_session(monkeypatch,capsys,case):
     import io
@@ -402,15 +403,19 @@ def test_isolated_checkout_can_only_expire_its_own_session(monkeypatch,capsys,ca
     monkeypatch.setenv('IVORY_STRIPE_KEY','never-use-the-appointment-key')
     monkeypatch.setattr(sys,'stdin',io.StringIO(key))
     phase='candidate' if case=='reads-only' else 'verify-checkout'
-    if case in ('after','old-after'):
+    if case in ('after','old-after','missing-after'):
         phase='after'
         for field,value in zip(m.FIELDS,(key,'price_example','off','enabled')):
             monkeypatch.setenv(field,value)
-    if case in ('old-image','old-after','conflict'):
+    if case in ('old-image','old-after','conflict','prior-card-fix','missing-after','managed-on'):
         original=billing.checkout_data
         def previous(*args):
             values=original(*args)
-            values['payment_method_types[0]']=values.pop('allowed_payment_method_types[0]')
+            values.pop('managed_payments[enabled]')
+            if case in ('old-image','old-after','conflict'):
+                values['payment_method_types[0]']=values.pop('allowed_payment_method_types[0]')
+            if case=='managed-on':
+                values['managed_payments[enabled]']='true'
             if case=='conflict':
                 values['allowed_payment_method_types[0]']='link'
             return values
@@ -446,6 +451,8 @@ def test_isolated_checkout_can_only_expire_its_own_session(monkeypatch,capsys,ca
             assert data['mode']=='subscription' and data['line_items[0][price]']=='price_example'
             assert {k:v for k,v in data.items() if 'payment_method_types' in k}=={'allowed_payment_method_types[0]':'card'}
             assert data['automatic_tax[enabled]']=='false' and data['subscription_data[proration_behavior]']=='none'
+            assert data['managed_payments[enabled]']=='false'
+            assert '£20 a month' in data['custom_text[submit][message]']
             assert data['success_url']==data['cancel_url']=='https://bridebook.ivorydigital.uk/login'
             assert not set(data).intersection({'customer','customer_email','payment_method'})
             if case=='unreachable' or (case=='retry' and len(writes)==1):
@@ -459,6 +466,10 @@ def test_isolated_checkout_can_only_expire_its_own_session(monkeypatch,capsys,ca
                 reply.headers={'Request-Id':'req_123456789' if case=='bad-param' else key}
                 param='subscription_data[billing_cycle_anchor]' if case=='bad-param' else key
                 reply.json.return_value={'error':{'message':key,'param':param}}
+                return reply
+            if case=='managed-rejection':
+                reply.status_code=400
+                reply.json.return_value={'error':{'message':'custom_text cannot be used with Managed Payments '+key}}
                 return reply
             reply.json.return_value={'id':sid,'mode':'subscription','status':'open','livemode':True,
                'url':'bad' if case=='bad-url' else 'https://checkout.stripe.com/c/pay/'+sid,
@@ -479,7 +490,7 @@ def test_isolated_checkout_can_only_expire_its_own_session(monkeypatch,capsys,ca
         status=exc.code
     out=capsys.readouterr().out
     proc=subprocess.CompletedProcess([],status,out,key)
-    if case in ('ok','retry','reads-only','old-image','after'):
+    if case in ('ok','retry','reads-only','old-image','prior-card-fix','after'):
         m.check_result(proc)
         expected=['prices/price_example','subscriptions','invoices','checkout/sessions']
         if case=='after':
@@ -491,16 +502,18 @@ def test_isolated_checkout_can_only_expire_its_own_session(monkeypatch,capsys,ca
         out+=str(exc.value)
         if case=='forbidden':
             assert 'Checkout Sessions Write' in out
-        if case in ('old-after','conflict'):
+        if case in ('old-after','conflict','missing-after','managed-on'):
             assert '[release]' in out
+        if case=='managed-rejection':
+            assert '[http400]' in out and 'managed_payments' in out
         if case=='bad-param':
             assert '[http400]' in out and 'subscription_data' in out and 'req_123456789' in out
         if case=='private-param':
             assert '[http400]' in out and 'Stripe request' not in out
     assert key not in out and sid not in out
-    if case in ('reads-only','wrong-price','invoices','after','old-after','conflict'):
+    if case in ('reads-only','wrong-price','invoices','after','old-after','conflict','missing-after','managed-on'):
         assert not writes
-    elif case in ('forbidden','wrong-ref','bad-param','private-param'):
+    elif case in ('forbidden','wrong-ref','bad-param','private-param','managed-rejection'):
         assert len(writes)==1
     elif case in ('unreachable','retry'):
         assert writes[0]==writes[1] and len(writes)==(2 if case=='unreachable' else 3)
@@ -561,6 +574,7 @@ def post(url,data,**kwargs):
     sid='cs_live_FixtureOnly'
     if url.endswith('/sessions'):
         assert data['allowed_payment_method_types[0]']=='card' and 'payment_method_types[0]' not in data
+        assert data['managed_payments[enabled]']=='false'
         return response({'id':sid,'mode':'subscription','livemode':True,'status':'open',
             'client_reference_id':data['client_reference_id'],'url':'https://checkout.stripe.com/example'})
     assert url.endswith('/'+sid+'/expire')

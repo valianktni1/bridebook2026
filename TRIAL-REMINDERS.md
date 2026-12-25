@@ -19,6 +19,8 @@ Use an isolated Stripe sandbox and a separate local app data directory for the i
 - `IVORY_BOUTIQUE_TAX` accepts `off` or `inclusive` following the business owner’s decision. Inclusive requires an inclusive price and Stripe Tax configured with the appropriate registrations. The listed total stays £20.
 - `IVORY_BOUTIQUE_LIVE` stays unset for tests. Set to `enabled` only after sandbox validation and explicit approval for live payments. Live checkout is restricted to the production hostname. Local tests use a test key and a separate public URL.
 
+Ivory Bridal uses direct Stripe Checkout for boutique subscriptions. Each session sets `managed_payments[enabled]=false` so the seller handles tax and support, and Checkout can show the monthly renewal notice. With `--tax off`, Stripe automatic tax is off for this subscription. The Stripe account default and the separate bridal appointment payment flow stay unchanged.
+
 The app creates a Stripe-hosted subscription checkout for a single boutique after the owner clicks the payment button. The trial deadline determines the first monthly billing date with no prorated charge. An expired trial starts on checkout. A card setup is shown separately from a paid subscription. The app retrieves payment status from Stripe even if the browser closes. Only a verified £20 payment activates continuation. A verified scheduled subscription gets up to two hours at expiry while the first invoice settles. Later collection problems raise an admin alert for review. They do not suspend an active boutique automatically. Pausing app access does not cancel a subscription. Process cancellation requests in Stripe.
 
 ### Installing a separate billing key on TrueNAS

@@ -66,6 +66,8 @@ def checkout_data(cfg,r,slug):
     values={'integration_identifier':'ivory_bridal_'+suffix,'mode':'subscription','line_items[0][price]':r['price'],'line_items[0][quantity]':1,
             'client_reference_id':r['ref'],'subscription_data[metadata][ivory_ref]':r['ref'],
             'allowed_payment_method_types[0]':'card','payment_method_collection':'always',
+            # Direct boutique subscriptions use our own renewal notice and tax settings.
+            'managed_payments[enabled]':'false',
             'automatic_tax[enabled]':'true' if cfg['tax']=='inclusive' else 'false',
             'cancel_url':url,'success_url':url+'?checkout=return',
             'expires_at':r['created']+3600,
