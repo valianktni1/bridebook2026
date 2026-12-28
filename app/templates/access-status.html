@@ -1,0 +1,21 @@
+<details class="ib-status"{% if info.locked or info.delivery=='failed' %} open{% endif %}>
+ <summary>Sign-in help</summary>
+ {% if u.shop_id and not info.enabled %}<p class="ib-hold">Boutique access is off.</p>
+ {% elif not u.active %}<p class="ib-hold">Account disabled.</p>
+ {% elif info.locked %}<p class="ib-hold">Sign-in paused for this email until {{ info.until_time|recorded }} UK. A completed reset clears this pause.</p>
+ {% elif info.attempts %}<p>{{ info.attempts }} sign-in attempt{{ 's' if info.attempts!=1 }} for this email in the current 15-minute window.</p>
+ {% else %}<p>No sign-in pause for this email.</p>{% endif %}
+ <dl>
+  <div><dt>Last sign-in</dt><dd>{{ info.signed|recorded if info.signed else 'None recorded' }}</dd></div>
+  <div><dt>Last password change</dt><dd>{{ info.changed|recorded if info.changed else 'None recorded' }}</dd></div>
+  {% if u.active and (not u.shop_id or info.enabled) %}
+   <div><dt>Password link</dt><dd>{{ 'Unused until '~(info.link_until|recorded) if info.link_until else 'No active link' }}</dd></div>
+  {% endif %}
+  <div><dt>Last reset request</dt><dd>{{ info.mailed|recorded if info.mailed else 'None recorded' }}</dd></div>
+  {% if info.mailed %}<div><dt>Reset email</dt><dd>{{ 'Accepted by mail provider' if info.delivery=='sent' else info.delivery|capitalize }}</dd></div>{% endif %}
+ </dl>
+ <small>UK time. Only the newest unused link works. Sending another replaces the previous one.</small>
+ {% if u.slug and info.enabled and u.active %}
+  <p><a href="/shop/{{ u.slug }}" target="_blank" rel="noopener">Open staff sign-in ↗</a></p>
+ {% endif %}
+</details>

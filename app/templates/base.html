@@ -21,6 +21,10 @@
 {% if trial_info and user.role=='owner' %}<link rel="stylesheet" href="/static/trial-review.css?v=1">{% endif %}
 {% set platform_admin=user and user.role=='admin' and not shop_workspace and not public_layout %}
 {% if platform_admin %}<link rel="stylesheet" href="/static/platform.css?v=1"><script defer src="/static/platform.js?v=1"></script>{% endif %}
+{% if (mode is defined or tab=='accounts' or request.url.path.endswith('/account')) %}
+<link rel="stylesheet" href="/static/access.css?v=1">
+<script defer src="/static/access.js?v=1"></script>
+{% endif %}
 </head><body{% if brand_css %} style="{{ brand_css }}" data-branded{% endif %}>
 <a class="skip" href="#main">Skip to content</a>
 {% if tab in ['overview','setup'] %}

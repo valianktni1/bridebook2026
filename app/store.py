@@ -129,8 +129,16 @@ def password_ok(p,encoded):
 def queue(c,to,subject,body,shop=None,user=None,invoice=None,appointment=None,category=None):
  if not category:category='billing' if invoice or subject.startswith('Payment recorded') else 'booking' if appointment else 'account' if '/activate?token=' in body else 'general'
  c.execute('INSERT INTO outbox(id,shop_id,user_id,recipient,subject,body,invoice_id,appointment_id,next_attempt,created,category) VALUES(?,?,?,?,?,?,?,?,?,?,?)',(uid(),shop,user,to,subject,body,invoice,appointment,now(),now(),category))
+def revoke_links(c,user_id):
+ c.execute('DELETE FROM tokens WHERE user_id=?',(user_id,))
+ c.execute("""UPDATE outbox SET status='cancelled' WHERE user_id=? AND category='account'
+           AND status IN ('queued','failed') AND instr(body,'/activate?token=')>0""",(user_id,))
+
 def invite(c,u):
- raw=secrets.token_urlsafe(32);c.execute('DELETE FROM tokens WHERE user_id=?',(u['id'],));c.execute('INSERT INTO tokens VALUES(?,?,?)',(digest(raw),u['id'],now()+7*86400));return BASE+'/activate?token='+raw
+ raw=secrets.token_urlsafe(32)
+ revoke_links(c,u['id'])
+ c.execute('INSERT INTO tokens VALUES(?,?,?)',(digest(raw),u['id'],now()+7*86400))
+ return BASE+'/activate?token='+raw
 def limited(c,key,max_count=10,period=900):
  t=now();r=c.execute('SELECT * FROM limits WHERE key=?',(key,)).fetchone()
  if not r or r['reset']<t:c.execute('INSERT OR REPLACE INTO limits VALUES(?,?,?)',(key,1,t+period));return False

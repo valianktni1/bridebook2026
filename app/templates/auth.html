@@ -1,14 +1,86 @@
-{% extends 'base.html' %}{% block title %}{% if mode == 'login' and not login_shop and not admin_login %}Ivory Bridal Login | Bridal Boutique Management{% else %}{{ super() }}{% endif %}{% endblock %}
+{% extends 'base.html' %}
+{% block title %}{% if mode == 'login' and not login_shop and not admin_login %}Ivory Bridal Login | Bridal Boutique Management{% elif mode=='activate' or mode=='invalid_link' %}Your password · Ivory Bridal{% else %}{{ super() }}{% endif %}{% endblock %}
 {% block page_styles %}
 {% if mode == 'login' and not login_shop and not admin_login %}
 <meta name="description" content="Sign in to Ivory Bridal to manage your boutique’s appointments, fitting rooms and bride profiles. For boutique owners and stylists.">
 {% endif %}
 {% endblock %}
-{% block public %}<div class="auth-card"><a href="{{ shop_root if login_shop else '/' }}" class="public-brand">{% include 'brand-mark.html' %} {{ login_shop.name if login_shop else 'Ivory Bridal' }}</a><span class="eyebrow">{{ 'FIRST-TIME SETUP' if mode=='setup' else 'SHOP & STAFF SIGN IN' if login_shop else 'PLATFORM ADMINISTRATOR' if admin_login else 'BOUTIQUE OWNERS & STYLISTS' if mode=='login' else 'YOUR PRIVATE WORKSPACE' }}</span><h1>{{ 'Make it yours.' if mode=='setup' else 'Welcome to '+login_shop.name+'.' if mode=='login' and login_shop else 'Administrator sign-in.' if mode=='login' and admin_login else 'Sign in to Ivory Bridal' if mode=='login' else 'Choose your password.' if mode=='activate' else 'Let’s get you back in.' }}</h1>
-{% if notice %}<p class="notice" role="status">{{ notice }}</p>{% endif %}
-{% if admin_login %}<p>Sign in to manage Ivory Bridal, boutiques and platform settings.</p>{% endif %}
-{% if mode=='setup' %}<p>Create your platform administrator password. Your account is <strong>admin@ivorydigital.uk</strong>. There is no default password.</p><p class="help">Read the one-time key from <code>bootstrap-token.txt</code> inside your client data dataset. Keep this page private while setting up.</p><form method="post" action="/setup">{{ hidden() }}{{ field('Administrator email','email','email','admin@ivorydigital.uk',true,'readonly') }}{{ field('One-time setup key','setup_key','password','',true,'autocomplete="off"') }}{{ field('Create password · at least 12 characters','password','password','',true,'minlength="12" maxlength="200" autocomplete="new-password"') }}{{ field('Repeat password','confirm','password','',true,'minlength="12" autocomplete="new-password"') }}<button>Create my administrator account</button></form>
-{% elif mode=='login' %}{% if login_shop %}<p>This sign-in is for {{ login_shop.name }} owners and staff.</p>{% endif %}{% if request.query_params.get('created') %}<p class="notice">Your password is ready. Sign in below.</p>{% endif %}<form method="post" action="{{ shop_root if login_shop else '/admin' if admin_login else '/login' }}">{{ hidden() }}{% if login_shop and request.query_params.get('continue')=='trial' %}<input type="hidden" name="continue" value="trial">{% endif %}{{ field('Email address','email','email','',true,'autocomplete="username"') }}{{ field('Password','password','password','',true,'autocomplete="current-password"') }}{% if not login_shop and not admin_login %}<details class="multi-login"><summary>I use more than one boutique</summary>{{ field('Shop code','shop','text','',false) }}<p class="help">Use the code in your welcome email or the last part of your shop sign-in link. Ask the boutique for its link if you need help.</p></details>{% endif %}<button>Sign in</button></form><a href="{{ shop_root+'/forgot' if login_shop else '/admin/forgot' if admin_login else '/forgot' }}">Forgot your password?</a>
-{% if not login_shop and not admin_login %}<p class="help">New to Ivory Bridal? <a href="https://ivorydigital.uk/bridal-booking-system/">Explore the diary and free trial</a></p>{% endif %}
-{% elif mode=='activate' %}<p>This private link lets you set or reset your account password. It works once.</p><form method="post" action="/activate">{{ hidden() }}<input type="hidden" name="token" value="{{ activation_token }}">{{ field('New password · at least 12 characters','password','password','',true,'minlength="12" maxlength="200" autocomplete="new-password"') }}{{ field('Repeat password','confirm','password','',true,'minlength="12" autocomplete="new-password"') }}<button>Save my password</button></form>
-{% else %}<p>Enter your email and we’ll queue a private password link if an active account matches.</p><form method="post" action="{{ shop_root+'/forgot' if login_shop else '/admin/forgot' if admin_login else '/forgot' }}">{{ hidden() }}{{ field('Email address','email','email') }}<button>Send password link</button></form><a href="{{ shop_root if login_shop else '/admin' if admin_login else '/login' }}">Back to sign in</a>{% endif %}</div>{% endblock %}
+{% block public %}
+{% set target = shop_root if login_shop else '/admin' if admin_login else '/login' %}
+{% set recovery = shop_root+'/forgot' if login_shop else '/admin/forgot' if admin_login else '/forgot' %}
+<div class="auth-card ib-auth">
+ <a href="{{ shop_root if login_shop else '/' }}" class="public-brand">{% include 'brand-mark.html' %} {{ login_shop.name if login_shop else 'Ivory Bridal' }}</a>
+ <span class="eyebrow">{{ 'FIRST-TIME SETUP' if mode=='setup' else 'SHOP & STAFF SIGN IN' if login_shop else 'PLATFORM ADMINISTRATOR' if admin_login else 'BOUTIQUE OWNERS & STYLISTS' if mode=='login' else 'YOUR PRIVATE WORKSPACE' }}</span>
+ {% if mode=='invalid_link' %}
+  <h1>This link is no longer valid.</h1>
+  <p>It may have expired, been used or been replaced. <strong>Open the newest email for this account</strong> and use the link there.</p>
+  <p>If you already saved a new password, you can sign in now.</p>
+  <a class="button" href="/login">Sign in to Ivory Bridal</a>
+  <a class="ib-recover" href="/forgot">Request a new password link</a>
+ {% elif mode=='setup' %}
+  <h1>Make it yours.</h1>
+  <p>Create your platform administrator password. Your account is <strong>admin@ivorydigital.uk</strong>. There is no default password.</p>
+  <p class="help">Read the one-time key from <code>bootstrap-token.txt</code> inside your client data dataset. Keep this page private while setting up.</p>
+  <form method="post" action="/setup">{{ hidden() }}
+   {{ field('Administrator email','email','email','admin@ivorydigital.uk',true,'readonly') }}
+   {{ field('One-time setup key','setup_key','password','',true,'autocomplete="off"') }}
+   {{ field('Create password · at least 12 characters','password','password','',true,'minlength="12" maxlength="200" autocomplete="new-password"') }}
+   {{ field('Repeat password','confirm','password','',true,'minlength="12" autocomplete="new-password"') }}
+   <button>Create my administrator account</button>
+  </form>
+ {% elif mode=='login' %}
+  {% if password_saved %}
+   <h1>Password saved</h1>
+   {% if admin_login %}<p>Administrator sign-in.</p>{% endif %}
+   <div class="ib-success" role="status">
+    <strong>Your new password is ready.</strong>
+    Sign in below{% if login_shop %} to open {{ login_shop.name }}{% endif %}. If your browser fills in an old password, replace it with the one you just saved.
+   </div>
+  {% else %}
+   <h1>{{ 'Welcome to '+login_shop.name+'.' if login_shop else 'Administrator sign-in.' if admin_login else 'Sign in to Ivory Bridal' }}</h1>
+   {% if admin_login %}<p>Sign in to manage Ivory Bridal, boutiques and platform settings.</p>{% endif %}
+   {% if login_shop %}<p>This sign-in is for {{ login_shop.name }} owners and staff.</p>{% endif %}
+  {% endif %}
+  {% if problem %}<p role="alert" class="ib-problem">{{ problem }}</p>{% endif %}
+  <form method="post" action="{{ target }}">{{ hidden() }}
+   {% if login_shop and (request.query_params.get('continue')=='trial' or continue_trial) %}<input type="hidden" name="continue" value="trial">{% endif %}
+   {{ field('Email address','email','email','',true,'autocomplete="username"') }}
+   {{ field('Password','password','password','',true,'autocomplete="current-password"') }}
+   {% if not login_shop and not admin_login %}
+    <details class="multi-login"><summary>I use more than one boutique</summary>
+     {{ field('Shop code','shop','text','',false) }}
+     <p class="help">Use the code in your welcome email or the last part of your shop sign-in link. Ask the boutique for its link if you need help.</p>
+    </details>
+   {% endif %}
+   <button>Sign in</button>
+  </form>
+  <a href="{{ recovery }}">Forgot your password?</a>
+  {% if not login_shop and not admin_login %}<p class="help">New to Ivory Bridal? <a href="https://ivorydigital.uk/bridal-booking-system/">Explore the diary and free trial</a></p>{% endif %}
+ {% elif mode=='activate' %}
+  <h1>Choose your password.</h1>
+  <p>This link works once. After you save your password, you’ll return to sign-in.</p>
+  {% if problem %}<p role="alert" class="ib-problem">{{ problem }}</p>{% endif %}
+  <form method="post" action="/activate">{{ hidden() }}
+   <input type="hidden" name="token" value="{{ activation_token }}">
+   {{ field('New password · at least 12 characters','password','password','',true,'minlength="12" maxlength="200" autocomplete="new-password"') }}
+   {{ field('Repeat password','confirm','password','',true,'minlength="12" maxlength="200" autocomplete="new-password"') }}
+   <button>Save my password</button>
+  </form>
+ {% elif requested %}
+  <h1>Check your email</h1>
+  <p role="status">If the email matches an active account, we’ll send a message called <strong>Reset your Ivory Bridal password</strong>.</p>
+  <p>Use only the newest link for this account. Each request replaces the previous one.</p>
+  <p><strong>Check your spam or junk folder if it hasn’t arrived after a minute.</strong></p>
+  <a class="button" href="{{ target }}">Back to sign in</a>
+ {% else %}
+  <h1>Let’s get you back in.</h1>
+  <p>Enter your sign-in email. If it matches an active account, we’ll send a private link.</p>
+  <p class="help">Already requested a link? Open the newest email first. Asking again replaces the previous link.</p>
+  <form method="post" action="{{ recovery }}">{{ hidden() }}
+   {{ field('Email address','email','email','',true,'autocomplete="email"') }}
+   <button>Send password link</button>
+  </form>
+  <a href="{{ target }}">Back to sign in</a>
+ {% endif %}
+</div>
+{% endblock %}

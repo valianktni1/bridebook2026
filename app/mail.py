@@ -60,6 +60,15 @@ def tick():
   if not conf.get('enabled'):return
   row=c.execute("SELECT * FROM outbox WHERE status='queued' AND next_attempt<=? ORDER BY created LIMIT 1",(now(),)).fetchone()
   if not row:return
+  # A retry or an old queue may contain a superseded password email.
+  # Keep booking messages, even when they also contain an invitation.
+  if row['category']=='account' and '/activate?token=' in row['body']:
+   from .access_help import recipient
+   token=row['body'].partition('/activate?token=')[2].split()
+   account=recipient(c,token[0]) if token else None
+   if not account or account['id']!=row['user_id'] or account['email']!=row['recipient']:
+    c.execute("UPDATE outbox SET status='cancelled' WHERE id=?",(row['id'],))
+    return
   c.execute("UPDATE outbox SET status='sending',attempts=attempts+1,next_attempt=? WHERE id=?",(now(),row['id']))
  try:
   deliver(row,conf)

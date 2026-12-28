@@ -1,0 +1,24 @@
+.ib-auth {overflow-wrap:anywhere}
+.ib-auth form {margin-block:20px}
+.ib-auth input {font-size:16px}
+.ib-auth .ib-reveal, form[data-account-password] .ib-reveal {
+ display:block;width:auto;justify-self:end;min-height:44px;margin:-8px 0 0 auto;
+ padding:6px 2px;background:transparent;color:var(--plum);border:0;box-shadow:none;
+ text-decoration:underline;text-underline-offset:4px;font-size:15px;font-weight:600
+}
+.ib-reveal:focus-visible,.ib-auth a:focus-visible {outline:3px solid currentColor;outline-offset:3px}
+.ib-auth .ib-success,.ib-auth .ib-problem {
+ margin-block:16px;padding:14px 16px;background:#f4eaf1;color:#46293f;
+ border-inline-start:4px solid #73516a;border-radius:4px 10px 10px 4px;
+ font-size:16px;line-height:1.5
+}
+.ib-auth .ib-success strong {display:block}
+.ib-auth .ib-problem {background:#fff0eb;color:#852f25;border-color:#a14435}
+.ib-auth .ib-recover {display:block;margin-top:16px;padding-block:8px}
+.ib-status {border-block:1px solid var(--line);margin-block:16px;padding-block:12px}
+.ib-status summary {font-weight:600;cursor:pointer;padding:4px 0}
+.ib-status dl {margin:10px 0;font-size:15px}
+.ib-status dl div {display:flex;gap:4px 12px;flex-wrap:wrap;justify-content:space-between;padding-block:5px}
+.ib-status dt {color:var(--muted)}
+.ib-status dd {margin:0;font-weight:500;overflow-wrap:anywhere}
+.ib-status .ib-hold {font-weight:600;color:#8c372a;background:#fff1eb;padding:10px;border-radius:8px}

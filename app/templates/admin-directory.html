@@ -80,6 +80,13 @@
         <div class="iv-pair">
           <section><h3>Shop details</h3><p>{{ s.email }} · {{ s.brides }} bride{{ 's' if s.brides!=1 }}<br>Shop code · {{ s.slug }}</p>
             {% with sid=s.id,trial=t %}{% include 'adoption.html' %}{% endwith %}
+            {% set credit=credits.get(s.id) %}
+            {% if credit %}
+             <p><strong>Trial restart</strong><br>
+             {% if credit.state=='waiting' %}30 days from the next owner sign-in
+             {% elif credit.state=='applied' %}Applied {{ credit.applied|recorded }} UK · 30 days from sign-in
+             {% else %}Review required. Trial or billing details changed.{% endif %}</p>
+            {% endif %}
             {% set offered = s.id not in hidden_installs %}
             <form action="/admin/installation" method="post">
               {{ hidden(s) }}<input type="hidden" name="tab" value="{{ tab }}">

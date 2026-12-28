@@ -99,13 +99,15 @@ exports.customer = async function(browser,base,artifacts,errors,password) {
 exports.register = async function(p,base,shot) {
   await p.setViewportSize({width:360,height:800});
   await p.goto(base+'/admin?tab=shops');
-  await p.locator('#shop-list input').fill('willow & rose');
-  assert.equal(await p.locator('.searchable:visible').count(),1);
-  await p.locator('.searchable:visible .adoption').getByText(/Trial started/).waitFor();
+  await p.locator('[data-shop-search]').fill('willow & rose');
+  assert.equal(await p.locator('.iv-row:visible').count(),1);
+  await p.locator('.iv-row:visible > summary').click();
+  await p.locator('.iv-row:visible .adoption').getByText(/Trial started/).waitFor();
   await fits(p);
   await shot('register-phone');
   await p.goto(base+'/admin?tab=trials');
-  await p.locator('[data-filter]').fill('willow & rose');
+  await p.locator('[data-shop-search]').fill('willow & rose');
+  await p.locator('.iv-row:visible > summary').click();
   await p.getByRole('button',{name:'Copy setup link'}).waitFor({timeout:4000});
   await fits(p);
   await shot('trials-phone');

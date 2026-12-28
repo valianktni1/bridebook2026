@@ -40,3 +40,15 @@ For a read-only check of a proposed key, omit both `--verify-checkout` and `--ap
 ## Release checks
 
 Run `python -m pytest tests -q`, `python tests/stripe_setup_smoke.py` and `python tests/advanced_smoke.py` with the repository root on PYTHONPATH. Build the three mobile trial stories with `npm run build-storybook`. The tests use simulated Stripe and push responses. Before enabling live payments, use a sandbox shop to verify the checkout total, billing date, first successful invoice, renewal and cancellation. Verify one real device and an email inbox belonging to your test boutique.
+
+## Restart one trial after sign-in trouble
+
+After deploying, run this once in the TrueNAS shell with the approved boutique code, exact owner sign-in email and UTC time when support last checked access. Use the real values only on the server.
+
+```sh
+docker exec bridebook2026-app python -m app.trial_credit example-boutique owner@example.org --since 2026-12-28T12:00Z
+```
+
+The first successful owner sign-in since that time starts the 30 days. If there is no such sign-in yet, the app waits for one. A reset, signup, staff login or administrator visit does not start it. The original signup date stays in the history. The new expiry controls the reminders. Check **Shops & websites** for the restart status, and **People & access** for **Sign-in help**.
+
+The command can be repeated safely. It requires an active, matching trial owner and avoids existing billing arrangements. If the trial changes while waiting, the app flags it for review. No Stripe action or password email is triggered by this command.

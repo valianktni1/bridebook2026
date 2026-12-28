@@ -9,7 +9,7 @@ function story(page,width='100%',dialog='',dark=false){
     frame.title='Fictional boutique · '+page;
     frame.style.cssText='display:block;border:0;height:100vh;margin:auto;max-width:100%;width:'+width;
     const html=views['./generated/'+page+'.html'];
-    const scripts=['app','studio','trial-signup','atelier','boutique-preview','platform','quick-setup']
+    const scripts=['app','studio','trial-signup','atelier','boutique-preview','platform','quick-setup','access']
       .map(name=>'<script defer src="/static/'+name+'.js"></script>').join('');
     const boot=`<script>
       addEventListener('click', e=>{if(e.target.closest('a'))e.preventDefault()});
@@ -55,3 +55,10 @@ export const PlatformPhone=story('admin-overview','390px');
 export const TrialDirectory=story('admin-trials');
 export const ShopDirectory=story('admin-shops');
 export const BoutiqueBin=story('admin-bin','390px');
+
+export const ShopSignIn=story('access-login','390px');
+export const RequestPassword=story('access-request','390px');
+export const OlderLink=story('access-replaced','390px');
+export const ChoosePassword=story('access-change','390px');
+export const PasswordSaved=story('access-saved','390px');
+export const SignInHelp=story('access-help');

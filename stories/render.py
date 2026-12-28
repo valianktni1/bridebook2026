@@ -24,10 +24,10 @@ with tempfile.TemporaryDirectory(prefix='ivory-stories-') as folder:
                     owner_name='Emma',email='store@example.invalid',owner_email='emma@example.invalid'),
                     '/admin?tab=shops').status_code==303
         studio='/admin/shops/willow'
-        def render(name,url):
+        def render(name,url,expected=200):
             r=c.get(url)
-            assert r.status_code==200, name
-            html=re.sub(r'(<input[^>]*name="csrf"[^>]*value=")[^"]*"', r'\1"',r.text)
+            assert r.status_code==expected, name
+            html=re.sub(r'(<input[^>]*name="(?:csrf|token)"[^>]*value=")[^"]*"', r'\1"',r.text)
             html=re.sub(r'<script\b[^>]*>.*?</script>', '', html, flags=re.S)
             html=re.sub(r'<link rel="manifest"[^>]*>', '', html)
             (dest/(name+'.html')).write_text(html,encoding='utf-8')
@@ -110,3 +110,18 @@ with tempfile.TemporaryDirectory(prefix='ivory-stories-') as folder:
         render('admin-shops','/admin?tab=shops')
         for tab in ('accounts','appointments','email','invoices','system','activity'):
             render('admin-'+tab,'/admin?tab='+tab)
+
+        render('access-login','/shop/willow')
+        render('access-request','/shop/willow/forgot')
+        render('access-replaced','/activate',400)
+        with store.transaction() as db:
+            user=db.execute("SELECT * FROM users WHERE email='emma@example.invalid'").fetchone()
+            token=store.invite(db,user).split('token=')[1]
+        uri='/activate?token='+token
+        render('access-change',uri)
+        assert token not in (dest/'access-change.html').read_text()
+        result=send(c,'/activate',dict(token=token,password=P,confirm=P),uri)
+        assert result.status_code==303
+        render('access-saved',result.headers['location'])
+        assert 'Password saved' in (dest/'access-saved.html').read_text()
+        render('access-help','/admin?tab=accounts')
