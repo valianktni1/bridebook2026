@@ -212,3 +212,25 @@ def test_large_collection_rescan_offers_next_unimported_batch(service,monkeypatc
  assert start(c).status_code==303
  next_batch=cached(c,shop)
  assert len(next_batch['items'])==6 and next_batch['items'][0]['name']=='Gown 24'
+
+
+def test_scan_finishing_during_render_does_not_strand_preview(service,monkeypatch):
+ c,_=service
+ sid=owner('willow')['shop_id']
+ with store.transaction() as db:
+  store.put(db,'collection-job:'+sid,dict(state='pending',created=store.now(),message='Searching'))
+ original=imp.preview
+ def finishing(db,shop):
+  result=original(db,shop)
+  if not result and shop==sid:
+   monkeypatch.setattr(imp,'preview',original)
+   with store.transaction() as worker:
+    store.put(worker,'collection-preview:'+sid,dict(created=store.now(),id='completed',items=[],designers=['Rose'],pages=1,website=URL))
+    store.put(worker,'collection-job:'+sid,dict(state='ready',created=store.now()))
+  return result
+ monkeypatch.setattr(imp,'preview',finishing)
+ path='/admin/shops/willow/collection-import?setup=1'
+ first=c.get(path).text
+ # A pending page will poll. A ready page must already contain its review form.
+ assert 'data-state="pending"' in first or 'data-import-save' in first
+ assert 'data-import-save' in c.get(path).text

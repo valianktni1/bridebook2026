@@ -20,3 +20,12 @@ dialog.iv-renew{width:min(450px,calc(100vw - 32px));max-height:90dvh;margin:auto
 .iv-plan a{display:inline-flex;align-items:center;min-height:44px;text-underline-offset:4px}
 .evening :is(.iv-renew,.iv-plan,.iv-renew-strip){background:#362b35;color:#f7ebf2;border-color:#765d70}
 .evening :is(.iv-renew-date,.iv-plan a){color:#ffdaed}
+.iv-plan .iv-choice{margin:12px 0}
+.iv-plan .iv-choice button{white-space:normal}
+.iv-setup-trial{margin-top:16px}
+.iv-start{margin:16px 0}
+.iv-start summary{cursor:pointer;line-height:1.5;padding:10px 0}
+.iv-start p{font-size:1rem;margin:8px 0;line-height:1.5}
+.iv-start nav{display:flex;flex-wrap:wrap;gap:8px;margin-block:12px}
+.iv-start nav a{display:inline-flex;align-items:center;min-height:44px;border:1px solid #a98b9d;border-radius:10px;padding:8px 14px;color:inherit;line-height:1.35}
+.iv-start a:focus-visible,.iv-start summary:focus-visible{outline:3px solid #ae7594;outline-offset:3px}

@@ -67,7 +67,7 @@ def tick(c):
  for row in c.execute("SELECT t.*,s.slug,s.name AS boutique,u.id AS owner,u.name FROM boutique_trials t JOIN shops s ON s.id=t.shop_id JOIN users u ON u.shop_id=t.shop_id AND u.email=t.email AND u.role='owner' WHERE t.state='trial' AND t.reminded=0 AND NOT EXISTS (SELECT 1 FROM boutique_checkout b WHERE b.shop=t.shop_id AND b.phase IN ('scheduled','paid','review','attention')) AND t.expires>? AND t.expires<=? AND s.active=1 AND u.active=1",(stamp+trial_reminders.WINDOW,stamp+7*86400)).fetchall():
   # Rechecking at dequeue below prevents stale reminders after an outage/upgrade.
   remaining=max(1,math.ceil((row['expires']-stamp)/86400));end=datetime.fromtimestamp(row['expires'],TZ).strftime('%-d %B %Y')
-  queue(c,row['email'],f'How is your boutique app feeling? {remaining} days left to explore',f"Hi {row['name']},\n\nI hope you’re enjoying having everything together in your boutique app. Your free trial has {remaining} days left, until {end}, so there’s still time to see how it fits into your working day.\n\nIf it’s making things easier, you can keep using it for £20 a month. Your diary, bride profiles, favourite gowns and all the little details you’ve added can stay together.\n\nAnd if there’s something you wish it could do for {row['boutique']}, just reply — I’d love to hear your ideas. We can discuss tailoring it further, with any extra development agreed and priced separately before you commit.\n\nThere’s no automatic charge or obligation. If you’d like to continue, let me know here:\n{BASE}/shop/{row['slug']}/trial\n\nYou can also reply to this email. If you decide it’s not for you, that’s absolutely fine. When the trial ends, editing and online booking pause, while your records remain available to view and export.\n\nMark\nIvory Digital\n{SALES}",row['shop_id'],row['owner'],category='trial-checkin')
+  queue(c,row['email'],f'How is your boutique app feeling? {remaining} days left to explore',f"Hi {row['name']},\n\nI hope you’re enjoying having everything together in your boutique app. Your free trial has {remaining} days left, until {end}, so there’s still time to see how it fits into your working day.\n\nStandard is £20 a month. Advanced includes Standard, stock, orders and payment tools for £40 a month in total. Your diary, bride profiles, favourite gowns and all the little details you’ve added can stay together.\n\nAnd if there’s something you wish it could do for {row['boutique']}, just reply — I’d love to hear your ideas. We can discuss tailoring it further, with any extra development agreed and priced separately before you commit.\n\nThere’s no automatic charge or obligation. If you’d like to continue, let me know here:\n{BASE}/shop/{row['slug']}/trial\n\nYou can also reply to this email. If you decide it’s not for you, that’s absolutely fine. When the trial ends, editing and online booking pause, while your records remain available to view and export.\n\nMark\nIvory Digital\n{SALES}",row['shop_id'],row['owner'],category='trial-checkin')
   c.execute('UPDATE boutique_trials SET reminded=1 WHERE shop_id=?',(row['shop_id'],))
  c.execute("UPDATE outbox SET status='cancelled' WHERE category='trial-checkin' AND status IN ('queued','failed') AND shop_id IN (SELECT shop_id FROM boutique_trials WHERE state!='trial' OR expires<=?)",(stamp+trial_reminders.WINDOW,))
  c.execute("UPDATE outbox SET status='cancelled' WHERE category='trial-checkin' AND status IN ('queued','failed') AND shop_id IN (SELECT id FROM shops WHERE active=0)")
@@ -87,10 +87,12 @@ def trial_page(request:Request):
 @router.post('/shop/{slug}/trial')
 async def request_continuation(request:Request):
  core.owner_only(request);d=await core.form(request)
- if d.get('action')=='stripe':
+ if d.get('action') in ('stripe','switch'):
   if core.current(request)['role']!='owner' or not request.state.shop_portal:
    raise HTTPException(403,'Please sign in as the boutique owner.')
-  return core.redirect(await run_in_threadpool(billing.start,request.state.portal_shop,d.get('deadline')))
+  if d.get('action')=='switch':
+   return core.redirect(await run_in_threadpool(billing.switch,request.state.portal_shop,d.get('ref')))
+  return core.redirect(await run_in_threadpool(billing.start,request.state.portal_shop,d.get('deadline'),d.get('plan','standard')))
  with transaction() as c:
   s=core.shop_for(request,c);t=status(c,s['id'])
   if not t:raise ValueError('There is no self-service trial on this boutique. Please contact Mark.')

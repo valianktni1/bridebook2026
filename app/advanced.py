@@ -5,6 +5,7 @@ from decimal import Decimal
 from fastapi import APIRouter, HTTPException, Request
 from .store import connect, transaction, queue, audit, uid, now
 from .booking import email, TZ
+from . import advanced_access as access_rules
 
 router = APIRouter()
 STAGES = ('New', 'Contacted', 'Price agreed', 'Declined')
@@ -14,8 +15,15 @@ def summary(user):
     with connect() as c:
         if user['role'] == 'admin':
             return c.execute("SELECT count(*) FROM advanced_requests WHERE stage='New'").fetchone()[0]
-        return c.execute("SELECT id,stage,base,extra,renewal FROM advanced_requests WHERE shop_id=? AND stage!='Declined'",
-                         (user['shop_id'],)).fetchone()
+        row = access_rules.enquiry(c,user['shop_id'])
+        if not row:
+            return None
+        result = dict(row,source=row['stage'])
+        if access_rules.entitled(c,user['shop_id']):
+            result['stage'] = access_rules.MANUAL
+        elif row['stage'] in (access_rules.TRIAL,access_rules.PAID):
+            result['stage'] = 'Advanced inactive'
+        return result
 
 
 @router.post('/shop/{slug}/advanced')
@@ -54,16 +62,35 @@ def inbox(request: Request):
     with connect() as c:
         available=c.execute("""SELECT id,name FROM shops WHERE active=1 AND NOT EXISTS
             (SELECT 1 FROM advanced_requests r WHERE r.shop_id=shops.id AND r.stage!='Declined') ORDER BY name""").fetchall()
-        rows=c.execute("""SELECT r.*, s.name AS account, t.monthly AS rate FROM advanced_requests r
+        rows=c.execute("""SELECT r.*, s.name AS account, t.monthly AS rate, t.expires, t.state FROM advanced_requests r
             JOIN shops s ON s.id=r.shop_id LEFT JOIN boutique_trials t ON t.shop_id=r.shop_id
             ORDER BY (r.stage='New') DESC,r.created DESC""").fetchall()
         from .guides import progress
-        guides={r['id']:progress(c,r['id']) for r in rows if r['stage']=='Inventory enabled'}
+        guides={r['id']:progress(c,r['id']) for r in rows if r['stage']!='Declined' and access_rules.entitled(c,r['shop_id'])}
+        offers={r['id']:access_rules.trial_end(c,r) for r in rows if r['stage'] in ('New','Contacted')}
         from .stripe_setup import mode, record
         from .checkout import account
         states = {r['id']: ('Connected' if account(r['shop_id']) else 'Setup started' if record(c,r['shop_id']) else 'Awaiting boutique setup') for r in rows if r['id'] in guides}
-    return core.render(request,'advanced-admin.html',stripe_mode=mode(),stripe_states=states,tab='advanced',guides=guides,rows=rows,available=available,stages=STAGES,
+    return core.render(request,'advanced-admin.html',stripe_mode=mode(),stripe_states=states,tab='advanced',offers=offers,guides=guides,rows=rows,available=available,stages=STAGES,
                        notice='Enquiry updated.' if request.query_params.get('saved') else None)
+
+
+@router.post('/admin/advanced/trial')
+async def trial_access(request: Request):
+    from . import main as core
+    core.require_admin(request)
+    data=await core.form(request)
+    with transaction() as c:
+        row=c.execute('SELECT * FROM advanced_requests WHERE id=?',(data.get('id'),)).fetchone()
+        if not row or str(row['revision'])!=data.get('revision'):
+            raise HTTPException(409,'Reload Advanced enquiries and check the boutique.')
+        if data.get('operation')=='grant' and row['stage'] in ('New','Contacted'):
+            access_rules.grant(c,row,data.get('deadline'),core.current(request))
+        elif data.get('operation')=='stop' and data.get('confirm')=='yes':
+            access_rules.stop(c,row,core.current(request))
+        else:
+            raise HTTPException(409,'Check the trial status and confirm your change.')
+    return core.redirect('/admin/advanced?saved=1')
 
 
 def pence(value):
@@ -90,6 +117,8 @@ async def update(request: Request):
         row=c.execute('SELECT * FROM advanced_requests WHERE id=?',(data.get('id'),)).fetchone()
         if not row or row['stage'] not in STAGES or row['stage']=='Declined' or str(row['revision'])!=data.get('revision'):
             raise HTTPException(409,'Reload the enquiry before updating it.')
+        if stage=='Price agreed' and c.execute('SELECT 1 FROM boutique_checkout WHERE shop=?',(row['shop_id'],)).fetchone():
+            raise ValueError('Review the current Stripe arrangement before agreeing a separate price.')
         c.execute('UPDATE advanced_requests SET stage=?,base=?,extra=?,renewal=?,revision=revision+1 WHERE id=?',
                   (stage,base,extra,renewal,row['id']))
         detail=f' · {base}p + {extra}p from {renewal}' if renewal else ''

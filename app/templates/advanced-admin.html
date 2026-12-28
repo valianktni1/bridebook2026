@@ -1,21 +1,39 @@
 {% extends 'base.html' %}{% block content %}
 <header class="page-heading"><span class="eyebrow">IVORY DIGITAL · SALES</span><h1>Advanced enquiries</h1>
-<p>Record an agreed price for the next monthly renewal. Owners can see agreed prices. Saving won’t activate features, issue invoices or charge anyone.</p></header>
+<p>Give a boutique free Advanced access for the rest of its trial, or record an agreed price for a manual renewal. Free access never starts a subscription.</p></header>
 {% if available %}<details class="panel adv-card"><summary>Set up Advanced without an enquiry</summary>
 <form method="post" action="/admin/inventory-access">{{ hidden() }}
 <label>Boutique<select required name="shop"><option value="">Choose a boutique</option>{% for s in available %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}</select></label>
 <button name="operation" value="prepare">Prepare a quote</button></form></details>{% endif %}
 {% for row in rows %}
 <article class="panel adv-card">
-<span class="eyebrow">{{ row.stage }} · {{ row.created|stamp }}</span>
+<span class="eyebrow">{{ 'Advanced inactive' if row.stage=='Advanced trial' and row.id not in guides else row.stage }} · {{ row.created|stamp }}</span>
 <h2>{{ row.account }}</h2>
+<p>{{ row.contact }} · {{ row.email }}{% if row.name!=row.account %}<br>Enquiring as {{ row.name }}{% endif %}</p>
+{% if offers.get(row.id) %}
+<form method="post" action="/admin/advanced/trial">{{ hidden() }}
+<input type="hidden" name="id" value="{{ row.id }}"><input type="hidden" name="revision" value="{{ row.revision }}">
+<input type="hidden" name="deadline" value="{{ row.expires }}">
+<p>Free until <strong>{{ row.expires|stamp }} UK time</strong>. The owner gets stock, orders and payment tools. Appointment fees start off.</p>
+<button name="operation" value="grant">Enable free Advanced trial</button></form>
+{% elif row.stage=='Advanced trial' %}
+<p><strong>{{ 'Free Advanced until' if row.id in guides else 'Advanced inactive · trial date' }} {{ row.expires|stamp }} UK time</strong></p>
+<details><summary>Manage free access</summary>
+<form method="post" action="/admin/advanced/trial">{{ hidden() }}
+<input type="hidden" name="id" value="{{ row.id }}"><input type="hidden" name="revision" value="{{ row.revision }}">
+<label><input type="checkbox" name="confirm" required value="yes"> End Advanced only. Keep records and the existing Standard arrangement.</label>
+<button name="operation" value="stop">End free Advanced access</button></form></details>
+{% elif row.stage=='Stripe Advanced' %}
+<p>Advanced · £40 per month total · {{ 'Access active' if row.id in guides else 'Check subscription' }}</p>
+{% endif %}
 {% if row.id in guides %}{% set g=guides[row.id] %}
 <h3>Owner setup</h3>
-{% if g.payments_access %}<p>Stripe · {{ stripe_states[row.id] if stripe_mode else "Platform configuration pending" }}</p>{% endif %}
-{% for key,label in [('stock','Stock walkthrough'),('payments','Payment preview')] %}
+{% if g.payments_access %}<p>Appointment payments · {{ stripe_states[row.id] if stripe_mode else "Platform configuration pending" }}</p>{% endif %}
+{% for key,label in [('stock','Stock walkthrough'),('payments','Payment setup')] %}
 {% if key=='stock' or g.preview %}<p>{{ label }} · {{ g[key].count }}/5 steps reviewed
 {% if g[key].count==5 %} · Complete{% elif g[key].paused %} · Paused at step {{ g[key].step }}{% endif %}</p>{% endif %}
 {% endfor %}
+{% if row.stage=='Inventory enabled' %}
 <form method="post" action="/admin/advanced/payments">{{ hidden() }}
 <input type="hidden" name="id" value="{{ row.id }}"><input type="hidden" name="revision" value="{{ row.revision }}">
 <label><input type="checkbox" required name="confirm" value="yes"> Confirm agreed access. Fees start off. Subscription billing stays manual.</label>
@@ -26,7 +44,8 @@
 <p>Owner preview only. No checkout, charges or emails. Hiding it keeps the draft.</p>
 <button name="preview" value="{{ 'no' if g.preview else 'yes' }}">{{ 'Hide' if g.preview else 'Show' }} payment preview</button></form>{% endif %}
 {% endif %}
-<p>{{ row.contact }} · {{ row.email }}{% if row.name!=row.account %}<br>Enquiring as {{ row.name }}{% endif %}<br>{{ row.plan }} · Ref {{ row.shop_id }}</p>
+{% endif %}
+<details><summary>Account reference</summary><p>{{ row.plan }} · Ref {{ row.shop_id }}</p></details>
 {% if row.renewal %}
 <p><b>{{ (row.base+row.extra)|pounds }} monthly</b> from {{ row.renewal|pretty_day }} · {{ row.base|pounds }} normal + {{ row.extra|pounds }} extra. Invoice manually.</p>
 <form method="post" action="/admin/inventory-access">{{ hidden() }}

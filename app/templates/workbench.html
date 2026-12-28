@@ -1,8 +1,22 @@
 {% if trial_info and not trial_prompt and user.role=='owner' and setup_progress and not setup_progress.complete %}
 <div class="trial-access">
- <a href="{{ shop_root }}/trial">{{ 'Your account' if trial_info.arranged or trial_info.state=='active' else 'Continuation requested' if trial_info.requested else 'Trial paused · Ask to continue' if trial_info.expired else trial_info.days|string+' trial days left · Continue for £20/month' }}</a>
+ <a href="{{ shop_root }}/trial">{{ 'Your account' if trial_info.arranged or trial_info.state=='active' else 'Continuation requested' if trial_info.requested else 'Trial paused · Ask to continue' if trial_info.expired else trial_info.days|string+' trial days left · Review plans' }}</a>
  {% if not trial_info.expired %}<a href="/book/{{ shop.slug }}" target="_blank" rel="noopener">See your booking page ↗</a>{% endif %}
 </div>
+{% endif %}
+{% if user.role=='owner' and guides and advanced.source in ('Advanced trial','Stripe Advanced') %}
+<details class="panel iv-start"{% if not guides.stock.count and not guides.payments.count %} open{% endif %}>
+  <summary><strong>Get started with Advanced</strong></summary>
+  {% if advanced.source=='Advanced trial' %}<p>Free until {{ trial_info.end }}. <a href="{{ shop_root }}/trial">Review plans</a></p>{% endif %}
+  <nav aria-label="Advanced shortcuts">
+    <a href="{{ shop_root }}/guide/stock">Stock walkthrough · {{ guides.stock.count }}/5</a>
+    <a href="{{ shop_root }}/inventory?new=1">Add a stock item</a>
+    <a href="{{ shop_root }}/orders?directory=1">Add a supplier</a>
+    <a href="{{ shop_root }}/orders">Customer orders</a>
+    <a href="{{ shop_root }}/guide/payments">Payment setup · {{ guides.payments.count }}/5</a>
+  </nav>
+  {% if not guides.charging %}<p>Appointments are free. You can record deposits and instalments without connecting Stripe.</p>{% endif %}
+</details>
 {% endif %}
 <div class="workbench">
   <a href="{{ shop_root }}?tab=brides&amp;new_bride=1" data-open-dialog="bride-editor">{{ icon('users') }} Add bride</a>

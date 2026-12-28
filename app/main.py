@@ -82,7 +82,7 @@ def render(request,template,**context):
    context['designer_names']=settings(c,'collection-designers:'+shop['id'],[])
    if u and u['role'] in ('owner','admin'):
     from .collection_import import job_status
-    context['collection_job']=job_status(c,shop['id'])
+    if 'collection_job' not in context:context['collection_job']=job_status(c,shop['id'])
    if u and u['role'] in ('owner','admin'):
     from .trials import status as trial_status
     context['trial_info']=trial_status(c,shop['id'])

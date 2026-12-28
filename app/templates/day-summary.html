@@ -18,14 +18,14 @@
 {% if request.query_params.get('result') in ['finish','pause','later'] and (request.query_params.get('guide')=='stock' or guides.preview) %}
 <p class="panel" role="status">{{ 'Setup reviewed.' if request.query_params.get('result')=='finish' else 'Continue later from the menu.' }}{% if request.query_params.get('guide')=='payments' %} Payment preferences are a preview only.{% endif %}</p>
 {% endif %}
-{% set stock_tip = guides.stock.count<5 and not guides.stock.paused %}
+{% set stock_tip = guides.stock.count<5 and not guides.stock.paused and advanced.renewal %}
 {% set payment_tip = guides.preview and not guides.payments_access and guides.payments.count<5 and not guides.payments.paused %}
 {% set fold_guides = clear_diary and (guides.payments_access or stock_tip or payment_tip) %}
 {% if fold_guides %}<details class="extra-tools"><summary>{{ 'Stock and payments' if guides.payments_access or payment_tip else 'Stock setup' }}</summary>{% endif %}
 {% if guides.payments_access %}<section class="panel"><h2>Payments</h2><p>{{ 'Booking fees on' if guides.charging else 'Appointments are free' }}</p><a class="button" href="{{ shop_root }}/payments">Payments and settings</a></section>{% endif %}
 {% for key,title,copy in [('stock','Set up your stock','Start with one dress, print a label and try your camera.'),('payments','Plan your payment preferences','Preview only. No payments or reminders will be sent.')] %}
 {% set g=guides[key] %}
-{% if (key=='stock' or (guides.preview and not guides.payments_access)) and g.count<5 and not g.paused %}
+{% if (key=='stock' and stock_tip) or (key=='payments' and payment_tip) %}
 <section class="panel setup-reminder"><div><span class="eyebrow">Advanced · {{ g.count }} of 5 steps complete</span>
 <h2>{{ title }}</h2><p>{{ copy }}</p></div>
 <a class="button" href="{{ shop_root }}/guide/{{ key }}">{{ 'Continue' if g.count else 'Get started' }} →</a></section>
@@ -47,7 +47,7 @@
   </video>
   <p><a href="/static/everyday/guide.mp4" target="_blank" rel="noopener">Open video in a new tab</a></p>
   <p><a href="https://youtu.be/btltB9QFMHw" target="_blank" rel="noopener noreferrer">Watch the everyday guide on YouTube ↗</a></p>
-  <p><strong>Advanced · optional paid upgrade</strong><br>Stock, dress orders and payments<br><a href="https://youtu.be/j_hTULpMsgA" target="_blank" rel="noopener noreferrer">Watch Advanced on YouTube ↗</a> · 2 min 24 sec</p>
+  <p><strong>Advanced{% if not guides %} · optional paid upgrade{% endif %}</strong><br>Stock, dress orders and payments<br><a href="https://youtu.be/j_hTULpMsgA" target="_blank" rel="noopener noreferrer">Watch Advanced on YouTube ↗</a> · 2 min 24 sec</p>
 </details>
 <script src="/static/everyday/player.js" defer></script>
 </div>

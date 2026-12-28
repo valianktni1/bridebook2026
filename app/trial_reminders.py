@@ -15,6 +15,8 @@ CREATE TABLE IF NOT EXISTS boutique_checkout(
  shop TEXT PRIMARY KEY, deadline INTEGER, ref TEXT UNIQUE, price TEXT, live INTEGER,
  session TEXT UNIQUE, subscription TEXT UNIQUE, phase TEXT, created INTEGER,
  next_check INTEGER, paid_until INTEGER DEFAULT 0);
+CREATE TABLE IF NOT EXISTS advanced_checkouts(
+ ref TEXT PRIMARY KEY REFERENCES boutique_checkout(ref) ON DELETE CASCADE, price TEXT NOT NULL);
 """
 
 def heading(deadline, stamp):
@@ -47,7 +49,8 @@ def email(c,row,stamp):
     action = ("Set up monthly payments securely with Stripe. Your first payment is due when your trial ends."
               if config() else "You can ask me to arrange continued access.")
     body = (f"Hi {row['name']},\n\nI hope you’re enjoying Ivory Bridal. Your free trial ends on {deadline}.\n\n"
-            "If you’d like to keep taking bookings and using your diary, you can continue for £20 a month. "
+            "If you’d like to keep taking bookings and using your diary, Standard is £20 a month. "
+            "Advanced includes Standard, stock, orders and payment tools for £40 a month in total. "
             f"{action} Sign in as the boutique owner to review your plan here.\n\n"
             f"{url}\n\nThere’s no charge unless you choose to subscribe. If you do nothing, new online bookings "
             "and editing will pause when the trial ends. Your existing appointments stay in place and you can "

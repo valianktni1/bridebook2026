@@ -22,6 +22,7 @@
 <a href="{{ shop_root }}/onboarding?step=visits">← Appointment setup</a>
 <h1>Payments</h1>
 <section class="panel"><h2>Stripe connection</h2>
+<p>This is for brides paying appointment fees to your boutique. You can record deposits, instalments and payments you collect yourself without connecting Stripe.</p>
 {% if connected %}<p>Your boutique is connected to Stripe.</p>
 {% elif stripe_mode %}<p>Complete your boutique’s details with Stripe to receive appointment payments.</p>
 <form action="{{ url }}/stripe" method="post">{{ hidden() }}<button>{{ 'Continue Stripe setup' if stripe_started else 'Connect Stripe' }}</button></form>

@@ -1,5 +1,6 @@
 """Boutique payments, separate from the platform's own subscription invoices."""
 from datetime import date, timedelta
+from .advanced_access import entitled
 from fastapi import APIRouter, HTTPException, Request
 from .store import connect,transaction,settings,put,queue,now,uid,audit
 from .inventory import owner
@@ -10,7 +11,7 @@ router=APIRouter()
 
 
 def access(c,sid):
-    row=c.execute("SELECT id,revision FROM advanced_requests WHERE shop_id=? AND stage='Inventory enabled'",(sid,)).fetchone()
+    row=entitled(c,sid)
     if row:
         key='advanced-guide:'+row['id']
         g=settings(c,key,{})

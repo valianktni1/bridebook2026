@@ -18,7 +18,7 @@
 {% endif %}
 <link rel="stylesheet" href="/static/atelier.css?v={{ version }}">
 <script defer src="/static/atelier.js?v={{ version }}"></script>
-{% if trial_info and user.role=='owner' %}<link rel="stylesheet" href="/static/trial-review.css?v=1">{% endif %}
+{% if trial_info and user.role=='owner' %}<link rel="stylesheet" href="/static/trial-review.css?v=2">{% endif %}
 {% set platform_admin=user and user.role=='admin' and not shop_workspace and not public_layout %}
 {% if platform_admin %}<link rel="stylesheet" href="/static/platform.css?v=1"><script defer src="/static/platform.js?v=1"></script>{% endif %}
 {% if (mode is defined or tab=='accounts' or request.url.path.endswith('/account')) %}

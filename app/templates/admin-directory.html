@@ -14,7 +14,7 @@
 </section>
 <div class="iv-caption">
   <span><span class="iv-dot{% if dashboard.stripe!='Live' %} idle{% endif %}"></span>Stripe · {{ {'Live':'Live mode','Test':'Test mode','Off':'Not configured'}[dashboard.stripe] }}{% if dashboard.tax=='off' %} · Automatic tax off{% endif %}</span>
-  <span>Monthly value counts current £20 Stripe payments only.</span>
+  <span>Monthly value counts confirmed Standard and Advanced Stripe subscriptions only.</span>
 </div>
 {% endif %}
 {% if is_bin %}<p>Shops in the bin are off the dashboard. Sign-in and booking are disabled. You can restore them at any time.</p>{% endif %}

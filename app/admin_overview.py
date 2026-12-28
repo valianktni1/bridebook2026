@@ -51,8 +51,9 @@ def describe(shop, t, bill, usage, stamp):
             date, caption = end, 'Trial end'
     elif phase == 'paid':
         date, caption = until, 'Paid to'
-        if bill and bill['live'] and url and t['monthly'] == 2000:
-            label, tone, hint, rank = 'Stripe paid', 'paid', '£20 monthly', 6
+        if bill and bill['live'] and url and (t['monthly'] == 2000 and t.get('selected_plan')!='advanced' or
+                t['monthly']==4000 and t.get('selected_plan')=='advanced'):
+            label, tone, hint, rank = 'Stripe paid', 'paid', '£40 monthly · Advanced' if t['monthly']==4000 else '£20 monthly', 6
             flags.add('paid')
             if until <= stamp + 7*DAY:
                 flags.add('renewing')
@@ -120,6 +121,6 @@ def overview(c, shops, trials, adoption, tab, query, config):
     if selected not in FILTERS or tab=='bin':
         selected = 'all'
     return dict(rows=rows, counts=counts, filters=FILTERS, selected=selected,
-                monthly=counts['paid'] * 20, date=datetime.fromtimestamp(stamp,TZ).strftime('%A %-d %B %Y'),
+                monthly=sum(r['trial']['monthly']//100 for r in rows if 'paid' in r['flags']), date=datetime.fromtimestamp(stamp,TZ).strftime('%A %-d %B %Y'),
                 stripe='Live' if config and config['live'] else 'Test' if config else 'Off',
                 tax=config['tax'] if config else '')

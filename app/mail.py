@@ -60,6 +60,11 @@ def tick():
   if not conf.get('enabled'):return
   row=c.execute("SELECT * FROM outbox WHERE status='queued' AND next_attempt<=? ORDER BY created LIMIT 1",(now(),)).fetchone()
   if not row:return
+  if row['category']=='dress-reminder':
+   from .payments import policy
+   if not policy(c,row['shop_id']).get('reminders'):
+    c.execute("UPDATE outbox SET status='cancelled' WHERE id=?",(row['id'],))
+    return
   # A retry or an old queue may contain a superseded password email.
   # Keep booking messages, even when they also contain an invitation.
   if row['category']=='account' and '/activate?token=' in row['body']:

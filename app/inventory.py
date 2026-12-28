@@ -1,6 +1,7 @@
 """Owner stock register. Quantities are independent of catalogue visibility."""
 import re
 from urllib.parse import urlencode
+from .advanced_access import entitled
 from fastapi import APIRouter, HTTPException, Request
 from .advanced import pence
 from .store import connect, transaction, uid, now, audit
@@ -15,8 +16,7 @@ def owner(request,c):
     user = request.state.user
     if not shop or not user or user['role']!='owner' or user['shop_id']!=shop['id']:
         raise HTTPException(403)
-    if not c.execute("""SELECT 1 FROM advanced_requests WHERE shop_id=?
-                        AND stage='Inventory enabled'""",(shop['id'],)).fetchone():
+    if not entitled(c,shop['id']):
         raise HTTPException(403,'Inventory is not enabled for this boutique.')
     return shop
 

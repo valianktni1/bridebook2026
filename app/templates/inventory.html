@@ -17,7 +17,9 @@
 <div><small>{{ i.designer }} · {{ i.code }}</small><h3>{{ i.name }}</h3>{{ [i.kind,i.size,i.colour,i.location]|select|join(' · ') }}</div>
 <div><strong>{{ i.qty }} units</strong>{% if i.archived %}<small>Archived</small>{% elif i.qty<=i.threshold %}<small class="stock-low">{{ 'Low stock' if i.qty else 'Out of stock' }}</small>{% endif %}</div></a>
 {% else %}<article class="panel"><h2>{{ 'No matches' if term else 'No items here yet' }}</h2><p>{{ 'Try another search or check the archived list.' if term else 'Add a sample from your dress collection or enter a separate item.' }}</p></article>{% endfor %}
-<p>Agreed monthly total from {{ advanced.renewal|pretty_day }} · {{ advanced.base|pounds }} + {{ advanced.extra|pounds }} = <b>{{ (advanced.base+advanced.extra)|pounds }}</b>. Invoiced manually.</p>
+{% if advanced.renewal %}<p>Agreed monthly total from {{ advanced.renewal|pretty_day }} · {{ advanced.base|pounds }} + {{ advanced.extra|pounds }} = <b>{{ (advanced.base+advanced.extra)|pounds }}</b>. Invoiced manually.</p>
+{% elif advanced.source=='Advanced trial' %}<p>Advanced is free until {{ trial_info.end }}. <a href="{{ shop_root }}/trial">Review plans</a></p>
+{% else %}<p>Advanced · £40 a month including Standard</p>{% endif %}
 {% else %}
 {% if item %}
 <article class="panel">

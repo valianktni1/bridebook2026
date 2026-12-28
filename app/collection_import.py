@@ -324,8 +324,15 @@ async def status_page(request:Request):
 
 async def page(request:Request):
  shop=scope(request)
- with connect() as c:result=preview(c,shop['id']);site=settings(c,'collection-site:'+shop['id'],'');designers=settings(c,'collection-designers:'+shop['id'],[])
- return core.render(request,'collection-import.html',shop=shop,tab='setup' if request.query_params.get('setup')=='1' else 'dresses',import_preview=result,import_website=site,import_designers=designers,collection_auto_preview=True,import_setup=request.query_params.get('setup')=='1',notice=request.query_params.get('notice',''))
+ # Read one consistent snapshot. Otherwise a fast worker can finish between
+ # fetching the preview and rendering the job status, leaving no form or poll.
+ with connect() as c:
+  c.execute('BEGIN')
+  result=preview(c,shop['id'])
+  status=job_status(c,shop['id'])
+  site=settings(c,'collection-site:'+shop['id'],'')
+  designers=settings(c,'collection-designers:'+shop['id'],[])
+ return core.render(request,'collection-import.html',shop=shop,tab='setup' if request.query_params.get('setup')=='1' else 'dresses',import_preview=result,collection_job=status,import_website=site,import_designers=designers,collection_auto_preview=True,import_setup=request.query_params.get('setup')=='1',notice=request.query_params.get('notice',''))
 
 async def start(request:Request):
  shop=scope(request);d=await core.form(request);url=website(d.get('website'))

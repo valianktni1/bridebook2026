@@ -1,4 +1,5 @@
 """Optional owner guidance. Payment preferences are drafts, never operational rules."""
+from .advanced_access import entitled
 from fastapi import APIRouter, HTTPException, Request
 from .store import audit, connect, put, settings, transaction
 from .advanced import pence
@@ -58,7 +59,7 @@ def load(c, request, module):
     from .inventory import owner
     shop=owner(request,c)
     sid=shop['id']
-    ident=c.execute("SELECT id FROM advanced_requests WHERE shop_id=? AND stage='Inventory enabled'",(sid,)).fetchone()[0]
+    ident=entitled(c,sid)['id']
     guide=state(c,ident)
     if module!='stock' and not (module=='payments' and guide.get('preview')):
         raise HTTPException(403)

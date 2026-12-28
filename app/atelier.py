@@ -4,6 +4,7 @@ from datetime import date, datetime, timedelta
 import json
 from pathlib import Path
 
+from .advanced_access import entitled
 from fastapi import APIRouter, HTTPException, Request
 from . import main as core
 from .booking import today, email, text, guest_limit, clock, minute
@@ -88,7 +89,7 @@ def studio_data(c, shop, role, tab, selected, team, visits, appointments, brides
         counts=Counter(f['id'] for f in favourites)
         for gown in dresses:
             gown.update(silhouette=silhouettes.get(gown['id'],''),loved=counts[gown['id']])
-        if role=='owner' and c.execute("SELECT 1 FROM advanced_requests WHERE shop_id=? AND stage='Inventory enabled'",(sid,)).fetchone():
+        if role=='owner' and entitled(c,sid):
             data['stock_flags']={r['dress_id']:r['low'] for r in c.execute(
                 'SELECT dress_id,MAX(qty<=threshold) AS low FROM inventory_items WHERE shop_id=? AND archived=0 GROUP BY dress_id',(sid,))}
             data['order_counts']=dict(c.execute("SELECT dress_id,count(*) FROM bridal_orders WHERE shop_id=? AND stage IN ('Ordered','Awaiting arrival') GROUP BY dress_id",(sid,)))

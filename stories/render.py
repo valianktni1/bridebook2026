@@ -74,6 +74,20 @@ with tempfile.TemporaryDirectory(prefix='ivory-stories-') as folder:
         render('trial-review',path+'/trial')
         os.environ.pop('IVORY_BOUTIQUE_KEY')
         render('trial-help',path+'/trial')
+        from app import advanced_access
+        assert send(c,path+'/advanced',dict(name=shop['name'],email=shop['email'],interest='yes'),path+'?tab=overview').status_code==303
+        with TestClient(main.app,base_url='https://testserver') as platform:
+            assert login(platform,store.ADMIN).status_code==303
+            owner_client,c=c,platform
+            render('advanced-grant','/admin/advanced')
+            c=owner_client
+        advanced_access.grant_requested(shop['slug'],shop['email'])
+        with store.transaction() as db:
+            db.execute('UPDATE boutique_trials SET expires=? WHERE shop_id=?',(store.now()+25*86400,shop['id']))
+        render('advanced-start',path+'?tab=overview')
+        render('advanced-setup',path+'/onboarding')
+        render('advanced-inventory',path+'/inventory')
+        render('advanced-payments',path+'/guide/payments')
 
         # Fictional local records for the platform dashboard. No keys, customers or network calls.
         c.cookies.clear()
@@ -104,6 +118,7 @@ with tempfile.TemporaryDirectory(prefix='ivory-stories-') as folder:
                 if slug=='sample':
                     db.execute("INSERT INTO admin_bin VALUES(?,1,?,?)",(sid,now,'story'))
                     db.execute("UPDATE shops SET active=0 WHERE id=?",(sid,))
+        render('advanced-active','/admin/advanced')
         render('admin-overview','/admin')
         render('admin-trials','/admin?tab=trials')
         render('admin-bin','/admin?tab=bin')

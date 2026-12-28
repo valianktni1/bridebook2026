@@ -52,3 +52,39 @@ docker exec bridebook2026-app python -m app.trial_credit example-boutique owner@
 The first successful owner sign-in since that time starts the 30 days. If there is no such sign-in yet, the app waits for one. A reset, signup, staff login or administrator visit does not start it. The original signup date stays in the history. The new expiry controls the reminders. Check **Shops & websites** for the restart status, and **People & access** for **Sign-in help**.
 
 The command can be repeated safely. It requires an active, matching trial owner and avoids existing billing arrangements. If the trial changes while waiting, the app flags it for review. No Stripe action or password email is triggered by this command.
+
+### Free Advanced access
+
+Open **Admin → Advanced enquiries**. Check the shop and contact, then choose
+**Enable free Advanced trial**. For a boutique without an enquiry, prepare
+a record first, leaving the manual price fields empty. The button requires
+an active, unexpired free trial without a checkout or agreed price. The
+expiry follows the boutique trial, including extensions. Granting access
+does not start billing, send mail, or publish appointment fees. Use
+**Manage free access** to stop it early. Resolve outstanding obligations first.
+
+For a requested trial the same action is available inside the running container.
+Supply the shop slug and the email shared by the original trial, current owner
+and enquiry. It can be repeated without extending the trial. No customer
+identifiers belong in the repository.
+
+    python -m app.advanced_access SHOP_SLUG OWNER_EMAIL --check-prices
+
+The optional price check only reads Stripe. If it fails the free grant remains
+in place. The existing key must be able to read Prices. Advanced uses the active
+monthly GBP 4000-pence price with lookup key
+"ivory_bridal_advanced_monthly_gbp_40" on the same product as the existing
+GBP 2000-pence Standard price. No extra environment variable is needed.
+
+In the final three days or after expiry the owner chooses one plan. Advanced
+includes Standard. A verified Stripe payment activates the selected plan.
+An open session must be expired before selecting another plan. A completed
+subscription blocks new checkout. Manual deals remain separate. For an
+already paying subscriber, review the existing subscription with the owner
+before changing terms. Self-service checkout is for conversion from trial.
+
+Inventory and payment tools are owner-only. Fees and reminders require the
+owner to review and apply settings. Online appointment fees require the
+boutique's own Stripe connection. When access ends, records are retained,
+Advanced tools close and dress reminders stop. Review any open orders or
+balances with the boutique before it switches to Standard.

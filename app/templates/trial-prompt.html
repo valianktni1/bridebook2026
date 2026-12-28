@@ -8,7 +8,7 @@
     <span>{{ shop.name }}</span>
   </div>
   <h2 id="iv-renew-title">{{ trial_info.heading }}</h2>
-  <p id="iv-renew-info">Keep your diary open for new bookings after <strong>{{ trial_info.end }}</strong> for £20 a month.</p>
+  <p id="iv-renew-info">Keep your diary open for new bookings after <strong>{{ trial_info.end }}</strong> with Standard at £20 a month or Advanced at £40 a month including Standard.</p>
   <p>{% if trial_info.can_pay %}Set up your card now. Your first payment is due when the free trial ends.{% else %}You can ask Mark to arrange this for you. Nothing is charged today.{% endif %}</p>
   <a class="button" href="{{ shop_root }}/trial">{{ 'Review and set up payments' if trial_info.can_pay else 'Review my plan' }}</a>
   <button type="button" class="outline" data-trial-close>Maybe later</button>

@@ -30,6 +30,13 @@
       {{ hidden(shop) }}<button class="outline" name="action" value="later">{{ 'Back to your day' if setup_progress.complete else 'Finish later' }}</button>
     </form>
   </header>
+  {% if user.role=='owner' and guides and advanced.source=='Advanced trial' %}
+  <aside class="iv-renew-strip iv-setup-trial">
+    <span>Advanced is free until {{ trial_info.end }}</span>
+    <a href="{{ shop_root }}/guide/stock">Explore stock</a>
+    <a href="{{ shop_root }}/guide/payments">Set up payments</a>
+  </aside>
+  {% endif %}
   <nav class="qs-steps" aria-label="Boutique setup">
     {% for key,title,_ in stages %}
     {% set reachable=loop.index0<=setup_progress.count %}

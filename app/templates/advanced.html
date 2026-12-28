@@ -10,8 +10,9 @@
 {% if advanced.renewal %}<p>Agreed monthly price from {{ advanced.renewal|pretty_day }}<br>{{ advanced.base|pounds }} + {{ advanced.extra|pounds }} for Advanced = <strong>{{ (advanced.base+advanced.extra)|pounds }}</strong></p>{% endif %}
 <p>Contact <a href="mailto:sales@ivorydigital.uk">sales@ivorydigital.uk</a> if you’d like to discuss your enquiry.</p>
 {% else %}
-<p>Advanced is an optional upgrade for an extra monthly fee. Ask Mark for a price tailored to your boutique.</p>
+<p>Advanced is £40 a month in total, including Standard. Ask Mark about trying it free during your trial.</p>
 {% endif %}
+{% if trial_info and not trial_info.custom and trial_info.state=='trial' %}<p><a href="{{ shop_root }}/trial">Compare Standard and Advanced</a></p>{% endif %}
 <h3>Available now</h3>
 <p>Inventory for boutique owners. Track samples, sizes, colours, costs and stock levels. Print labels, search with a camera or keyboard scanner and see a history of every stock change.</p>
 <p>Manage customer orders, supplier contacts, purchase orders, fitting dates and recorded balances.</p><p>Optional payment tools let you keep bookings free or set fees, record dress deposits, plan instalments and send email reminders. Online fees require a separate Stripe connection.</p><h3>Planned additions</h3>
