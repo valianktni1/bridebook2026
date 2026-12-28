@@ -189,3 +189,64 @@ def test_first_screen_before_menu_and_manual_install(pilot):
     url='/shop/'+trial['slug']+'/onboarding'
     page=c.get(url).text
     assert page.index('data-install')<page.index('class="sidebar"')
+
+
+def test_install_without_push_on_signup_and_active_team(service):
+    c,_=service
+    shop=activate(c)
+    root='/shop/'+shop['slug']
+    page=c.get(root+'/onboarding').text
+    assert 'id="signup-welcome"' in page and 'data-install' in page
+    assert 'ivory-install.js' in page and 'data-alerts="0"' in page
+    assert 'id="ib-opt-in"' not in page and 'href="'+root+'/notifications"' not in page
+    assert c.get(root+'/notifications').status_code==403
+    assert 'id="ib-install"' in c.get(root+'?tab=settings').text
+    assert 'data-install' not in c.get('/admin/shops/'+shop['slug']).text
+    assert 'ivory-install.js' not in c.get('/book/'+shop['slug']).text
+    assert 'ivory-install.js' not in c.get('/signup').text
+    assert 'ivory-install.js' not in c.get('/admin').text
+    assert 'ivory-install.js' not in c.get('/shop/rose').text
+    m=c.get(root+'/app.webmanifest').json()
+    assert m['id']==m['scope']==m['start_url']==root and m['display']=='standalone'
+    assert shop['name'] in m['name'] and shop['email'] not in json.dumps(m)
+    assert c.get(root+'/worker.js').headers['service-worker-allowed']==root
+    with store.transaction() as db:
+        for table in ('pwa_gate','pwa_devices','pwa_preferences','trial_installs'):
+            assert not db.execute('SELECT 1 FROM '+table).fetchone()
+        db.execute('UPDATE boutique_trials SET expires=0')
+    for suffix in ('/app.webmanifest','/worker.js'):
+        assert c.get(root+suffix).status_code==404
+    assert 'data-install' not in c.get(root+'/onboarding').text
+
+
+def test_install_control_is_scoped_and_independent_of_existing_alerts(pilot):
+    c,user=pilot
+    assert send(c,CENTRE,dict(action='enable',subscription=subscription(),installed='1')).status_code==200
+    trial=activate(c)
+    target='/admin/installation'
+    page='/admin?tab=shops'
+    data=dict(shop_id=user['shop_id'],tab='shops',offer='hide')
+    assert c.post(target,data=data).status_code==403
+    assert send(c,target,{**data,'offer':'invalid'},page).status_code==400
+    assert send(c,target,{**data,'shop_id':'unknown'},page).status_code==404
+    result=send(c,target,data,page)
+    assert result.status_code==303 and '#boutique-marks-boutique' in result.headers['location']
+    body=c.get(result.headers['location']).text
+    assert body.count('Show install button')==1 and 'Hide install button' in body
+    for url in (ROOT,ROOT+'/onboarding',ROOT+'?tab=settings',CENTRE):
+        body=c.get(url).text
+        assert 'ivory-install.js' not in body and 'data-install' not in body
+        assert 'ivory-app.js' in body
+    assert c.get(ROOT+'/app.webmanifest').status_code==404
+    assert c.get(ROOT+'/worker.js').status_code==200
+    assert 'data-install' in c.get('/shop/'+trial['slug']+'/onboarding').text
+    assert send(c,target,{**data,'offer':'show'},page).status_code==303
+    assert 'data-install' in c.get(ROOT).text and c.get(ROOT+'/app.webmanifest').status_code==200
+    with store.connect() as db:
+        assert db.execute('SELECT COUNT(*) FROM trial_installs').fetchone()[0]==1
+        assert db.execute('SELECT COUNT(*) FROM pwa_devices').fetchone()[0]==1
+    # No platform cookie. A shop's session cannot change its own rollout.
+    c.cookies.delete('bb_session')
+    denied=send(c,target,data,ROOT)
+    assert denied.status_code==303 and denied.headers['location']=='/admin'
+    assert 'data-install' in c.get(ROOT).text

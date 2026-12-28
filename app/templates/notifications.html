@@ -3,7 +3,7 @@
 <div class="ib-page">
   <span class="eyebrow">{{ shop.name }} · {{ user.name }}</span>
   <h1>App &amp; notifications</h1>
-  {% include 'install.html' %}
+  {% if can_install %}{% include 'install.html' %}{% endif %}
   <section class="ib-card" id="ib-device" data-key="{{ public_key }}" data-linked="{{ 1 if connected else 0 }}" data-token="{{ csrf }}">
     <h2>This device</h2>
     <p id="ib-status" role="status">Checking notification support…</p>

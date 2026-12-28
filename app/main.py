@@ -73,9 +73,11 @@ def render(request,template,**context):
  if shop:
   with connect() as c:
    context.update(brand_context(c,shop))
-   if u and u['role'] in ('owner','staff') and getattr(request.state,'shop_portal',False) and u['shop_id']==shop['id'] and alerts.enabled(c,shop['id']):
-    linked=c.execute('SELECT EXISTS(SELECT 1 FROM trial_installs i WHERE i.endpoint=d.endpoint) FROM pwa_devices d WHERE session=? AND person=?',(request.state.session['token'],u['id'])).fetchone()
-    context.update(pwa=True,pwa_installed=bool(linked and linked[0]),pwa_linked=bool(linked),pwa_count=alerts.unread(c,u['id']),pwa_member=digest('install:'+u['id'])[:20])
+   if u and u['role'] in ('owner','staff') and getattr(request.state,'shop_portal',False) and u['shop_id']==shop['id']:
+    context.update(can_install=installable(c,shop),pwa_member=digest('install:'+u['id'])[:20])
+    if alerts.enabled(c,shop['id']):
+     linked=c.execute('SELECT EXISTS(SELECT 1 FROM trial_installs i WHERE i.endpoint=d.endpoint) FROM pwa_devices d WHERE session=? AND person=?',(request.state.session['token'],u['id'])).fetchone()
+     context.update(pwa=True,pwa_installed=bool(linked and linked[0]),pwa_linked=bool(linked),pwa_count=alerts.unread(c,u['id']))
    context['import_website']=settings(c,'collection-site:'+shop['id'],'')
    context['designer_names']=settings(c,'collection-designers:'+shop['id'],[])
    if u and u['role'] in ('owner','admin'):
@@ -325,6 +327,7 @@ def admin_page(request:Request):
   stats={'shops':sum(s['active'] for s in shops),'brides':c.execute("SELECT count(*) FROM users WHERE role='bride' AND shop_id NOT IN (SELECT shop FROM admin_bin)").fetchone()[0],'awaiting':c.execute("SELECT count(*) FROM appointments WHERE status='requested' AND shop_id NOT IN (SELECT shop FROM admin_bin)").fetchone()[0],'unpaid':c.execute("SELECT coalesce(sum(amount),0) FROM invoices WHERE status='issued'").fetchone()[0],'mail':c.execute("SELECT count(*) FROM outbox WHERE status IN ('queued','failed','sending')").fetchone()[0]}
   from .trials import status as trial_status
   from .boutique_billing import config as checkout_config
+  hidden_installs={r[0].removeprefix('hide-install:') for r in c.execute("SELECT key FROM settings WHERE key GLOB 'hide-install:*' AND value='true'")}
   rollout={r[0] for r in c.execute('SELECT scope FROM pwa_gate')}
   receipts={r['shop']:r['result'] for r in c.execute('''SELECT r.shop,CASE r.channel WHEN 'email' THEN 'Email '||o.status WHEN 'waiting' THEN 'Push pending' WHEN 'push' THEN 'Push accepted' WHEN 'read' THEN 'Opened' END AS result FROM trial_reminders r LEFT JOIN outbox o ON r.mail=o.id JOIN boutique_trials t ON t.shop_id=r.shop AND t.expires=r.deadline''')}
   trials=[{**dict(row),'push_enabled':'all' in rollout or row['shop_id'] in rollout,'reminder':receipts.get(row['shop_id']),**trial_status(c,row['shop_id'])} for row in c.execute('SELECT t.shop_id,s.name,s.slug FROM boutique_trials t JOIN shops s ON s.id=t.shop_id ORDER BY t.started DESC')]
@@ -335,7 +338,7 @@ def admin_page(request:Request):
   usage=adoption(c,shops) if directory else {}
   dashboard=overview(c,shops,trials,usage,tab,request.query_params,checkout_config()) if directory else None
   db_size=(DATA/'bridebook.sqlite3').stat().st_size
- return render(request,'admin.html',dashboard=dashboard,bin_count=len(removed),boutique_checkout_enabled=bool(checkout_config()),adoption=usage,trials=trials,tab=tab,shops=shops,users=users,appointments=apps,invoices=invoices,outbox=outbox,logs=logs,smtp=smtp,billing=billing,backup_config={**backups.DEFAULT,**settings_for_backup('backup_schedule')},backup_health=settings_for_backup('backup_health'),stats=stats,db_size=db_size,notice=request.query_params.get('notice',''))
+ return render(request,'admin.html',hidden_installs=hidden_installs,focus_shop=request.query_params.get('focus'),dashboard=dashboard,bin_count=len(removed),boutique_checkout_enabled=bool(checkout_config()),adoption=usage,trials=trials,tab=tab,shops=shops,users=users,appointments=apps,invoices=invoices,outbox=outbox,logs=logs,smtp=smtp,billing=billing,backup_config={**backups.DEFAULT,**settings_for_backup('backup_schedule')},backup_health=settings_for_backup('backup_health'),stats=stats,db_size=db_size,notice=request.query_params.get('notice',''))
 @app.post('/admin/shop')
 async def admin_shop(request:Request):
  d=await form(request);name=text(d.get('name'));slug=text(d.get('slug')).lower();address=email(d.get('email',''))
@@ -942,5 +945,6 @@ app.include_router(inventory_router)
 from .orders import router as orders_router
 app.include_router(orders_router)
 
-from .pwa import router as pwa_router
+from .pwa import router as pwa_router, installable, installation_setting
+app.add_api_route('/admin/installation',installation_setting,methods=['POST'])
 app.include_router(pwa_router)

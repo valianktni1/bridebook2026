@@ -2,15 +2,29 @@
 
 Self-hosted bridal appointments service for Ivory Digital. Current app version **2.0.0**.
 
-On the daily overview and initial setup the install invitation appears before the
-navigation. Close or choose Maybe later to pause it for 14 days for this member in
-this browser. Install manually from Boutique settings or App & notifications at
-any time. An ordinary update preserves the existing pilot or wider rollout.
+## Install Ivory Bridal
 
+A signed-in owner or member of staff at an active boutique can install the app
+even if app notifications are off. The welcome message comes first. **Continue
+setup** reveals an install bar above setup. It is also available on Your day.
+The three-day trial reminder takes priority over the bar. Dismiss the invitation
+to pause it for 14 days for this member in this browser. **Boutique settings**
+still offers installation. The app opens at the boutique’s usual sign-in address.
 
-## Installable boutique app and notifications
+**Install app** opens the browser's installer when available. Otherwise the app
+shows instructions for the device. Links opened inside social apps can be copied
+to a browser. The copy contains only the boutique sign-in address. Reopening
+offline displays a reconnect screen. No boutique records are cached.
 
-The feature is initially off. For the first release, run the update command below with
+In **Shops & websites**, open a boutique and choose **Hide install button** or
+**Show install button**. This affects the offer for that boutique on the next page
+load. It does not remove an installed shortcut, suspend access or change alerts.
+Expired and paused trials have no installation offer.
+
+## Optional app notifications
+
+Notifications have a separate rollout and require device consent. A normal
+update keeps the current rollout. For the first release, run the update command below with
 `IVORY_PWA_PILOT=1 bash scripts/update-truenas.sh`. The update tests the new image
 against a disposable database copy from the private backup, with networking disabled.
 Only the active Marks Boutique workspace is enabled after the health and recovery checks.

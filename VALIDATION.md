@@ -74,3 +74,13 @@ Current 1.6.0 server templates/scripts were also exercised in an isolated real C
 Three real public collection pages were retrieved and passed to the actual parser: Wife To Be's bridal collection yielded four designer names and no named dress entries; Bridal by Brittany Ann's collection yielded 119 readable dress cards with photos; Serenity Brides' bridal collection yielded 196 readable dress cards with photos and designer attributes. Those are parser observations, not inventory guarantees. Full copied website HTML stays out of Git. Outbound reading from the actual NAS and each boutique's website permissions/layout still affect results.
 
 The updater now requires `/health` version 1.6.0 and keeps its pre-update private backup and isolated recovery verification. No live NAS deployment, production migration, automatic payment collection or subscription charge was performed by this work.
+
+## Boutique installation
+
+Run `python tests/run_install_browser.py` with Python Playwright and Chromium
+installed. Set `CHROMIUM_PATH` to select a local binary. The script uses an isolated
+database and disables the email, backup and push workers. It checks signup,
+manifest validation, service worker scope, the offline response, per-device
+guidance, reminder dismissal and the admin switch. OS prompt responses and
+standalone display are simulated. Confirm the final system install and launch
+on a real phone before claiming hardware coverage.

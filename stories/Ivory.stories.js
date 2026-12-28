@@ -17,16 +17,23 @@ function story(page,width='100%',dialog='',dark=false){
       window.fetch=async()=>new Response(JSON.stringify({days:[],times:[]}),{status:503});
       addEventListener('DOMContentLoaded',()=>{
         if(${dark})document.body.classList.add('evening');
-        if('${dialog}')document.getElementById('${dialog}')?.showModal();
+        if('${dialog}'==='ib-help')document.getElementById('ib-install')?.click();
+        else if('${dialog}')document.getElementById('${dialog}')?.showModal();
       });
     </script>`;
-    frame.srcdoc=html.replace('</head>',scripts+boot+'</head>');
+    // Render just the installation UI. Never register a real worker in a story.
+    const install=html.includes('data-install') ? '<script defer src="/static/ivory-install.js" id="ivory-install" data-root="/shop/example" data-member="preview"></script>' : '';
+    frame.srcdoc=html.replace('</head>',scripts+install+boot+'</head>');
     return frame;
   }};
 }
 export const TrialOnPhone=story('trial','390px');
 export const SignupWelcome=story('signup-welcome','390px');
 export const SignupWelcomeEvening=story('signup-welcome','100%','',true);
+export const InstallOnPhone=story('install','390px');
+export const InstallGuide=story('install','390px','ib-help');
+export const InstallSettings=story('install-settings');
+export const InstallGuideEvening=story('install','100%','ib-help',true);
 export const Setup=story('setup');
 export const SetupPhone=story('setup','390px');
 export const HoursAndVisits=story('setup-hours');

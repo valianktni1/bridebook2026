@@ -8,6 +8,40 @@ from . import main, store, alerts, push
 
 router=APIRouter(prefix='/shop/{slug}')
 
+def installable(c, shop):
+    """The install offer is independent of the optional notification rollout."""
+    from .trials import blocked
+    sid=shop['id']
+    if not shop['active'] or store.settings(c,'hide-install:'+sid,False) or blocked(c,sid):
+        return False
+    # An invitation awaiting its first password is not a usable workspace yet.
+    return bool(c.execute("""SELECT 1 FROM users WHERE shop_id=? AND active=1
+        AND role IN ('owner','staff') AND password IS NOT NULL LIMIT 1""",(sid,)).fetchone())
+
+async def installation_setting(request:Request):
+    main.require_admin(request)
+    data=await main.form(request)
+    sid=data.get('shop_id','')
+    choice=data.get('offer')
+    if choice not in ('show','hide'):
+        raise ValueError('Choose whether to offer app installation.')
+    with store.transaction() as c:
+        shop=c.execute("""SELECT slug FROM shops WHERE id=?
+            AND NOT EXISTS (SELECT 1 FROM admin_bin WHERE shop=shops.id)""",(sid,)).fetchone()
+        if not shop:
+            raise HTTPException(404,'Boutique unavailable.')
+        if choice=='hide':
+            store.put(c,'hide-install:'+sid,True)
+            message='App installation hidden'
+        else:
+            c.execute('DELETE FROM settings WHERE key=?',('hide-install:'+sid,))
+            message='App installation available'
+        store.audit(c,main.current(request),message,sid)
+    tab=data.get('tab')
+    if tab not in ('overview','trials','shops'):
+        tab='shops'
+    return main.redirect('/admin?'+urlencode(dict(tab=tab,notice=message,focus=shop['slug']))+'#boutique-'+shop['slug'])
+
 def account(c,request):
     u=request.state.user
     if not (u and u['role'] in ('owner','staff') and request.state.shop_portal
@@ -22,7 +56,7 @@ def root(request):
 def manifest(request:Request):
     shop=request.state.portal_shop
     with store.connect() as c:
-        if not alerts.enabled(c,shop['id']):
+        if not installable(c,shop):
             raise HTTPException(404)
     path=root(request)
     return JSONResponse(dict(id=path,name=shop['name']+' · Ivory Bridal',short_name='Ivory Bridal',
@@ -35,7 +69,9 @@ def manifest(request:Request):
 @router.get('/worker.js')
 def worker(request:Request):
     with store.connect() as c:
-        if not alerts.enabled(c,request.state.portal_shop['id']):
+        shop=request.state.portal_shop
+        # Existing opt-in alerts still need the worker when the offer is hidden.
+        if not (installable(c,shop) or alerts.enabled(c,shop['id'])):
             raise HTTPException(404)
     return FileResponse(main.ROOT/'static'/'ivory-worker.js',media_type='text/javascript',
                         headers={'Service-Worker-Allowed':root(request)})

@@ -48,7 +48,7 @@
   <div class="iv-grid iv-columns" aria-hidden="true"><span>Boutique</span><span>{{ 'Records' if is_bin else 'Plan & payment' }}</span><span>{{ 'Removed' if is_bin else 'Key date · UK' }}</span><span>Setup</span><span></span></div>
   {% for row in dashboard.rows %}
     {% set s=row.shop %}{% set t=row.trial %}{% set info=row.usage %}
-    <details class="iv-row" data-flags="{{ row.flags|join(' ') }}" data-find="{{ s.name }} {{ s.slug }} {{ s.email }} {{ t.email if t }}" id="boutique-{{ s.slug }}"
+    <details class="iv-row" data-flags="{{ row.flags|join(' ') }}" data-find="{{ s.name }} {{ s.slug }} {{ s.email }} {{ t.email if t }}" id="boutique-{{ s.slug }}" {% if s.slug==focus_shop %}open{% endif %}
         {% if not is_bin and dashboard.selected not in row.flags %}hidden{% endif %}>
       <summary class="iv-grid">
         <span class="iv-name"><span class="iv-initial" aria-hidden="true">{{ s.name|initials }}</span>
@@ -80,6 +80,13 @@
         <div class="iv-pair">
           <section><h3>Shop details</h3><p>{{ s.email }} · {{ s.brides }} bride{{ 's' if s.brides!=1 }}<br>Shop code · {{ s.slug }}</p>
             {% with sid=s.id,trial=t %}{% include 'adoption.html' %}{% endwith %}
+            {% set offered = s.id not in hidden_installs %}
+            <form action="/admin/installation" method="post">
+              {{ hidden(s) }}<input type="hidden" name="tab" value="{{ tab }}">
+              <strong>Install app button · {{ 'On' if offered else 'Off' }}</strong>
+              <small>Shown to active teams. Existing installs and alerts stay as they are.</small>
+              <button class="outline" name="offer" value="{{ 'hide' if offered else 'show' }}">{{ 'Hide install button' if offered else 'Show install button' }}</button>
+            </form>
           </section>
           <section><h3>Payments & reminders</h3>
           {% if t %}
