@@ -42,6 +42,44 @@ def test_signup_abuse_invalid_password_and_no_email_wait(service):
  assert signup(c,'limited@example.com').status_code==400
  assert signup(c,'limited@example.com').status_code==429
 
+def test_signup_welcome_shows_once_without_authentication_or_extra_mail(service):
+ c,_=service
+ assert 'signup-welcome' not in c.get('/signup').text
+ result=signup(c,'hello@example.com')
+ assert result.status_code==303
+ link=result.headers['location']
+ assert link.endswith('/onboarding') and '?' not in link
+ assert 'hello@example.com' not in result.headers.get('set-cookie','')
+ first=c.get(link)
+ assert first.status_code==200 and 'id="signup-welcome"' in first.text
+ assert 'Thank you for joining Ivory Bridal!' in first.text and '<bdi>hello@example.com</bdi>' in first.text
+ assert '<strong>If it hasn’t arrived after a minute or so, please check your spam or junk folder.</strong>' in first.text
+ assert 'Continue setup' in first.text and 'data-profile' in first.text
+ assert 'ib_welcome' not in c.cookies
+ assert 'signup-welcome' not in c.get(link).text
+ assert 'signup-welcome' not in c.get('/admin/shops/willow/onboarding').text
+ c.cookies.clear()
+ assert login(c,'hello@example.com').status_code==303
+ assert 'signup-welcome' not in c.get(link).text
+ with store.connect() as db:
+  messages=db.execute("SELECT body FROM outbox WHERE recipient='hello@example.com'").fetchall()
+  assert len(messages)==1 and '/activate?' not in messages[0]['body']
+  assert link.removesuffix('/onboarding') in messages[0]['body']
+
+def test_signup_welcome_is_scoped_to_the_new_session(service):
+ c,_=service
+ result=signup(c,'one@example.com')
+ link=result.headers['location']
+ marker=c.cookies.get('ib_welcome')
+ assert marker and 'signup-welcome' not in c.get('/admin/shops/willow/onboarding').text
+ c.cookies.clear()
+ assert login(c,'one@example.com').status_code==303
+ c.cookies.set('ib_welcome',marker,path=link)
+ assert 'signup-welcome' not in c.get(link).text
+ duplicate=signup(c,'one@example.com')
+ assert duplicate.status_code==400 and 'signup-welcome' not in duplicate.text
+ assert 'ib_welcome' not in duplicate.headers.get('set-cookie','')
+
 def test_checkin_is_once_only_has_price_and_mark_reply_to_and_expires(service,monkeypatch):
  c,_=service;smtp_ready();s=activate(c)
  with store.transaction() as db:

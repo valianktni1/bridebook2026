@@ -64,6 +64,7 @@ with tempfile.TemporaryDirectory(prefix='ivory-stories-') as folder:
         c.cookies.clear()
         shop=activate(c,'studio@example.org')
         path='/shop/'+shop['slug']
+        render('signup-welcome',path+'/onboarding')
         with store.transaction() as db:
             db.execute('UPDATE boutique_trials SET expires=? WHERE shop_id=?',(store.now()+259200,shop['id']))
         os.environ.update(IVORY_BOUTIQUE_KEY='rk_test_fixture',IVORY_BOUTIQUE_PRICE='price_fixture',IVORY_BOUTIQUE_TAX='off')

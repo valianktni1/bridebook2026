@@ -76,6 +76,25 @@
 .qs-preview>div strong{font-weight:500}
 .qs .qs-preview h3{margin:0}
 .qs .form-alert:not([hidden]){padding:15px;margin:12px 0;border-left:3px solid currentColor}
+#signup-welcome{color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:20px;box-shadow:0 12px 56px #28112230;width:min(460px,calc(100% - 28px));max-height:calc(100dvh - 32px);padding:clamp(20px,5vw,36px);margin:auto;text-align:center;overflow:auto;overscroll-behavior:contain}
+#signup-welcome[open]{display:grid;justify-items:center;gap:16px}
+#signup-welcome[open]:not(:modal){position:static;margin-bottom:24px}
+#signup-welcome::backdrop{background:rgba(38,23,35,.6)}
+html:has(#signup-welcome:modal){overflow:hidden}
+#signup-welcome svg{color:var(--plum);width:44px;height:38px}
+#signup-welcome h2{max-width:17ch;font-size:clamp(29px,6vw,38px);line-height:1.06;text-wrap:balance}
+#signup-welcome p{margin:0;font-size:16px;line-height:1.45;text-wrap:pretty}
+#signup-welcome bdi{display:block;color:var(--ink);font-weight:600;overflow-wrap:anywhere}
+#welcome-junk{color:var(--ink);background:var(--pale);padding:14px;border-radius:10px}
+#welcome-junk strong{font-weight:700}
+#signup-welcome form,#signup-welcome button{width:100%}
+#signup-welcome button{min-height:50px}
+@media(max-height:570px){
+ #signup-welcome[open]{padding:16px;gap:10px}
+ #signup-welcome svg{display:none}
+ #signup-welcome h2{font-size:28px}
+ #welcome-junk{padding:10px}
+}
 @media(max-width:900px){
  .qs .qs-layout{grid-template-columns:1fr}
  .qs .qs-side{border:0;border-top:1px solid var(--line)}

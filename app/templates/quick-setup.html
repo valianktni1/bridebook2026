@@ -1,8 +1,8 @@
 {% extends 'base.html' %}
 {% block title %}{{ stages[position][1] }} · Ivory Bridal{% endblock %}
 {% block page_styles %}
-<link rel="stylesheet" href="/static/quick-setup.css?v=1">
-<script defer src="/static/quick-setup.js?v=1"></script>
+<link rel="stylesheet" href="/static/quick-setup.css?v=2">
+<script defer src="/static/quick-setup.js?v=2"></script>
 {% endblock %}
 {% block content %}
 {% set root = shop_root + '/onboarding' %}
@@ -10,6 +10,20 @@
   {{ hidden(shop) }}<input type="hidden" name="stage" value="{{ stage }}"><input type="hidden" name="revision" value="{{ revision }}">
 {% endmacro %}
 <div class="qs" data-quick-setup>
+  {% if signup_welcome %}
+  <dialog open id="signup-welcome" aria-labelledby="welcome-title" aria-describedby="welcome-email welcome-junk welcome-ready">
+    <svg aria-hidden="true" width="56" height="48" viewBox="0 0 56 48" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="4" y="5" width="44" height="32" rx="5"/>
+      <path d="m6 8 19 15q1 1 2 0L46 8M6 35l14-14m12 0 6 6"/>
+      <circle cx="42" cy="34" r="11" fill="var(--surface)"/><path d="m37 34 3 3 7-7"/>
+    </svg>
+    <h2 id="welcome-title">Thank you for joining Ivory Bridal!</h2>
+    <p id="welcome-email">We’ll send a welcome email with your sign-in link to <bdi>{{ user.email }}</bdi></p>
+    <p id="welcome-junk"><strong>If it hasn’t arrived after a minute or so, please check your spam or junk folder.</strong></p>
+    <p id="welcome-ready">You’re already signed in. You can start setup straight away.</p>
+    <form method="dialog"><button type="submit" data-close-dialog>Continue setup</button></form>
+  </dialog>
+  {% endif %}
   <header class="qs-head">
     <h1>Boutique setup</h1>
     <form method="post" action="{{ root }}/save">

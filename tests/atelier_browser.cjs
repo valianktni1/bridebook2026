@@ -77,6 +77,9 @@ exports.customer = async function(browser,base,artifacts,errors,password) {
   await form.locator('[name=privacy]').check();
   await form.locator('[data-trial-submit]').click();
   await p.waitForURL(/onboarding/);
+  await p.getByRole('dialog',{name:'Thank you for joining Ivory Bridal!'}).waitFor();
+  await shot('welcome-phone');
+  await p.getByRole('button',{name:'Continue setup',exact:true}).click();
   await shot('setup-phone');
   await p.getByRole('button',{name:/Save & check hours/}).click();
   await p.waitForURL(/stage=hours/);

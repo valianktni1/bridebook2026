@@ -1,6 +1,20 @@
 (() => {
   const root = document.querySelector('[data-quick-setup]');
   if (!root) return;
+  const welcome = root.querySelector('#signup-welcome');
+  if(welcome && typeof welcome.showModal==='function'){
+    // Without JS the open dialog stays in the page and the native button works.
+    welcome.removeAttribute('open');
+    welcome.showModal();
+    welcome.addEventListener('close',()=>{
+      const heading=root.querySelector('.qs-head h1');
+      heading.tabIndex=-1;
+      heading.focus({preventScroll:true});
+    },{once:true});
+    window.addEventListener('pageshow',event=>{
+      if(event.persisted && welcome.open)welcome.close();
+    });
+  }
   const form = root.querySelector('[data-profile],[data-hours]');
   if (!form) return;
   const field = key => form.elements.namedItem(key);

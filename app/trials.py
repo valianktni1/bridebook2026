@@ -54,8 +54,12 @@ async def signup(request:Request):
    audit(c,{'id':owner,'shop_id':sid},'Signup campaign '+code,sid)
   queue(c,address,'Welcome to your own boutique app',f"Hi {name},\n\nYour 30-day trial has started. You can open your boutique here and sign in with the email and password you chose:\n{BASE}/shop/{slug}\n\nYour shop code: {slug}\n\nStart with your website or enter your details, check your hours and appointment lengths, then preview your booking page. You can add stylists and dresses later. Copy your booking link or embed code onto your website during the trial. If you test a real booking, use your own details and cancel it afterwards.\n\nNo card is needed and nothing is charged automatically. If you choose to continue, access is £20 a month. Bespoke additions are quoted separately. Your trial end date is shown in your workspace. Online booking and editing pause after it unless continuation is arranged; existing records remain available to view and export.\n\nI’ll send one friendly check-in when seven days remain. If you did not create this account, reply to let me know.\n\nMark\n{SALES}",sid,owner,category='trial')
   raw=secrets.token_urlsafe(32);c.execute('INSERT INTO sessions VALUES(?,?,?,?)',(digest(raw),owner,secrets.token_urlsafe(32),stamp+7*86400));audit(c,{'id':owner,'shop_id':sid},'Started a 30-day free trial',sid)
- response=core.redirect('/shop/'+slug+'/onboarding')
+ setup_path='/shop/'+slug+'/onboarding'
+ response=core.redirect(setup_path)
  response.set_cookie(core.shop_cookie({'id':sid}),raw,max_age=7*86400,httponly=True,secure=core.COOKIE_SECURE,samesite='lax',path='/shop')
+ # A short-lived notice for this signup redirect only. Never put the address in a URL.
+ response.set_cookie('ib_welcome',digest('welcome:'+digest(raw)),max_age=300,httponly=True,
+                     secure=core.COOKIE_SECURE,samesite='lax',path=setup_path)
  return response
 def tick(c):
  stamp=now()

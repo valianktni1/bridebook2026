@@ -52,11 +52,19 @@ def page(request):
         check_stage(stage,state)
         visits = c.execute('SELECT * FROM types WHERE shop_id=? AND active=1 ORDER BY duration DESC,name',(sid,)).fetchall()
         ready = readiness.summary(c,shop) if stage=='share' else None
-        return core.render(request,'quick-setup.html',tab='setup',stage=stage,stages=STEPS,
+        marker = request.cookies.get('ib_welcome')
+        welcome = (stage=='boutique' and core.current(request)['role']=='owner'
+                   and marker==store.digest('welcome:'+request.state.session['token']))
+        response = core.render(request,'quick-setup.html',tab='setup',stage=stage,stages=STEPS,
+                           signup_welcome=welcome,
                            position=STAGES.index(stage),setup_progress=state,shop=shop,visits=visits,
                            hours=json.loads(shop['hours']),days=boutique_site.DAYS,ready=ready,
                            revision=revision(c,shop),rules=policy(c,sid),fee=fee,
                            notice=request.query_params.get('notice',''))
+        if marker:
+            response.delete_cookie('ib_welcome',path=request.url.path,secure=core.COOKIE_SECURE,
+                                   httponly=True,samesite='lax')
+        return response
 
 
 async def discover(request: Request):

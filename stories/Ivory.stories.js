@@ -25,6 +25,8 @@ function story(page,width='100%',dialog='',dark=false){
   }};
 }
 export const TrialOnPhone=story('trial','390px');
+export const SignupWelcome=story('signup-welcome','390px');
+export const SignupWelcomeEvening=story('signup-welcome','100%','',true);
 export const Setup=story('setup');
 export const SetupPhone=story('setup','390px');
 export const HoursAndVisits=story('setup-hours');
