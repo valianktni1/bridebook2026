@@ -35,7 +35,7 @@
 {% endif %}
 {% if order_alerts %}<section class="panel"><h2>Orders to check</h2><div class="order-alerts">{% for label,count in order_alerts.items() %}<a href="{{ shop_root }}/orders?filter={{ label|urlencode }}">{{ label }} · {{ count }}</a>{% endfor %}</div></section>{% endif %}
 {% if not clear_diary and readiness and not readiness.ready %}
-<aside class="setup-reminder"><div><strong>Ready for bookings · {{ readiness.count }}/{{ readiness.total }}</strong>
+<aside class="setup-reminder"><div><strong>Before you share your booking page</strong>
 <small>{% for check in readiness.checks if not check.ok %}{{ ' · ' if not loop.first }}{{ check.label }}{% endfor %}</small></div>
 <a class="button outline" href="{{ shop_root }}/readiness">Review checks</a></aside>{% endif %}
 {% if not clear_diary %}{% include 'daily-actions.html' %}{% endif %}
@@ -56,3 +56,7 @@
 {% else %}<section class="panel"><h2>Recently in your boutique</h2>{% endif %}{% for event in activity %}<div class="activity"><span>{{ event.action|human_activity }}</span><small>{{ event.created|stamp }}</small></div>{% else %}<p>Your boutique’s activity will appear here.</p>{% endfor %}
 {% if clear_diary %}</details>{% else %}</section>{% endif %}
 </div></div>
+{% if user.role in ['owner','admin'] %}
+  {% if collection_job and collection_job.state in ['pending','ready'] %}{% include 'collection-job-status.html' %}{% endif %}
+  {% include 'setup-options.html' %}
+{% endif %}

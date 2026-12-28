@@ -7,11 +7,10 @@ from .branding import identity
 from .booking import today
 from .journey import preferences
 router=APIRouter()
-STEPS=[('brand','Your look','Make it feel like your boutique.'),('details','Your boutique','Check contact details, rooms and opening hours.'),('visits','Your appointments','Choose visit lengths, guests and booking days.'),('team','Your team','Invite stylists and check their working hours.'),('collection','Your collection','Add gowns now, or build the collection later.'),('workflow','Booking & emails','Set confirmation, reminders and change rules.'),('website','Your booking form','Preview the bride experience and copy your link.'),('tour','Your everyday tools','Know where to find the little things that help.')]
-KEYS=[s[0] for s in STEPS]
-def progress(c,shop):
- state=settings(c,'onboarding:'+shop['id'],{});done=state.get('done',[])
- return {**state,'done':done,'count':len([k for k in KEYS if k in done]),'total':len(KEYS),'next':next((k for k in KEYS if k not in done),'tour')}
+from . import quick_setup
+from .quick_setup import STEPS, progress
+EDITORS=[('brand','Your look','Make it feel like your boutique.'),('details','Your boutique','Check contact details, rooms and opening hours.'),('visits','Your appointments','Choose visit lengths, guests and booking days.'),('team','Your team','Invite stylists and check their working hours.'),('collection','Your collection','Add gowns now, or build the collection later.'),('workflow','Booking & emails','Set confirmation, reminders and change rules.'),('website','Your booking form','Preview the bride experience and copy your link.'),('tour','Your everyday tools','Know where to find the little things that help.')]
+KEYS=[s[0] for s in EDITORS]
 def destination(c,u):
  if u['role']!='owner':return core.home(u)
  s=c.execute('SELECT * FROM shops WHERE id=?',(u['shop_id'],)).fetchone();p=progress(c,s)
@@ -22,8 +21,9 @@ def get_step(request):
  return step
 async def page(request:Request):
  core.owner_only(request)
+ if not get_step(request):return quick_setup.page(request)
  with connect() as c:
-  shop=dict(core.shop_for(request,c));sid=shop['id'];state=progress(c,shop);step=get_step(request) or state['next']
+  shop=dict(core.shop_for(request,c));sid=shop['id'];state=progress(c,shop);step=get_step(request)
   team=[dict(r) for r in c.execute("SELECT * FROM users WHERE shop_id=? AND role IN ('owner','staff') ORDER BY name",(sid,))]
   schedules={r['user_id']:json.loads(r['hours']) for r in c.execute('SELECT * FROM staff_schedules WHERE shop_id=?',(sid,))}
   for s in team:s.update(working=schedules.get(s['id'],json.loads(shop['hours'])),inherits_hours=s['id'] not in schedules,time_off=[])
@@ -33,7 +33,7 @@ async def page(request:Request):
   workflow=preferences(c,sid)
   from .readiness import summary
   readiness=summary(c,shop) if step in ('tour','website') else None
- return core.render(request,'onboarding.html',shop=shop,step=step,steps=STEPS,setup_progress=state,step_index=KEYS.index(step),tab='setup',team=team,types=types,dresses=dresses,hours=json.loads(shop['hours']),workflow=workflow,email_ready=email_ready,launch_readiness=readiness,today=today().isoformat(),notice=request.query_params.get('notice',''))
+ return core.render(request,'onboarding.html',shop=shop,step=step,steps=EDITORS,setup_progress=state,step_index=KEYS.index(step),tab='setup',team=team,types=types,dresses=dresses,hours=json.loads(shop['hours']),workflow=workflow,email_ready=email_ready,launch_readiness=readiness,today=today().isoformat(),notice=request.query_params.get('notice',''))
 async def advance(request:Request):
  core.owner_only(request);d=await core.form(request);step=d.get('step')
  if step not in KEYS:raise ValueError('Choose a setup step from the list.')
@@ -54,3 +54,5 @@ async def advance(request:Request):
 for prefix in ('/shop/{slug}','/admin/shops/{slug}'):
  router.add_api_route(prefix+'/onboarding',page,methods=['GET'])
  router.add_api_route(prefix+'/onboarding',advance,methods=['POST'])
+ router.add_api_route(prefix+'/onboarding/save',quick_setup.save,methods=['POST'])
+ router.add_api_route(prefix+'/onboarding/website',quick_setup.discover,methods=['POST'])

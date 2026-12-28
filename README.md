@@ -38,7 +38,7 @@ outbound HTTPS to browser push services. No app store accounts are involved.
 
 Read [START-HERE.md](START-HERE.md) for the complete TrueNAS/Dockge installation.
 
-The setup page keeps the current step and preview together, with a collapsible list of all eight steps. A clear diary shows the next setup or launch check and the booking form. Appointments, requests, outstanding tasks, waiting list entries and order alerts keep the full daily view.
+Boutiques start with three steps. Full settings remain available from setup and the daily overview. A clear diary shows the next setup or launch check and the booking form. Appointments, requests, outstanding tasks, waiting list entries and order alerts keep the full daily view.
 
 
 ## Ivory Bridal 2.0
@@ -122,9 +122,15 @@ The 1.6.1 demo uses the live templates, styles, appointment wizard and staff con
 The deployable file is `sales-demo/index.html`. To regenerate it in a separate build checkout with the app's Python dependencies and Node installed, run `python sales-demo/render.py && node sales-demo/build.mjs`. The renderer creates an isolated temporary database and produces a local intermediate file, `sales-demo/pages.b64`. The archived React source in `sales-demo/source` provides the sample gown assets. Avoid using the former React build for this release.
 
 
-## Guided boutique setup and visual identity · 1.4.0
+## Guided boutique setup and visual identity
 
-After Mark creates a boutique and sends its owner invitation, the owner's first sign-in opens an eight-step setup guide: logo/colour, boutique details and opening hours, visit types, team availability, optional gown collection, booking/email rules, website form and an everyday-tools tour. Review progress is saved per boutique. Owners can finish later, resume from the workspace reminder or revisit Setup & branding at any time. This does not add public signup, trial billing or a new publishing gate. Existing booking forms remain available under their existing rules.
+Owners can start after trial signup or after accepting an invitation. Each screen saves separately.
+
+1. **Your boutique** suggests contact details, branding and opening times from a public boutique website. The lookup checks the site and up to two linked contact pages. Suggestions are editable. Sign-in details stay unchanged. A website and logo are optional.
+2. **Hours & visits** lets the owner review suggested days, restore previous hours, select online appointments and confirm durations, guest limits, fitting rooms and gaps. Split or conflicting times need review. A shop needs one available appointment that fits its team’s normal hours.
+3. **Booking page** previews the boutique and its visits. The owner can request an email test, open the real form to check times, copy the link or embed code, and finish. The preview cannot submit appointments. The separate live form can.
+
+**Finish later** keeps previously saved steps. Owners can resume from their workspace and use **More settings to explore later** for staff, dresses, reminders and detailed rules. Older settings links still work. Existing completed setups stay complete. Setup is separate from the launch checks. Existing booking forms remain available under their existing rules.
 
 Owners and platform administrators can upload a PNG/JPEG/WebP logo (2 MB / 12 megapixels maximum) and choose a six-digit brand colour. The server decodes and re-encodes logos as PNG and stores them with the existing private uploads. The workspace, named shop sign-in, booking form and bride area use the boutique's identity. Platform administration and other boutiques keep their own appearance. Buttons use a shade with at least 4.5:1 contrast against white; soft card colours and decorative diary shades are derived from the selected colour. Status badges retain text and semantic colours. Changes can be previewed before saving; presets and an exact hex input are provided.
 

@@ -100,7 +100,7 @@ def render(request,template,**context):
   if u['role']=='owner' and context['advanced'] and context['advanced']['stage']=='Inventory enabled':
    from .guides import progress as guide_progress
    with connect() as c:context['guides']=guide_progress(c,context['advanced']['id'])
- return HTMLResponse(env.get_template(template).render(request=request,user=u,csrf=token,base=BASE,version='2.0.1',public_layout=template in ('auth.html','book.html','trial-signup.html','trial-paused.html','email-check.html'),shop_root=root,shop_workspace=template in ('shop.html','studio.html','brief.html','onboarding.html','collection-import.html','readiness.html'),account_url=root+'/account' if u and u['role'] in ('owner','staff') else '/account',logout_url=root+'/logout' if u and u['role'] in ('owner','staff') else '/logout',**context))
+ return HTMLResponse(env.get_template(template).render(request=request,user=u,csrf=token,base=BASE,version='2.0.1',public_layout=template in ('auth.html','book.html','trial-signup.html','trial-paused.html','email-check.html'),shop_root=root,shop_workspace=template in ('shop.html','studio.html','brief.html','onboarding.html','quick-setup.html','collection-import.html','readiness.html'),account_url=root+'/account' if u and u['role'] in ('owner','staff') else '/account',logout_url=root+'/logout' if u and u['role'] in ('owner','staff') else '/logout',**context))
 def require_admin(request):
  if not current(request) or current(request)['role']!='admin':raise HTTPException(403,'Administrator access is required.')
 def shop_for(request,c,ident=None):

@@ -9,7 +9,7 @@ function story(page,width='100%',dialog='',dark=false){
     frame.title='Fictional boutique · '+page;
     frame.style.cssText='display:block;border:0;height:100vh;margin:auto;max-width:100%;width:'+width;
     const html=views['./generated/'+page+'.html'];
-    const scripts=['app','studio','trial-signup','atelier','boutique-preview','platform']
+    const scripts=['app','studio','trial-signup','atelier','boutique-preview','platform','quick-setup']
       .map(name=>'<script defer src="/static/'+name+'.js"></script>').join('');
     const boot=`<script>
       addEventListener('click', e=>{if(e.target.closest('a'))e.preventDefault()});
@@ -26,6 +26,9 @@ function story(page,width='100%',dialog='',dark=false){
 }
 export const TrialOnPhone=story('trial','390px');
 export const Setup=story('setup');
+export const SetupPhone=story('setup','390px');
+export const HoursAndVisits=story('setup-hours');
+export const BookingPagePreview=story('setup-share','390px');
 export const FirstDay=story('empty','390px');
 export const YourDay=story('day');
 export const Evening=story('day','100%','',true);

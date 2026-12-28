@@ -33,6 +33,15 @@ with tempfile.TemporaryDirectory(prefix='ivory-stories-') as folder:
             (dest/(name+'.html')).write_text(html,encoding='utf-8')
         render('trial','/signup')
         render('setup',studio+'/onboarding')
+        def setup_state(value):
+            with store.transaction() as db:
+                sid=db.execute("SELECT id FROM shops WHERE slug='willow'").fetchone()[0]
+                store.put(db,'onboarding:'+sid,value)
+        setup_state(dict(done=['details'],suggested={'1':{'open':True,'from':'10:00','to':'17:00'}}))
+        render('setup-hours',studio+'/onboarding?stage=hours')
+        setup_state(dict(done=['details','visits']))
+        render('setup-share',studio+'/onboarding?stage=share')
+        setup_state({})
         render('empty',studio+'?tab=overview')
         day=free_day()
         for name in ('Olivia','Isla','Charlotte'):
@@ -67,7 +76,6 @@ with tempfile.TemporaryDirectory(prefix='ivory-stories-') as folder:
         c.cookies.clear()
         assert login(c,store.ADMIN).status_code==303
         os.environ['IVORY_BOUTIQUE_KEY']='rk_test_fixture'
-        from app.onboarding import KEYS, STEPS
         with store.transaction() as db:
             now=store.now()
             store.put(db,'smtp',{'enabled':True})
@@ -84,8 +92,8 @@ with tempfile.TemporaryDirectory(prefix='ivory-stories-') as folder:
                            (sid,name,slug,'hello@'+slug+'.example','{}',start))
                 db.execute("INSERT INTO boutique_trials(shop_id,email,started,expires,state,updated) VALUES(?,?,?,?,?,?)",
                            (sid,'hello@'+slug+'.example',start,end,'active' if phase in ('paid','attention') else 'trial',start))
-                done=[k for k,_,_ in STEPS][:(8 if phase else i+1)]
-                store.put(db,'onboarding:'+sid,dict(done=done,complete=len(done)==len(KEYS)))
+                done=['details','visits'][:(2 if phase else i%3)]
+                store.put(db,'onboarding:'+sid,dict(done=done,complete=bool(phase)))
                 if phase:
                     db.execute("INSERT INTO boutique_checkout(shop,ref,price,phase,paid_until,live,subscription,deadline,created) VALUES(?,?,?,?,?,1,?,?,?)",
                                (sid,store.uid(),'price_fixture',phase,now+5*86400 if phase=='paid' else 0,

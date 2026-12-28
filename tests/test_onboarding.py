@@ -91,12 +91,12 @@ def test_rendered_signup_logo_form_saves_and_advances_without_losing_progress(se
    if tag=='form':self.inside=False
  c,path=service
  result=signup(c);root=result.headers['location'].removesuffix('/onboarding')
- page=c.get(result.headers['location']);assert 'trial-banner' not in page.text
+ page=c.get(root+'/onboarding?step=brand');assert 'trial-banner' not in page.text
  form=BrandForm();form.feed(page.text);assert form.values['continue_setup']=='brand'
  image=io.BytesIO();Image.new('RGBA',(180,80),(166,45,102,255)).save(image,'PNG')
  response=c.post(form.action,data={**form.values,'colour':'#a62d66'},files={'logo':('logo.png',image.getvalue(),'image/png')},follow_redirects=False)
  assert response.status_code==303 and root+'/onboarding?step=details' in response.headers['location']
- next_page=c.get(response.headers['location']);assert '1 of 8 steps reviewed' in next_page.text and 'trial-banner' not in next_page.text
+ next_page=c.get(response.headers['location']);assert 'Boutique settings' in next_page.text and 'trial-banner' not in next_page.text
  with store.connect() as db:
   shop=db.execute('SELECT * FROM shops WHERE slug=?',(root.split('/')[-1],)).fetchone()
   assert onboarding.progress(db,shop)['done']==['brand']

@@ -21,8 +21,10 @@
         panel.dataset.state=result.state;
         const title=panel.querySelector('[data-collection-title]'),link=panel.querySelector('[data-collection-review]');
         if(result.state==='ready'){
-          title.textContent='Your website preview is ready';
-          link.textContent='Review what we found';
+          const empty=!result.dresses&&!result.designers;
+          title.textContent=empty?'Your dress collection':'Your website preview is ready';
+          link.textContent=empty?'Try a collection page':'Review what we found';
+          if(empty)message.textContent='No new dresses or designers found. You can add these later or try a direct link to your collection.';
           if(panel.dataset.autoPreview==='1'&&panel.dataset.hasPreview==='0'&&!changed)location.reload();
         }else{
           title.textContent='Your website collection';

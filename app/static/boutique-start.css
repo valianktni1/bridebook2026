@@ -1,4 +1,4 @@
-/* Setup. Keep the eight steps within reach without a second permanent sidebar. */
+/* Setup. Keep the optional settings within reach without a second permanent sidebar. */
 .workspace.setup-stage{display:block}
 .setup-stage .topbar,.setup-stage .sidebar .signed-in{display:none}
 .setup-stage .sidebar{
@@ -181,3 +181,6 @@
   .clear-message{padding:13px 12px;background:white;border:var(--edge);border-radius:12px;margin-top:4px}
   .atelier .clear-message svg{width:36px;height:36px;padding:7px}
 }
+
+.qs-options>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:4px 10px}
+.qs-options>div a{display:flex;align-items:center;min-height:44px;color:var(--plum)}

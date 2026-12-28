@@ -78,8 +78,8 @@ exports.customer = async function(browser,base,artifacts,errors,password) {
   await form.locator('[data-trial-submit]').click();
   await p.waitForURL(/onboarding/);
   await shot('setup-phone');
-  await p.getByRole('link',{name:'Check opening hours'}).click();
-  await p.waitForURL(/step=details/);
+  await p.getByRole('button',{name:/Save & check hours/}).click();
+  await p.waitForURL(/stage=hours/);
   await fits(p);
   await p.getByRole('link',{name:'Explore the diary'}).click();
   await p.waitForURL(/tab=diary/);

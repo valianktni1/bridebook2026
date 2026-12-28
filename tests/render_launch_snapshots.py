@@ -27,8 +27,7 @@ with tempfile.TemporaryDirectory(prefix='ivory-launch-dom-') as folder:
    response=client.get(path)
    bundle[path]={'status':200,'type':'text/html','body':response.text,'headers':{'Content-Security-Policy':response.headers['content-security-policy'],'Referrer-Policy':response.headers['referrer-policy']}}
   for p in (main.ROOT/'static').iterdir():
-   if p.is_file() and p.name!='fonts.css':bundle['/static/'+p.name]={'status':200,'type':'application/javascript' if p.suffix=='.js' else 'text/css' if p.suffix=='.css' else 'image/svg+xml','body':p.read_text()}
-  bundle['/static/fonts.css']={'proxy':'https://bridebook.ivorydigital.uk/static/fonts.css'}
+   if p.is_file() and p.suffix in ('.js','.css','.svg'):bundle['/static/'+p.name]={'status':200,'type':'application/javascript' if p.suffix=='.js' else 'text/css' if p.suffix=='.css' else 'image/svg+xml','body':p.read_text()}
   bundle[root+'/collection-import/status']={'status':200,'type':'application/json','body':json.dumps({'state':'idle','message':''})}
   target=Path('/tmp/ivory-launch-snapshots.gz');target.write_bytes(gzip.compress(json.dumps(bundle).encode()))
   print(json.dumps({'file':str(target),'bytes':target.stat().st_size,'routes':len(bundle)}))

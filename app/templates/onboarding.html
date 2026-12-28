@@ -1,34 +1,14 @@
 {% extends 'base.html' %}
 {% from 'studio_macros.html' import type_options,token with context %}
 {% block content %}
-<header class="setup-heading">
-  <h1>Boutique setup</h1>
-  <form method="post" action="{{ shop_root }}/onboarding" data-setup-save>
-    {{ hidden(shop) }}<input type="hidden" name="step" value="{{ step }}">
-    {% if setup_progress.complete %}<a class="button outline" href="{{ shop_root }}?tab=overview">Back to your day</a>
-    {% else %}<button class="outline" name="action" value="later" title="Save edits before leaving. You can return to setup from your dashboard.">Finish later</button>{% endif %}
-  </form>
-</header>
-{% if setup_progress.complete %}<p role="status">Your setup is complete. You can still change any of these settings.</p>{% endif %}
+<header class="setup-heading"><h1>Boutique settings</h1>
+<a href="{{ shop_root }}/onboarding">Back to setup</a>
+<form method="post" action="{{ shop_root }}/onboarding/save">{{ hidden(shop) }}<button name="action" value="later" class="outline">{{ 'Back to your day' if setup_progress.complete else 'Finish later' }}</button></form></header>
 {% if step!='collection' %}{% include 'collection-job-status.html' %}{% endif %}
-{% if not setup_progress.complete %}
-<div class="start-here">
- <div><span class="eyebrow">{{ shop.name }}</span>
- <strong>{{ 'Start with the essentials' if not setup_progress.count else 'Pick up where you left off' }}</strong>
- <p>Check your hours and visit lengths first. You can add branding, dresses and staff later.</p></div>
- <div><a class="button" href="{{ shop_root }}/onboarding?step={{ 'details' if 'details' not in setup_progress.done else 'visits' if 'visits' not in setup_progress.done else 'website' }}#setup-step">{{ 'Check opening hours' if 'details' not in setup_progress.done else 'Review appointment types' if 'visits' not in setup_progress.done else 'Get booking link' }}</a>
- <a href="{{ shop_root }}?tab=diary">Explore the diary</a>
- <a href="mailto:sales@ivorydigital.uk?subject=Help%20setting%20up%20my%20boutique">Ask Mark for help</a></div>
-</div>
-{% if trial_info and not trial_prompt and user.role=='owner' %}<p class="iv-trial"><a href="{{ shop_root }}/trial">{{ 'View access' if trial_info.arranged or trial_info.expired or trial_info.state=='active' else trial_info.days|string+' trial days left · Continue for £20 a month' }}</a></p>{% endif %}
-{% endif %}
 <div class="setup-layout">
   <div class="setup-rail">
-    <label class="setup-progress-label">{{ setup_progress.count }} of {{ setup_progress.total }} steps reviewed
-      <progress max="{{ setup_progress.total }}" value="{{ setup_progress.count }}">{{ setup_progress.count }}/{{ setup_progress.total }}</progress>
-    </label>
     <details class="setup-index">
-      <summary>All setup steps</summary>
+      <summary>All settings</summary>
       <nav class="setup-steps" aria-label="Boutique setup steps">
         <ol>{% for key,title,description in steps %}
           <li><a href="{{ shop_root }}/onboarding?step={{ key }}" {% if step==key %}aria-current="step"{% endif %}>
@@ -41,7 +21,7 @@
   </div>
   <section class="setup-content" id="setup-step">
     <header>
-      <span class="eyebrow">Step {{ step_index+1 }} of {{ steps|length }}</span>
+      <span class="eyebrow">Boutique settings</span>
       <h2>{{ steps[step_index][1] }}</h2>
       {% if step!='brand' %}<p>{{ steps[step_index][2] }}</p>{% endif %}
     </header>
@@ -108,22 +88,8 @@
 {% include 'readiness-summary.html' %}<a class="button outline" href="{{ shop_root }}/readiness">Complete my launch checks</a>
 <div class="setup-tour">{% for title,copy,target in [('Your day & diary','Review requests, prepare visits and find the next actions that need you.','overview'),('Your brides','Keep preferences, shortlist, visit history and private notes together. Brides can update their own details in their private area.','brides'),('A gown’s journey','From a first favourite to fittings and collection. Record payments taken elsewhere and see the balance; this is not a card checkout.','brides'),('Follow-ups & cancellation list','Set a follow-up date, complete a task and approve an expiring cancellation invitation. Invitations do not hold a slot.','waitlist'),('Messages & email','Check queued and failed messages. Automatic follow-up emails are optional in your booking rules.','messages'),('Your data & access','Export bride and appointment records from their sections. Manage stylist access in settings; Mark manages platform backups.','settings')] %}<article class="panel"><h3>{{ title }}</h3><p>{{ copy }}</p><a href="{{ shop_root }}?tab={{ target }}" target="_blank" rel="noopener">Explore this section ↗</a></article>{% endfor %}</div>
 {% endif %}
-{% if step!='brand' %}
-<footer class="panel setup-next">
-  <form method="post" action="{{ shop_root }}/onboarding">
-    {{ hidden(shop) }}<input type="hidden" name="step" value="{{ step }}">
-    <label class="check"><input type="checkbox" name="reviewed" required>
-      {{ 'I have explored these tools and reviewed my boutique setup' if step=='tour' else 'I have checked this step and saved any changes above' }}{{ '. I can add gowns later.' if step=='collection' }}
-    </label>
-    <div class="setup-navigation">
-      <a class="button outline" href="{{ shop_root }}/onboarding?step={{ steps[step_index-1][0] }}">Back</a>
-      <button>{{ 'Finish setup' if step=='tour' else 'Review & continue' }}</button>
-    </div>
-  </form>
-</footer>
-{% endif %}
+<div class="setup-navigation"><a class="button" href="{{ shop_root }}/onboarding">Back to boutique setup</a><a href="{{ shop_root }}?tab=overview">Your day</a></div>
 <div class="setup-extras">
-  <a href="https://youtu.be/sfzcY-zxz0k" target="_blank" rel="noopener">Watch the 3-minute setup guide</a>
   <details class="setup-link">
     <summary>Copy your team sign-in link</summary>
     <label>Boutique sign-in<input id="team-link" readonly value="{{ base }}/shop/{{ shop.slug }}"></label>

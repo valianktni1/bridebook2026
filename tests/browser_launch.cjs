@@ -16,9 +16,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
    }
    const data=bundle[url.pathname+url.search]||bundle[url.pathname];
    if(!data){await route.fulfill({status:404,body:'QA route not found'});return;}
-   if(data.proxy){
-    const response=await context.request.get(data.proxy);fontsLoaded=response.ok();await route.fulfill({response});return;
-   }
+   if(url.pathname==='/static/fonts.css')fontsLoaded=data.body.includes('@font-face');
    await route.fulfill({status:data.status,contentType:data.type,body:data.body,headers:data.headers||{}});
   });
   const root='https://ivory-qa.test/admin/shops/willow';
@@ -40,8 +38,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
   assert.equal(await page.locator('[name=name]').first().inputValue(),'Retained launch test name');
   assert.equal(await page.locator('[name=rooms]').inputValue(),'999');
   assert.equal(await page.evaluate(()=>document.activeElement.name),'rooms');
-  await page.locator('.setup-next [name=reviewed]').check();
-  await page.getByRole('button',{name:'Review & continue',exact:true}).click();
+  await page.locator('.setup-heading button').click();
   await page.locator('[data-unsaved-message]').waitFor();
   assert.equal(posts,1,'Failed saves must remain dirty and block reviewing unsaved choices');
   assert.equal(fontsLoaded,true,'Use the app fonts for layout checks');

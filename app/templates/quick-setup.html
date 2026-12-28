@@ -1,0 +1,171 @@
+{% extends 'base.html' %}
+{% block title %}{{ stages[position][1] }} · Ivory Bridal{% endblock %}
+{% block page_styles %}
+<link rel="stylesheet" href="/static/quick-setup.css?v=1">
+<script defer src="/static/quick-setup.js?v=1"></script>
+{% endblock %}
+{% block content %}
+{% set root = shop_root + '/onboarding' %}
+{% macro save_fields() %}
+  {{ hidden(shop) }}<input type="hidden" name="stage" value="{{ stage }}"><input type="hidden" name="revision" value="{{ revision }}">
+{% endmacro %}
+<div class="qs" data-quick-setup>
+  <header class="qs-head">
+    <h1>Boutique setup</h1>
+    <form method="post" action="{{ root }}/save">
+      {{ hidden(shop) }}<button class="outline" name="action" value="later">{{ 'Back to your day' if setup_progress.complete else 'Finish later' }}</button>
+    </form>
+  </header>
+  <nav class="qs-steps" aria-label="Boutique setup">
+    {% for key,title,_ in stages %}
+    {% set reachable=loop.index0<=setup_progress.count %}
+    <a {% if reachable %}href="{{ root }}?stage={{ key }}"{% else %}aria-disabled="true"{% endif %} {% if stage==key %}aria-current="step"{% endif %}>
+      <span>{{ '✓' if loop.index<=setup_progress.count and stage!=key else loop.index }}</span>{{ title }}
+    </a>
+    {% endfor %}
+  </nav>
+
+  {% if stage=='boutique' %}
+  <form method="post" action="{{ root }}/save" enctype="multipart/form-data" data-enhanced data-profile data-lookup="{{ root }}/website">
+    {{ save_fields() }}
+    <div class="qs-layout">
+      <section class="qs-main">
+        <h2>Tell us about your boutique</h2>
+        <p>We can look for your logo, colours, contact details and opening hours. Check what we find before you save.</p>
+        <div class="qs-lookup">
+          <label for="qs-site">Boutique website <small>Optional</small></label>
+          <div class="qs-inline"><input id="qs-site" name="website" type="text" inputmode="url" autocomplete="url" autocapitalize="none" spellcheck="false" value="{{ import_website }}" placeholder="yourboutique.co.uk" maxlength="2000">
+            <button type="button" data-find hidden>Find details</button>
+          </div>
+          <p role="status" data-result>Leave blank to enter your details yourself.</p>
+          <noscript>You can enter details by hand. Saving a website also starts a collection search.</noscript>
+        </div>
+        <input type="hidden" name="site_hours"><input type="hidden" name="check_days"><input type="hidden" name="source">
+        <div class="qs-suggestions" data-suggestions hidden></div>
+        <label>Boutique name<input name="name" value="{{ shop.name }}" required maxlength="120" autocomplete="organization"></label>
+        <div class="qs-pair">
+          <label>Contact email<input name="email" type="email" autocomplete="email" value="{{ shop.email }}" required maxlength="254"></label>
+          <label>Phone <small>Optional</small><input name="phone" type="tel" autocomplete="tel" value="{{ shop.phone }}" maxlength="50"></label>
+        </div>
+        <small>Your contact email appears on booking messages. Your sign-in stays the same.</small>
+        <label>Address <small>Optional</small><textarea rows="2" name="address" autocomplete="street-address" maxlength="500">{{ shop.address }}</textarea></label>
+      </section>
+      <aside class="qs-side">
+        <h3>Your look</h3>
+        <p>Keep your initials or use your own logo.</p>
+        <div class="qs-sample">
+          <div data-mark>{% include 'brand-mark.html' %}</div><strong data-title>{{ shop.name }}</strong>
+          <span data-swatch>Book a bridal appointment</span>
+        </div>
+        <input type="hidden" name="site_logo">
+        <label class="check" hidden data-logo-choice><input type="checkbox" name="use_logo"> Use the logo from my website</label>
+        <label class="qs-colour">Brand colour<input type="color" name="colour" value="{{ brand_colour }}"></label>
+        <details data-custom><summary>Upload your own logo</summary>
+          <label>Logo file<input name="logo" type="file" accept="image/png,image/jpeg,image/webp"></label>
+          <small>PNG, JPG or WebP up to 2 MB.</small>
+        </details>
+      </aside>
+    </div>
+    <div class="qs-foot"><small>Saving a website also looks for dresses and designers. You decide what to add later.</small>
+      <button type="submit">Save &amp; check hours →</button>
+    </div>
+  </form>
+  {% elif stage=='hours' %}
+  <form method="post" action="{{ root }}/save" data-enhanced data-hours>
+    {{ save_fields() }}
+    {% set found=setup_progress.suggested or {} %}
+    <div class="qs-layout qs-time">
+      <section class="qs-main">
+        <h2>When can brides visit?</h2>
+        <p>Check your usual week in UK time. Your team can set individual hours and holidays later.</p>
+        {% if found %}<div class="qs-note">We found hours for {{ found|length }} day{{ 's' if found|length!=1 }}. Check the highlighted days. Other days keep your current settings.
+          <button type="button" class="outline" data-revert hidden>Use previous hours</button></div>{% endif %}
+        {% if setup_progress.uncertain %}<p class="warning">Please check {{ setup_progress.uncertain|join(', ') }}. The times on your site varied. Set a single opening period here and block any breaks in the diary.</p>{% endif %}
+        {% for h in hours %}
+        {% set i=loop.index0 %}{% set hint=found.get(i|string,{}) %}{% set opened=hint.get('open',h.open) %}
+        <fieldset class="qs-day" data-day data-previous="{{ h['from'] }} {{ h.to }} {{ '1' if h.open else '0' }}" {% if hint %}data-imported{% endif %}>
+          <legend class="sr-only">{{ days[i] }}</legend>
+          <label class="check"><input name="open{{ i }}" type="checkbox" {% if opened %}checked{% endif %}><span>{{ days[i] }}{% if hint %}<small data-found>Website</small>{% endif %}</span></label>
+          <div class="qs-times"><input name="from{{ i }}" type="time" value="{{ hint.get('from',h['from']) }}" aria-label="{{ days[i] }} opening time" required><span>to</span>
+            <input name="to{{ i }}" type="time" value="{{ hint.get('to',h.to) }}" aria-label="{{ days[i] }} closing time" required></div>
+          <span data-closed hidden>Closed</span>
+        </fieldset>
+        {% endfor %}
+        <button class="outline" type="button" data-repeat hidden>Copy first open day to all open days</button>
+      </section>
+      <section class="qs-side">
+        <h3>Appointment types</h3>
+        <p>Tick the visits brides can request online. You can change the names and booking rules later.</p>
+        {% for visit in visits %}
+        <fieldset class="qs-visit">
+          <legend class="sr-only">{{ visit.name }}</legend>
+          <label class="check"><input type="checkbox" name="show_{{ visit.id }}" {% if visit.public %}checked{% endif %}> {{ visit.name }}{% if fee(rules,visit.id) %} · {{ fee(rules,visit.id)|pounds }}{% endif %}</label>
+          <div class="qs-pair">
+            <label>Minutes<input type="number" inputmode="numeric" name="length_{{ visit.id }}" min="15" max="480" step="15" required value="{{ visit.duration }}"></label>
+            <label>Guests<input type="number" inputmode="numeric" name="guests_{{ visit.id }}" min="0" max="20" required value="{{ visit.guests }}"></label>
+          </div>
+        </fieldset>
+        {% else %}<p>Please add or enable an appointment type.</p>{% endfor %}
+        <a href="{{ root }}?step=visits">Edit appointment types</a>
+        <h3>Fitting rooms</h3>
+        <div class="qs-pair"><label>Rooms<input name="rooms" type="number" inputmode="numeric" required min="1" max="20" value="{{ shop.rooms }}"></label>
+        <label>Gap (minutes)<input name="buffer" type="number" inputmode="numeric" required min="0" max="120" value="{{ shop.buffer }}"></label></div>
+        <small>The gap leaves time between visits. Each booking needs a free room and an available stylist.</small>
+        <a href="{{ root }}?step=team">Check team availability</a>
+      </section>
+    </div>
+    <div class="qs-foot"><a href="{{ root }}?stage=boutique">← Boutique details</a><button type="submit">Save &amp; preview →</button></div>
+  </form>
+  {% else %}
+  {% set online=ready.checks|selectattr('key','equalto','account')|first %}
+  <div class="qs-layout qs-share">
+    <section class="qs-main">
+      <h2>Your booking page</h2>
+      <p>Check what brides can book. This preview won’t create a visit.</p>
+      <div class="qs-preview">
+        <header>{% include 'brand-mark.html' %}<div><strong>{{ shop.name }}</strong><small>{{ shop.address or shop.email }}</small></div></header>
+        <img src="{{ '/brand/'+shop.slug+'/cover' if brand.cover else '/static/landing/hero.webp' }}" alt="">
+        <h3>Choose your visit</h3>
+        {% for t in visits if t.public %}<div><strong>{{ t.name }}</strong><small>{{ t.duration }} minutes · {{ t.guests }} guest{{ 's' if t.guests!=1 }}{% if fee(rules,t.id) %} · {{ fee(rules,t.id)|pounds }}{% endif %}</small></div>{% endfor %}
+      </div>
+      {% if online.ok %}<a href="{{ ready.book_url }}" target="_blank" rel="noopener">Open live form to check available times ↗</a>
+        <small>Submitting the live form creates a real booking request.</small>
+      {% else %}<p class="warning">Online requests are paused. Check your account before sharing.</p>{% endif %}
+    </section>
+    <aside class="qs-side">
+      <h3>Before you share</h3>
+      {% if ready.email_confirmed %}<p class="qs-note">Email confirmed for {{ shop.email }}</p>
+      {% elif ready.email_configured %}
+        <p>Send a test to {{ shop.email }} and confirm receipt from your inbox.</p>
+        <form method="post" action="{{ shop_root }}/readiness/email" data-enhanced>{{ hidden(shop) }}<input type="hidden" name="return_to" value="share">
+          <button class="outline">{{ 'Resend test email' if ready.email_status else 'Send test email' }}</button></form>
+        {% if ready.email_status %}<small>Last test · {{ ready.email_status }}. <a href="{{ root }}?stage=share">Refresh status</a></small>{% endif %}
+      {% else %}<p>Email delivery needs checking. <a href="mailto:sales@ivorydigital.uk">Ask Mark for help</a> before sharing.</p>{% endif %}
+      <a href="{{ shop_root }}/readiness">Review launch checks</a>
+      {% if online.ok %}
+        <h3>Share your link</h3>
+        <label>Booking link for brides<input type="url" id="qs-url" readonly value="{{ ready.book_url }}"></label>
+        <button type="button" data-copy="qs-url">Copy booking link</button>
+        <details><summary>Add to your website</summary>
+          <label>Website code<textarea readonly id="qs-embed" rows="4">&lt;iframe src="{{ ready.book_url }}" title="Book a bridal appointment" loading="lazy" style="width:100%;min-height:1050px;border:0"&gt;&lt;/iframe&gt;</textarea></label>
+          <button type="button" class="outline" data-copy="qs-embed">Copy website code</button>
+        </details>
+      {% endif %}
+    </aside>
+  </div>
+  <form method="post" action="{{ root }}/save" data-enhanced>
+    {{ save_fields() }}
+    <div class="qs-foot"><div>
+      {% if online.ok %}<label class="check"><input type="checkbox" name="reviewed"> I checked my live form and available times</label>{% endif %}
+      <small>You can finish now and check the form and email later.</small></div>
+      <button type="submit">Finish &amp; open my day →</button>
+    </div>
+  </form>
+  {% include 'collection-job-status.html' %}
+  {% endif %}
+  <footer class="qs-extras"><a href="{{ shop_root }}?tab=diary">Explore the diary</a><a href="mailto:sales@ivorydigital.uk?subject=Help%20setting%20up%20my%20boutique">Ask Mark for help</a>
+    {% if trial_info and not trial_prompt and user.role=='owner' %}<a href="{{ shop_root }}/trial">{{ 'View your plan' if trial_info.arranged or trial_info.expired or trial_info.state=='active' else trial_info.days|string+' trial days left' }}</a>{% endif %}
+  </footer>
+  {% include 'setup-options.html' %}
+</div>
+{% endblock %}

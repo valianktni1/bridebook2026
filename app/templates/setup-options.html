@@ -1,0 +1,7 @@
+<details class="extra-tools qs-options"><summary>More settings to explore later</summary>
+  <div>
+    {% for option,text in [('brand','Logo & colours'),('details','Boutique details'),('visits','Appointment rules'),('team','Stylists & rotas'),('collection','Dress collection'),('workflow','Emails & reminders'),('website','Website form'),('tour','Everyday tools')] %}
+      <a href="{{ shop_root }}/onboarding?step={{ option }}">{{ text }}</a>
+    {% endfor %}
+  </div>
+</details>

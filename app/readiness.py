@@ -62,7 +62,7 @@ async def review(request:Request):
  return core.redirect(core.workspace_root(request,shop)+'/readiness?notice=Your+booking+form+review+is+saved')
 
 async def send_test(request:Request):
- shop=scope(request);await core.form(request)
+ shop=scope(request);d=await core.form(request)
  with transaction() as c:
   config=settings(c,'smtp',{})
   if not (config.get('enabled') and config.get('host') and config.get('from_email')):raise ValueError('Ask Mark to configure platform email before sending your test.')
@@ -72,6 +72,8 @@ async def send_test(request:Request):
   message=c.execute('SELECT id FROM outbox WHERE rowid=last_insert_rowid()').fetchone()['id']
   put(c,'email-receipt:'+shop['id'],{'digest':digest(raw),'created':now(),'recipient':shop['email'],'smtp':mail_fingerprint(c),'message':message,'confirmed':0})
   audit(c,core.current(request),'Requested boutique inbox confirmation test',shop['id'])
+ if d.get('return_to')=='share':
+  return core.redirect(core.workspace_root(request,shop)+'/onboarding?stage=share&notice=Test+email+queued.+Open+it+and+confirm+receipt.')
  return core.redirect(core.workspace_root(request,shop)+'/readiness?notice=Test+email+queued.+Open+it+in+your+inbox+and+confirm+receipt')
 
 def receipt(c,token):
