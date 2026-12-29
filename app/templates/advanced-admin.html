@@ -8,7 +8,7 @@
 {% for row in rows %}
 <article class="panel adv-card">
 <span class="eyebrow">{{ 'Advanced inactive' if row.stage=='Advanced trial' and row.id not in guides else row.stage }} · {{ row.created|stamp }}</span>
-<h2>{{ row.account }}</h2>
+<h2>{{ row.account }}</h2><a class="ba-open" href="/admin/boutiques/{{ row.account_slug }}">Manage boutique · Plan, trial &amp; setup ›</a>
 <p>{{ row.contact }} · {{ row.email }}{% if row.name!=row.account %}<br>Enquiring as {{ row.name }}{% endif %}</p>
 {% if offers.get(row.id) %}
 <form method="post" action="/admin/advanced/trial">{{ hidden() }}
@@ -24,12 +24,12 @@
 <label><input type="checkbox" name="confirm" required value="yes"> End Advanced only. Keep records and the existing Standard arrangement.</label>
 <button name="operation" value="stop">End free Advanced access</button></form></details>
 {% elif row.stage=='Stripe Advanced' %}
-<p>Advanced · £40 per month total · {{ 'Access active' if row.id in guides else 'Check subscription' }}</p>
+<p>Advanced · {{ row.rate|pounds if row.rate else 'Check rate' }} per month total · {{ 'Access active' if row.id in guides else 'Check subscription' }}</p>
 {% endif %}
 {% if row.id in guides %}{% set g=guides[row.id] %}
-<h3>Owner setup</h3>
+<h3>Advanced walkthroughs</h3><p>See Manage boutique for general setup and activity.</p>
 {% if g.payments_access %}<p>Appointment payments · {{ stripe_states[row.id] if stripe_mode else "Platform configuration pending" }}</p>{% endif %}
-{% for key,label in [('stock','Stock walkthrough'),('payments','Payment setup')] %}
+{% for key,label in [('stock','Stock walkthrough'),('payments','Payment walkthrough')] %}
 {% if key=='stock' or g.preview %}<p>{{ label }} · {{ g[key].count }}/5 steps reviewed
 {% if g[key].count==5 %} · Complete{% elif g[key].paused %} · Paused at step {{ g[key].step }}{% endif %}</p>{% endif %}
 {% endfor %}

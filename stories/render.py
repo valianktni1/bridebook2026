@@ -118,6 +118,10 @@ with tempfile.TemporaryDirectory(prefix='ivory-stories-') as folder:
                 if slug=='sample':
                     db.execute("INSERT INTO admin_bin VALUES(?,1,?,?)",(sid,now,'story'))
                     db.execute("UPDATE shops SET active=0 WHERE id=?",(sid,))
+        with store.transaction() as db:
+            store.put(db,'onboarding:'+shop['id'],dict(done=['details','visits']))
+        render('boutique-account','/admin/boutiques/'+shop['slug'])
+        render('boutique-manual','/admin/boutiques/willow')
         render('advanced-active','/admin/advanced')
         render('admin-overview','/admin')
         render('admin-trials','/admin?tab=trials')

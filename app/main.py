@@ -1027,3 +1027,6 @@ app.include_router(orders_router)
 from .pwa import router as pwa_router, installable, installation_setting
 app.add_api_route('/admin/installation',installation_setting,methods=['POST'])
 app.include_router(pwa_router)
+
+from .boutique_admin import router as boutique_admin_router
+app.include_router(boutique_admin_router)

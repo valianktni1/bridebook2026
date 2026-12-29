@@ -2,7 +2,7 @@
 import re
 from datetime import datetime
 from .booking import TZ
-from . import store, admin_bin
+from . import store, admin_bin, boutique_rates as rates
 from .trial_reminders import WINDOW
 
 DAY = 86400
@@ -51,9 +51,9 @@ def describe(shop, t, bill, usage, stamp):
             date, caption = end, 'Trial end'
     elif phase == 'paid':
         date, caption = until, 'Paid to'
-        if bill and bill['live'] and url and (t['monthly'] == 2000 and t.get('selected_plan')!='advanced' or
-                t['monthly']==4000 and t.get('selected_plan')=='advanced'):
-            label, tone, hint, rank = 'Stripe paid', 'paid', '£40 monthly · Advanced' if t['monthly']==4000 else '£20 monthly', 6
+        advanced=t.get('selected_plan')=='advanced'
+        if bill and bill['live'] and url and t['monthly']==t.get('amounts', rates.DEFAULT)['advanced' if advanced else 'standard']:
+            label, tone, hint, rank = 'Stripe paid', 'paid', '£'+rates.money(t['monthly'])+' monthly'+(' · Advanced' if advanced else ''), 6
             flags.add('paid')
             if until <= stamp + 7*DAY:
                 flags.add('renewing')
@@ -106,6 +106,11 @@ def overview(c, shops, trials, adoption, tab, query, config):
     billing = {r['shop']: r for r in c.execute('SELECT shop, subscription, live FROM boutique_checkout')}
     rows = [describe(s, by_shop.get(s['id']), billing.get(s['id']), adoption[s['id']], stamp)
             for s in shops if tab != 'trials' or s['id'] in by_shop]
+    if tab!='bin':
+        from .advanced_access import entitled
+        for row in rows:
+            shop,t=row['shop'],row['trial']
+            row['advanced_on']=bool(shop['active'] and not (t and t['expired']) and entitled(c,shop['id']))
     if tab=='bin':
         removed={r['shop']:r for r in c.execute('SELECT * FROM admin_bin')}
         for row in rows:
@@ -121,6 +126,6 @@ def overview(c, shops, trials, adoption, tab, query, config):
     if selected not in FILTERS or tab=='bin':
         selected = 'all'
     return dict(rows=rows, counts=counts, filters=FILTERS, selected=selected,
-                monthly=sum(r['trial']['monthly']//100 for r in rows if 'paid' in r['flags']), date=datetime.fromtimestamp(stamp,TZ).strftime('%A %-d %B %Y'),
+                monthly=rates.money(sum(r['trial']['monthly'] for r in rows if 'paid' in r['flags'])), date=datetime.fromtimestamp(stamp,TZ).strftime('%A %-d %B %Y'),
                 stripe='Live' if config and config['live'] else 'Test' if config else 'Off',
                 tax=config['tax'] if config else '')

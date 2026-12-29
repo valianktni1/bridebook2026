@@ -63,7 +63,7 @@ def purge(c, sid):
         c.execute(f'DELETE FROM {table} WHERE user_id IN (SELECT id FROM users WHERE shop_id=?)',(sid,))
     for table in ('outbox','boutique_trials','staff_time_off','staff_schedules','closures','types','users'):
         c.execute(f'DELETE FROM {table} WHERE shop_id=?',(sid,))
-    for prefix in ('trial-credit','hide-install','onboarding','brand','workflow','booking-form-reviewed','email-receipt','silhouettes',
+    for prefix in ('admin-rev','plan-rates','trial-credit','hide-install','onboarding','brand','workflow','booking-form-reviewed','email-receipt','silhouettes',
                    'holiday-review','collection-preview','collection-job','collection-site','collection-designers','collection-sources'):
         c.execute('DELETE FROM settings WHERE key=?',(prefix+':'+sid,))
     c.execute('DELETE FROM admin_bin WHERE shop=?',(sid,))

@@ -1,6 +1,6 @@
 """One access decision for owner pages, stock, orders, public fees and reminders."""
 from datetime import datetime, timezone
-from . import store
+from . import store, boutique_rates
 
 TRIAL = 'Advanced trial'
 PAID = 'Stripe Advanced'
@@ -26,7 +26,7 @@ def entitled(c, sid):
         return None
     if row['stage'] == TRIAL:
         return row if account['state']=='trial' and account['expires']>store.now() else None
-    if (account['state']=='active' and account['monthly']==4000 and account['ref']
+    if (account['state']=='active' and account['monthly']==boutique_rates.amounts(c,sid)['advanced'] and account['ref']
             and account['paid_until']>store.now() and account['phase'] in ('paid','attention')):
         return row
 

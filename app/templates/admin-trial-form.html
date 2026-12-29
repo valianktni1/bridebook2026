@@ -7,7 +7,7 @@
   <label>Action<select name="action" required>
     <option value="">Choose an action</option>
     {% if not t.phase and t.state!='active' %}<option value="extend">Extend the free trial</option>
-    <option value="activate">Continue manually at £20/month</option>{% endif %}
+    <option value="activate">Continue manually at £{{ t.prices.standard }}/month</option>{% endif %}
     {% if t.state!='paused' %}<option value="pause">Pause editing and public booking</option>{% endif %}
   </select></label>
   <label data-extension>Extension for a free trial<select name="extension_days">{% for n in [7,14,30] %}<option value="{{ n }}">{{ n }} days</option>{% endfor %}</select></label>

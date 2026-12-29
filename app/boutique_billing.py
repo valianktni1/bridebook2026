@@ -9,7 +9,7 @@ import logging
 from urllib.parse import urlsplit
 import requests
 from fastapi import HTTPException
-from . import store
+from . import store, boutique_rates as rates
 
 log = logging.getLogger(__name__)
 DAY = 86400
@@ -45,6 +45,7 @@ def api(cfg,path,*,data=None,params=None,idem=None):
 def validate_price(cfg,p):
     interval = p.get('recurring') or {}
     if not (p.get('id')==cfg['price'] and p.get('livemode') is cfg['live']
+            and ('product' not in cfg or p.get('product')==cfg['product'])
             and p.get('currency')=='gbp' and p.get('unit_amount')==cfg.get('amount',2000)
             and p.get('billing_scheme')=='per_unit' and not p.get('transform_quantity')
             and interval.get('interval')=='month' and interval.get('interval_count')==1
@@ -79,16 +80,19 @@ def summary(c,t):
     custom = c.execute("SELECT 1 FROM advanced_requests WHERE shop_id=? AND renewal IS NOT NULL AND stage!='Declined'",(t['shop_id'],)).fetchone()
     allowed = (t['state']=='trial' and t['monthly']==2000 and not custom and
                t['expires']<=store.now()+3*DAY and phase in ('','creating','open') and bool(config()))
-    return dict(phase=phase,checkout_ref=row['ref'] if row and phase=='open' else '',
+    amounts=rates.amounts(c,t['shop_id'])
+    prices={k:rates.money(n) for k,n in amounts.items()}
+    plan='advanced' if row and row['advanced'] else 'standard'
+    return dict(prices=prices,amounts=amounts,phase=phase,checkout_ref=row['ref'] if row and phase=='open' else '',
                 selected_plan=('advanced' if row['advanced'] else 'standard') if row else '',
-                selected_amount=40 if row and row['advanced'] else 20,can_pay=allowed,arranged=phase in ('scheduled','paid','attention','review'),
+                selected_amount=prices[plan],can_pay=allowed,arranged=phase in ('scheduled','paid','attention','review'),
                 paid_until=row['paid_until'] if row else 0,custom=bool(custom))
 
 def checkout_data(cfg,r,slug):
     url=store.BASE+'/shop/'+slug+'/trial'
     suffix=''.join(chr(97+int(c,16)) for c in r['ref'][:8])
-    label='Ivory Bridal Advanced' if cfg.get('amount')==4000 else 'Ivory Bridal'
-    pounds=cfg.get('amount',2000)//100
+    label='Ivory Bridal Advanced' if cfg.get('plan')=='advanced' or ('plan' not in cfg and cfg.get('amount')==4000) else 'Ivory Bridal'
+    pounds=rates.money(cfg.get('amount',2000))
     values={'integration_identifier':'ivory_bridal_'+suffix,'mode':'subscription','line_items[0][price]':r['price'],'line_items[0][quantity]':1,
             'client_reference_id':r['ref'],'subscription_data[metadata][ivory_ref]':r['ref'],
             'allowed_payment_method_types[0]':'card','payment_method_collection':'always',
@@ -103,7 +107,7 @@ def checkout_data(cfg,r,slug):
         values['subscription_data[proration_behavior]']='none'
     return values
 
-def start(shop,deadline,plan='standard'):
+def start(shop,deadline,plan='standard',quoted=None):
     cfg=config()
     stamp=store.now()
     sid=shop['id']
@@ -113,13 +117,22 @@ def start(shop,deadline,plan='standard'):
         t=c.execute('SELECT * FROM boutique_trials WHERE shop_id=?',(sid,)).fetchone()
         if not (t and cfg and str(t['expires'])==deadline and summary(c,t)['can_pay']):
             raise HTTPException(409,'Your plan has changed. Reload your trial page before continuing.')
+        offer=rates.offers(c,sid).get(plan)
+        amount=offer['amount'] if offer else rates.DEFAULT[plan]
+        if str(amount)!=str(quoted if quoted is not None else rates.DEFAULT[plan]):
+            raise HTTPException(409,'The monthly offer changed. Review the price before continuing.')
         if store.limited(c,'trial-checkout:'+sid,10,300):
             raise HTTPException(429,'Please wait a few minutes and try again.')
     # Stripe calls must not hold a database write lock. Check the deadline again on return.
-    if plan=='advanced':
+    if offer:
+        cfg=rates.configure(cfg,offer)
+    elif plan=='advanced':
         cfg=advanced_config(cfg)
+    cfg=dict(cfg,plan=plan)
     with store.transaction() as c:
         t=c.execute('SELECT * FROM boutique_trials WHERE shop_id=?',(sid,)).fetchone()
+        if not c.execute('SELECT 1 FROM shops WHERE id=? AND active=1',(sid,)).fetchone() or rates.offers(c,sid).get(plan)!=offer:
+            raise HTTPException(409,'Reload to check access and the current price.')
         if not t or str(t['expires'])!=deadline or not summary(c,t)['can_pay']:
             raise HTTPException(409,'Your plan has changed. Reload your trial page.')
         created=c.execute("""INSERT OR IGNORE INTO boutique_checkout(shop,deadline,ref,price,live,phase,created,next_check)
@@ -221,14 +234,23 @@ def refresh(sid=None):
         c.execute("DELETE FROM boutique_checkout WHERE phase='creating' AND session IS NULL AND created<?",(stamp-3700,))
         row=c.execute("""SELECT b.*, a.ref AS advanced FROM boutique_checkout b
              LEFT JOIN advanced_checkouts a ON b.ref=a.ref AND b.price=a.price
-             WHERE session IS NOT NULL AND live=? AND (b.price=? OR a.ref IS NOT NULL)
+             WHERE session IS NOT NULL AND live=? AND (b.price=? OR a.ref IS NOT NULL OR EXISTS
+             (SELECT 1 FROM settings WHERE key='plan-rates:'||b.shop))
              AND ((? IS NULL AND next_check<=?) OR shop=?) ORDER BY next_check LIMIT 1""",
              (cfg['live'],cfg['price'],sid,stamp,sid)).fetchone()
         if not row:
             return
         r=dict(row)
-        if r['advanced']:
+        offer=rates.offers(c,r['shop']).get('advanced' if r['advanced'] else 'standard')
+        if offer:
+            if offer['price']!=r['price'] or offer['base']!=cfg['price'] or offer['live']!=cfg['live']:
+                c.execute('UPDATE boutique_checkout SET next_check=? WHERE ref=?',(stamp+120,r['ref']))
+                return
+            cfg=rates.configure(cfg,offer)
+        elif r['advanced']:
             cfg=dict(cfg,price=r['price'],amount=4000)
+        elif r['price']!=cfg['price']:
+            return
         c.execute('UPDATE boutique_checkout SET next_check=? WHERE ref=?',(stamp+120,r['ref']))
     try:
         phase,ident,until=verify(cfg,r)
@@ -249,12 +271,12 @@ def refresh(sid=None):
             amount=cfg.get('amount',2000)
             if summary(c,t)['custom']:
                 phase='review'
-            elif amount==4000:
+            elif r['advanced']:
                 from .advanced_access import activate_paid
                 activate_paid(c,r['shop'])
             if phase=='paid':
                 c.execute("UPDATE boutique_trials SET state='active',monthly=?,updated=? WHERE shop_id=?",(amount,stamp,r['shop']))
-                store.audit(c,None,f'Stripe confirmed the first £{amount//100} monthly payment',r['shop'])
+                store.audit(c,None,f'Stripe confirmed the first £{rates.money(amount)} monthly payment',r['shop'])
         delay={'paid':min(6*3600,max(60,until-stamp)), 'scheduled':min(3600,max(60,r['deadline']-stamp)),
                'open':300,'attention':1800,'review':21600}[phase]
         c.execute("""UPDATE boutique_checkout SET phase=?,subscription=?,paid_until=max(paid_until,?),next_check=?

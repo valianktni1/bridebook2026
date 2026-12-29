@@ -19,7 +19,7 @@
 {% else %}<article class="panel"><h2>{{ 'No matches' if term else 'No items here yet' }}</h2><p>{{ 'Try another search or check the archived list.' if term else 'Add a sample from your dress collection or enter a separate item.' }}</p></article>{% endfor %}
 {% if advanced.renewal %}<p>Agreed monthly total from {{ advanced.renewal|pretty_day }} · {{ advanced.base|pounds }} + {{ advanced.extra|pounds }} = <b>{{ (advanced.base+advanced.extra)|pounds }}</b>. Invoiced manually.</p>
 {% elif advanced.source=='Advanced trial' %}<p>Advanced is free until {{ trial_info.end }}. <a href="{{ shop_root }}/trial">Review plans</a></p>
-{% else %}<p>Advanced · £40 a month including Standard</p>{% endif %}
+{% else %}<p>Advanced · £{{ trial_info.prices.advanced if trial_info else 40 }} a month including Standard</p>{% endif %}
 {% else %}
 {% if item %}
 <article class="panel">

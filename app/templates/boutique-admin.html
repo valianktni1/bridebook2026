@@ -1,0 +1,156 @@
+{% extends 'base.html' %}
+{% block title %}{{ s.name }} · Boutique account{% endblock %}
+{% macro change(op,label,note,confirm='I confirm this change for') %}
+<form method="post" action="/admin/boutiques/{{ s.slug }}">
+  {{ hidden(s) }}<input type="hidden" name="revision" value="{{ revision }}">
+  <input type="hidden" name="operation" value="{{ op }}">
+  {% if caller %}{{ caller() }}{% endif %}
+  <p>{{ note }}</p>
+  <label class="ba-check"><input type="checkbox" name="confirm" required><span>{{ confirm }} <b>{{ s.name }}</b>.</span></label>
+  <button>{{ label }}</button>
+</form>
+{% endmacro %}
+{% macro track(label,count,total,detail) %}
+<div class="ba-track"><div><strong>{{ label }}</strong><b>{{ count }}/{{ total }}</b></div>
+<progress aria-label="{{ label }}" value="{{ count }}" max="{{ total }}"></progress>
+<small>{{ detail }}</small></div>
+{% endmacro %}
+{% block content %}
+<div class="ba">
+<a class="ba-return" href="/admin?tab=shops#boutique-{{ s.slug }}">‹ All boutiques</a>
+<header class="ba-cover">
+  <div class="ba-kicker">Boutique account</div>
+  <h1>{{ s.name }}</h1>
+  <div>{{ contact.name if contact else 'Shop contact' }} · {{ contact.email if contact else s.email }}</div>
+  <div class="ba-facts">
+    <div><small>Access</small><strong>{{ 'Suspended' if not s.active else 'Paused' if t and t.state=='paused' else 'Expired' if t and t.expired else 'Advanced' if advanced_on else 'Standard' }}</strong></div>
+    <div><small>Account</small><strong>{{ row.label }}</strong></div>
+    <div><small>{{ row.caption or 'Joined' }} · UK</small><strong>{{ (row.date or s.created)|stamp }}</strong></div>
+  </div>
+</header>
+<div class="ba-jump" aria-label="On this page">
+  <a href="#access">Access</a><a href="#pricing">Pricing</a><a href="#progress">Setup</a><a href="#activity">Activity</a>
+</div>
+<div class="ba-layout">
+<div class="ba-stack">
+<section id="access" class="ba-panel">
+<h2>Plan &amp; access</h2>
+<div class="ba-pair"><strong>Advanced tools</strong><span class="ba-state {{ 'ba-on' if advanced_on }}">{{ 'On' if advanced_on else 'Off' }}</span></div>
+{% if a and a.stage=='Advanced trial' and advanced_on %}<p>Free until {{ t.expires|stamp }} UK time. This trial does not start a subscription.</p>
+{% elif a and a.stage=='Stripe Advanced' %}<p>Controlled by the Advanced subscription.</p>
+{% elif a and a.renewal %}<p>Manual agreement · {{ (a.base+a.extra)|pounds }} total per month. Next renewal {{ a.renewal|pretty_day }}.</p>
+{% elif t and not advanced_on and not t.expired and t.state=='trial' %}<p>Standard trial until {{ t.expires|stamp }} UK time.</p>{% endif %}
+{% if can.stop %}
+<details><summary>Turn off free Advanced</summary>
+{{ change('stop','End free Advanced','Keeps records and the original trial dates. Payment tools and stock access stop. Open payments block this change.') }}</details>
+{% elif can.grant %}
+<details><summary>Turn on free Advanced</summary>
+{{ change('grant','Enable free Advanced','Adds stock, orders and payment tools until the trial ends. No charge or extension.') }}</details>
+{% elif can.manual %}
+<details><summary>{{ 'Manage' if advanced_on else 'Enable' }} manual Advanced</summary>
+{% call change('manual','Save manual Advanced','Access starts immediately. Enter the whole monthly price, including Standard. For complimentary Advanced, use the Standard rate. Invoice manually. No Stripe changes.','I have agreed these terms with') %}
+<input type="hidden" name="level" value="advanced">
+<label>Advanced total per month (£)<input name="total" type="number" min="0" step=".01" value="{{ (a.base+a.extra)/100 if a and a.renewal else prices.advanced }}" required></label>
+<label>Next monthly renewal<input type="date" name="renewal" value="{{ a.renewal if a and a.renewal else '' }}" required></label>
+{% endcall %}
+{% if advanced_on %}
+{% call change('manual','Disable manual Advanced','Clear the manual Advanced agreement. Existing stock records stay in place.') %}<input type="hidden" name="level" value="standard">{% endcall %}
+{% endif %}</details>
+{% if a and a.stage=='Inventory enabled' %}
+<details><summary>Payment tools · {{ 'On' if guide.payments_access else 'Off' }}</summary>
+<form action="/admin/advanced/payments" method="post">{{ hidden() }}<input type="hidden" name="id" value="{{ a.id }}"><input type="hidden" name="revision" value="{{ a.revision }}">
+<label class="ba-check"><input type="checkbox" name="confirm" value="yes" required> Confirm changing payment tools for {{ s.name }}</label>
+<button name="enable" value="{{ 'no' if guide.payments_access else 'yes' }}">{{ 'Disable' if guide.payments_access else 'Enable' }} payment tools</button></form></details>
+{% endif %}
+{% elif b %}<p>Check the linked Stripe arrangement before changing plans.</p>
+{% elif not s.active %}<p>Restore this boutique to manage access.</p>
+{% elif t and t.expired %}<p>The trial ended or is paused. Review the trial dates below.</p>
+{% else %}<a href="/admin/advanced">Review the existing agreement or owner access</a>{% endif %}
+{% if can.continue_manual %}
+<details><summary>Continue manually after expiry</summary>
+{{ change('continue_manual','Continue on Standard','Manual Standard at £'~prices.standard~' a month. Ends free Advanced. No subscription or payment is created. You can then set up manual Advanced.','I have agreed these terms with') }}</details>
+{% endif %}
+{% if can.extend %}
+<details><summary>{{ 'Resume and extend' if t.state=='paused' else 'Extend' }} trial</summary>
+{% call change('extend','Apply extension','Adds time to the later of today and the current expiry. Any free Advanced trial follows the new expiry.') %}
+<p>Current end · {{ t.expires|stamp }} UK</p>
+<label>Extra days<select name="extension_days" required><option value="">Choose a duration</option>{% for n in [7,14,30] %}<option value="{{ n }}">{{ n }} days</option>{% endfor %}</select></label>
+{% endcall %}</details>
+{% endif %}
+</section>
+<section id="pricing" class="ba-panel">
+<h2>{{ 'After the trial' if t and t.state=='trial' else 'Subscription' }}</h2>
+{% if t and not t.custom %}
+{% if not b and t.state!='active' %}
+<div class="ba-prices"><div>Standard<strong>£{{ prices.standard }}</strong>per month</div><div>Advanced<strong>£{{ prices.advanced }}</strong>per month total</div></div>
+<p>Advanced includes Standard. The owner chooses one plan and pays one monthly price.</p>
+{% elif b %}
+<div class="ba-pair"><strong>{{ t.selected_plan|title }}</strong><b>£{{ t.selected_amount }} total / month</b></div>
+{% else %}<p>Continued manually at {{ t.monthly|pounds }} per month.</p>{% endif %}
+{% elif t and t.custom %}<p>Agreed manually. Review the renewal in Plan &amp; access.</p>
+{% else %}<p>Manually managed boutique.</p>{% endif %}
+{% if can.pricing %}
+<details><summary>Edit monthly prices</summary>
+{% call change('pricing','Save prices for this boutique','Saves the offer and may create a reusable Stripe price. No charge, subscription or trial change.') %}
+<label>Standard per month (£)<input type="number" inputmode="decimal" name="standard" min="1" max="9999.99" step="0.01" required value="{{ prices.standard }}"></label>
+<label>Advanced total per month (£)<input type="number" inputmode="decimal" name="advanced" min="1" max="9999.99" step="0.01" required value="{{ prices.advanced }}"></label>
+{% endcall %}</details>
+{% endif %}
+{% if b %}
+<p>Stripe · {{ t.phase|title }}{{ ' · Test' if not b.live }}. Prices are locked while a checkout or subscription is linked.</p>
+{% if t.paid_until %}<p>Last confirmed paid period ends {{ t.paid_until|stamp }} UK.</p>{% elif t.phase=='scheduled' %}<p>First payment due {{ t.end }}.</p>{% endif %}
+{% if row.stripe_url %}<a class="ba-link" href="{{ row.stripe_url }}" target="_blank" rel="noopener noreferrer">Subscription &amp; payment history ↗</a>{% endif %}
+{% elif t and t.state=='trial' %}<p>No subscription linked. {{ 'Owner requested continuation.' if t.requested }}</p>{% endif %}
+{% if t and t.state=='trial' and s.active and not t.arranged and not t.custom %}
+{% set plan_url=base~'/shop/'~s.slug~'/trial' %}
+<p>Online checkout opens in the last three days if Stripe is configured.</p>
+<div class="ba-links"><a class="ba-link" href="mailto:{{ (contact.email if contact else s.email)|urlencode }}?subject=Ivory%20Bridal%20plans&amp;body={{ ('Sign in to review your monthly options at '~plan_url)|urlencode }}">Email plan link</a><button type="button" class="outline" data-plan-link="{{ plan_url }}">Copy link</button></div>
+{% endif %}
+{% if t %}<small>Three-day reminder · {{ last_reminder.status or last_reminder.channel if last_reminder else 'None recorded' }}</small>{% endif %}
+<details><summary>Payment records &amp; changes</summary>
+{% for i in invoices %}<p><a href="/admin/invoice/{{ i.id }}">{{ i.number }}</a> · {{ i.amount|pounds }} · {{ i.status }} · {{ i.paid|stamp if i.paid else 'Due '~i.due }}</p>{% else %}<p>No manual invoices.</p>{% endfor %}
+{% for event in history %}<p>{{ event.action }}<small>{{ event.created|stamp }}</small></p>{% endfor %}
+<small>Latest manual invoices and plan events. Full subscription history is held in Stripe.</small></details>
+</section>
+</div>
+<div class="ba-stack">
+<section id="progress" class="ba-panel">
+<h2>Setup progress</h2>
+{{ track('Boutique setup',info.setup.count,info.setup.total,'Setup finished' if info.setup.complete else 'Next · '~info.next) }}
+{% if guide %}
+{{ track('Stock walkthrough',guide.stock.count,5,'Tutorial steps reviewed') }}
+{{ track('Payment walkthrough',guide.payments.count,5,'Tutorial steps reviewed') }}
+{% else %}<p>No Advanced walkthroughs recorded.</p>{% endif %}
+<p>Walkthroughs count steps the owner marks as reviewed. They don’t measure actual usage.</p>
+<div class="ba-pair"><strong>Appointment payments</strong><span>{{ connection }}</span></div>
+<small>For collecting booking fees from brides. Separate from the boutique subscription.</small>
+<a class="ba-link" href="/admin/shops/{{ s.slug }}/readiness">Check booking readiness</a>
+</section>
+<section id="activity" class="ba-panel">
+<h2>Boutique activity</h2>
+<p>Last team action · {{ info.last|stamp if info.last else 'None recorded' }}</p>
+<div class="ba-stats">{% for label,n in [('Brides',s.brides),('Appointments',info.visits),('Live dresses',metrics.dresses),('Stock items',metrics.stock),('Orders',metrics.orders),('Active team',team|selectattr('active')|list|length)] %}<div><strong>{{ n }}</strong>{{ label }}</div>{% endfor %}</div>
+<details><summary>Recent team actions</summary>
+{% for event in activity %}<p>{{ event.action|human_activity }}<small>{{ event.created|stamp }} UK</small></p>{% else %}<p>No actions recorded yet.</p>{% endfor %}</details>
+</section>
+<section class="ba-panel">
+<h2>Shop &amp; team</h2>
+<div class="ba-links"><a class="ba-link" href="/admin/shops/{{ s.slug }}?tab=overview">Open workspace</a><a class="ba-link" href="mailto:{{ (contact.email if contact else s.email)|urlencode }}">Email boutique</a></div>
+<details><summary>Team access</summary>
+{% for person in team %}<p>{{ person.name }} · {{ person.role|title }}{{ ' · Inactive' if not person.active }}<small>{{ person.email }}</small></p>{% endfor %}
+<a class="ba-link" href="/admin?tab=accounts">People &amp; sign-in help</a></details>
+<details><summary>Edit contact details</summary>
+{% call change('profile','Save contact details','Changes the shop contact only. Staff sign-in, web addresses and access stay the same.') %}
+{{ field('Shop name','name','text',s.name) }}{{ field('Contact email','email','email',s.email) }}{{ field('Phone','phone','text',s.phone,false) }}
+<label>Address<textarea name="address">{{ s.address }}</textarea></label>
+{% endcall %}</details>
+{% if can.suspend %}
+<details><summary>{{ 'Suspend' if s.active else 'Restore' }} shop access</summary>
+{{ change('suspend','Suspend shop' if s.active else 'Restore shop','Signs everyone out and stops public booking. Trial dates keep running.' if s.active else 'Restores shop sign-in. Existing trial dates and payment terms stay in place.') }}</details>
+{% endif %}
+{% include 'admin-remove.html' %}
+</section>
+</div>
+</div>
+</div>
+{% endblock %}

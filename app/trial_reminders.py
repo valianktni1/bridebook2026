@@ -46,11 +46,13 @@ def email(c,row,stamp):
     subject = heading(row['expires'],stamp)
     url = f"{store.BASE}/shop/{row['slug']}/trial"
     from .boutique_billing import config
+    from .boutique_rates import labels
+    prices=labels(c,row['shop_id'])
     action = ("Set up monthly payments securely with Stripe. Your first payment is due when your trial ends."
               if config() else "You can ask me to arrange continued access.")
     body = (f"Hi {row['name']},\n\nI hope you’re enjoying Ivory Bridal. Your free trial ends on {deadline}.\n\n"
-            "If you’d like to keep taking bookings and using your diary, Standard is £20 a month. "
-            "Advanced includes Standard, stock, orders and payment tools for £40 a month in total. "
+            f"If you’d like to keep taking bookings and using your diary, Standard is £{prices['standard']} a month. "
+            f"Advanced includes Standard, stock, orders and payment tools for £{prices['advanced']} a month in total. "
             f"{action} Sign in as the boutique owner to review your plan here.\n\n"
             f"{url}\n\nThere’s no charge unless you choose to subscribe. If you do nothing, new online bookings "
             "and editing will pause when the trial ends. Your existing appointments stay in place and you can "

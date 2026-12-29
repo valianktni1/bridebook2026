@@ -62,7 +62,7 @@ def inbox(request: Request):
     with connect() as c:
         available=c.execute("""SELECT id,name FROM shops WHERE active=1 AND NOT EXISTS
             (SELECT 1 FROM advanced_requests r WHERE r.shop_id=shops.id AND r.stage!='Declined') ORDER BY name""").fetchall()
-        rows=c.execute("""SELECT r.*, s.name AS account, t.monthly AS rate, t.expires, t.state FROM advanced_requests r
+        rows=c.execute("""SELECT r.*, s.name AS account, s.slug AS account_slug, t.monthly AS rate, t.expires, t.state FROM advanced_requests r
             JOIN shops s ON s.id=r.shop_id LEFT JOIN boutique_trials t ON t.shop_id=r.shop_id
             ORDER BY (r.stage='New') DESC,r.created DESC""").fetchall()
         from .guides import progress

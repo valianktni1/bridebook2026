@@ -52,7 +52,10 @@
         {% if not is_bin and dashboard.selected not in row.flags %}hidden{% endif %}>
       <summary class="iv-grid">
         <span class="iv-name"><span class="iv-initial" aria-hidden="true">{{ s.name|initials }}</span>
-          <span><strong>{{ s.name }}</strong><small>{{ s.email }}</small></span>
+          <span><strong>{{ s.name }}</strong><small>{{ s.email }}</small>
+          {% if not is_bin %}{% if row.advanced_on %}<small class="ba-advanced">Advanced{{ ' trial' if t and t.state=='trial' }}</small>{% endif %}
+          <small class="ba-compact">Setup {{ info.setup.count }}/{{ info.setup.total }}</small>
+          <a class="ba-open" href="/admin/boutiques/{{ s.slug }}">Manage boutique ›</a>{% endif %}</span>
         </span>
         <span class="iv-status">
           {% if is_bin %}<strong>{{ s.brides }} bride{{ 's' if s.brides!=1 }}</strong><small>{{ info.visits }} appointment{{ 's' if info.visits!=1 }}</small>
@@ -69,7 +72,7 @@
       <div class="iv-detail">
       {% if not is_bin %}
         <div class="iv-links">
-          <a class="button" href="/admin/shops/{{ s.slug }}">Manage shop {{ icon('arrow') }}</a>
+          <a class="button" href="/admin/shops/{{ s.slug }}">Open workspace {{ icon('arrow') }}</a>
           {% if t and s.active and t.state=='trial' and not t.arranged %}<button class="outline" type="button" data-plan-link="{{ base }}/shop/{{ s.slug }}/trial">{{ icon('copy') }} Copy plan link</button>{% endif %}
           {% if row.stripe_url %}<a href="{{ row.stripe_url }}" target="_blank" rel="noopener noreferrer">View in Stripe ↗</a>{% endif %}
           <a href="mailto:{{ s.email|urlencode }}">Email boutique</a>

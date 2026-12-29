@@ -10,7 +10,7 @@
 {% if advanced.renewal %}<p>Agreed monthly price from {{ advanced.renewal|pretty_day }}<br>{{ advanced.base|pounds }} + {{ advanced.extra|pounds }} for Advanced = <strong>{{ (advanced.base+advanced.extra)|pounds }}</strong></p>{% endif %}
 <p>Contact <a href="mailto:sales@ivorydigital.uk">sales@ivorydigital.uk</a> if you’d like to discuss your enquiry.</p>
 {% else %}
-<p>Advanced is £40 a month in total, including Standard. Ask Mark about trying it free during your trial.</p>
+<p>Advanced is £{{ trial_info.prices.advanced if trial_info else 40 }} a month in total, including Standard. Ask Mark about trying it free during your trial.</p>
 {% endif %}
 {% if trial_info and not trial_info.custom and trial_info.state=='trial' %}<p><a href="{{ shop_root }}/trial">Compare Standard and Advanced</a></p>{% endif %}
 <h3>Available now</h3>

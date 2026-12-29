@@ -5,6 +5,21 @@
   const drawer=root.querySelector('.nav-drawer');
   const mobile=matchMedia('(max-width:760px)');
   mobile.addEventListener('change',()=>{drawer.open=!mobile.matches});
+  for(const button of root.querySelectorAll('[data-plan-link]')){
+    button.addEventListener('click',async()=>{
+      try{
+        await navigator.clipboard.writeText(button.dataset.planLink);
+        button.textContent='Plan link copied';
+      }catch{
+        const input=document.createElement('input');
+        input.readOnly=true;
+        input.setAttribute('aria-label','Owner plan link to copy');
+        input.value=button.dataset.planLink;
+        button.replaceWith(input);
+        input.select();
+      }
+    });
+  }
   const form=root.querySelector('.iv-filter');
   if (!form) return;
   const search=form.querySelector('[data-shop-search]');
@@ -55,21 +70,6 @@
     const toggle=()=>{f.querySelector('[data-extension]').hidden=action.value!=='extend'};
     action.addEventListener('change',()=>{toggle();f.elements.namedItem('confirm').checked=false});
     toggle();
-  }
-  for(const button of root.querySelectorAll('[data-plan-link]')){
-    button.addEventListener('click',async()=>{
-      try{
-        await navigator.clipboard.writeText(button.dataset.planLink);
-        button.textContent='Plan link copied';
-      }catch{
-        const input=document.createElement('input');
-        input.readOnly=true;
-        input.setAttribute('aria-label','Owner plan link to copy');
-        input.value=button.dataset.planLink;
-        button.replaceWith(input);
-        input.select();
-      }
-    });
   }
   filter(false);
 })();

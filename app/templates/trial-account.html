@@ -15,7 +15,7 @@
   {% elif trial.state=='active' %}
     <h1>Your boutique is active</h1>
     {% if trial.phase=='paid' %}<p>Your £{{ trial.selected_amount }} monthly payment is confirmed. You’re paid up to {{ trial.paid_until|stamp }} UK time.</p>
-    {% if trial.selected_plan=='standard' %}<p>Want to upgrade to Advanced for £40 a month in total? <a href="mailto:admin@ivorydigital.uk?subject=Switch%20to%20Ivory%20Bridal%20Advanced">Ask Mark to switch your existing plan</a></p>{% endif %}
+    {% if trial.selected_plan=='standard' %}<p>Want to upgrade to Advanced for £{{ trial.prices.advanced }} a month in total? <a href="mailto:admin@ivorydigital.uk?subject=Switch%20to%20Ivory%20Bridal%20Advanced">Ask Mark to switch your existing plan</a></p>{% endif %}
     {% else %}<p>You’ve arranged continued access with Mark.</p>{% endif %}
   {% else %}
     <h1>{{ trial.heading if trial.days<=3 else 'Your Ivory Bridal account' }}</h1>
@@ -25,18 +25,18 @@
     {% if advanced and advanced.source=='Advanced trial' and not trial.expired %}<p><strong>You have free Advanced access until {{ trial.end }}.</strong> Choose Standard to keep your diary without the Advanced tools, or Advanced to keep both.</p>{% endif %}
     <p>Standard includes online bookings, the diary, bride profiles and your team. Advanced adds stock, supplier orders, deposits, instalments and payment reminders.</p>
     <dl>
-      <div><dt>Standard</dt><dd>£20 a month</dd></div>
-      <div><dt>Advanced including Standard</dt><dd>£40 a month total</dd></div>
+      <div><dt>Standard</dt><dd>£{{ trial.prices.standard }} a month</dd></div>
+      <div><dt>Advanced including Standard</dt><dd>£{{ trial.prices.advanced }} a month total</dd></div>
       {% if trial.can_pay %}<div><dt>First payment</dt><dd>{{ 'Today' if trial.expired else trial.end }}</dd></div>
       {% elif not trial.expired %}<div><dt>Free until</dt><dd>{{ trial.end }}</dd></div>{% endif %}
     </dl>
     {% if trial.can_pay %}
       <p>{% if not trial.expired %}Your card won’t be charged before the trial ends. {% endif %}Stripe will charge the price of your chosen plan on the first payment date and each month after that until you cancel. Email Mark to cancel.</p>
-      {% for key, label, pounds in [('standard','Standard',20),('advanced','Advanced',40)] %}
+      {% for key, label, pounds in [('standard','Standard',trial.prices.standard),('advanced','Advanced',trial.prices.advanced)] %}
       {% if not trial.selected_plan or trial.selected_plan==key %}
       <form action="{{ shop_root }}/trial" method="post" class="iv-choice">
         {{ hidden(shop) }}<input type="hidden" name="deadline" value="{{ trial.expires }}">
-        <input type="hidden" name="plan" value="{{ key }}">
+        <input type="hidden" name="plan" value="{{ key }}"><input type="hidden" name="quoted" value="{{ trial.amounts[key] }}">
         <button name="action" value="stripe">{{ 'Resume secure checkout' if trial.selected_plan else 'Pay £'~pounds~' and subscribe' if trial.expired else 'Set up monthly payments' }}<br>{{ label }} · £{{ pounds }}/month</button>
       </form>
       {% endif %}
@@ -55,7 +55,7 @@
       <p>You can request Standard early or email Mark about Advanced. Nothing is charged here.</p>
       <form action="{{ shop_root }}/trial" method="post">{{ hidden(shop) }}
         <label>Anything you’d like Mark to know? · optional<textarea name="note" maxlength="2000"></textarea></label>
-        <button>Request continuation at £20/month</button>
+        <button>Request continuation at £{{ trial.prices.standard }}/month</button>
       </form>
     {% endif %}
     {% endif %}

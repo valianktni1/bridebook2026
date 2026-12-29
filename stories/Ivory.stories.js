@@ -68,3 +68,6 @@ export const OlderLink=story('access-replaced','390px');
 export const ChoosePassword=story('access-change','390px');
 export const PasswordSaved=story('access-saved','390px');
 export const SignInHelp=story('access-help');
+export const BoutiqueAccount=story('boutique-account');
+export const BoutiquePhone=story('boutique-account','360px');
+export const ManualBoutique=story('boutique-manual','390px');
