@@ -17,7 +17,7 @@ def entitled(c, sid):
         return None
     if row['stage'] == MANUAL:
         return row
-    account = c.execute("""SELECT t.*, b.phase, b.paid_until, a.ref FROM boutique_trials t
+    account = c.execute("""SELECT t.*, b.phase, b.paid_until, b.shop,b.live,b.price,a.ref,a.ref AS advanced FROM boutique_trials t
         JOIN shops s ON s.id=t.shop_id AND s.active=1
         LEFT JOIN boutique_checkout b ON b.shop=t.shop_id
         LEFT JOIN advanced_checkouts a ON a.ref=b.ref AND a.price=b.price
@@ -26,7 +26,8 @@ def entitled(c, sid):
         return None
     if row['stage'] == TRIAL:
         return row if account['state']=='trial' and account['expires']>store.now() else None
-    if (account['state']=='active' and account['monthly']==boutique_rates.amounts(c,sid)['advanced'] and account['ref']
+    if (account['state']=='active' and account['ref']
+            and account['monthly']==boutique_rates.agreement(c,account)['amount']
             and account['paid_until']>store.now() and account['phase'] in ('paid','attention')):
         return row
 

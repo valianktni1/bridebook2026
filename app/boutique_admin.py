@@ -126,7 +126,17 @@ def manual_plan(c,s,a,d):
     if d.get('level')!='advanced':
         raise ValueError('Choose the agreed level of access.')
     total=pence(d.get('total'))
-    old_base=a['base'] if a and a['renewal'] else rates.amounts(c,s['id'])['standard']
+    notice=None
+    if a and a['renewal'] and total>a['base']+a['extra']:
+        try:
+            notice=date.fromisoformat(d.get('notice_date',''))
+        except ValueError:
+            raise ValueError('Give the boutique advance notice and record the notification date first.') from None
+        if notice>datetime.now(TZ).date() or d.get('notice_given')!='on':
+            raise ValueError('Confirm the owner has already received notice of this increase.')
+    trial=trials.status(c,s['id'])
+    standard=trial['monthly'] if trial else rates.DEFAULT['standard']
+    old_base=a['base'] if a and a['renewal'] else standard
     base=min(total,old_base)
     extra=total-base
     try:
@@ -138,7 +148,7 @@ def manual_plan(c,s,a,d):
     a=a or new_request(c,s)
     c.execute("""UPDATE advanced_requests SET stage='Inventory enabled',base=?,extra=?,renewal=?,
         revision=revision+1 WHERE id=?""",(base,extra,renewal.isoformat(),a['id']))
-    return 'Manual Advanced £'+rates.money(base+extra)+' monthly from '+renewal.isoformat()
+    return 'Manual Advanced £'+rates.money(base+extra)+' monthly from '+renewal.isoformat()+(f' · Notice confirmed for {notice}' if notice else '')
 
 
 @router.post(PATH)

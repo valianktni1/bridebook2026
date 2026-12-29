@@ -2,6 +2,7 @@
 {% block content %}
 <section class="iv-plan">
   <span class="eyebrow">{{ shop.name }}</span>
+  {% if trial and trial.phase in ('paid','scheduled') %}<p>Your monthly price stays the same when new customer prices change. We’ll notify you in advance of any increase to your plan.</p>{% endif %}
   {% if not trial %}
     <h1>Your Ivory Bridal account</h1><p>Mark set up your boutique directly. Contact him to discuss your account.</p>
   {% elif trial.state=='paused' %}

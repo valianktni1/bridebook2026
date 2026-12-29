@@ -51,6 +51,11 @@
 {% call change('manual','Save manual Advanced','Access starts immediately. Enter the whole monthly price, including Standard. For complimentary Advanced, use the Standard rate. Invoice manually. No Stripe changes.','I have agreed these terms with') %}
 <input type="hidden" name="level" value="advanced">
 <label>Advanced total per month (£)<input name="total" type="number" min="0" step=".01" value="{{ (a.base+a.extra)/100 if a and a.renewal else prices.advanced }}" required></label>
+{% if a and a.renewal %}
+<p>For a price increase, notify the boutique first. The new amount applies from the future renewal date you enter. This form does not send notices.</p>
+<label>Date you notified the owner<input type="date" name="notice_date"></label>
+<label class="ba-check"><input type="checkbox" name="notice_given"> I approve this increase and confirm the owner has been notified of the new amount and renewal date.</label>
+{% endif %}
 <label>Next monthly renewal<input type="date" name="renewal" value="{{ a.renewal if a and a.renewal else '' }}" required></label>
 {% endcall %}
 {% if advanced_on %}
@@ -97,7 +102,7 @@
 {% endcall %}</details>
 {% endif %}
 {% if b %}
-<p>Stripe · {{ t.phase|title }}{{ ' · Test' if not b.live }}. Prices are locked while a checkout or subscription is linked.</p>
+<p>Stripe · {{ t.phase|title }}{{ ' · Test' if not b.live }}. Monthly rate locked. New signup prices do not apply. Any increase requires your approval and advance notice to the boutique.</p>
 {% if t.paid_until %}<p>Last confirmed paid period ends {{ t.paid_until|stamp }} UK.</p>{% elif t.phase=='scheduled' %}<p>First payment due {{ t.end }}.</p>{% endif %}
 {% if row.stripe_url %}<a class="ba-link" href="{{ row.stripe_url }}" target="_blank" rel="noopener noreferrer">Subscription &amp; payment history ↗</a>{% endif %}
 {% elif t and t.state=='trial' %}<p>No subscription linked. {{ 'Owner requested continuation.' if t.requested }}</p>{% endif %}

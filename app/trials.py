@@ -128,6 +128,7 @@ async def manage(request:Request):
   if action in ('activate','extend') and c.execute("SELECT 1 FROM boutique_checkout WHERE shop=?",(t['shop_id'],)).fetchone():
    raise ValueError('A Stripe checkout or subscription exists. Review it in Stripe before changing the trial.')
   if action=='activate':
+   if t['state']=='active':raise ValueError('This shop already has a monthly agreement.')
    c.execute("UPDATE boutique_trials SET state='active',monthly=?,updated=? WHERE shop_id=?",(boutique_rates.amounts(c,t['shop_id'])['standard'],now(),t['shop_id']))
   elif action=='extend':
    if t['state']=='active':raise ValueError('An active boutique does not need a trial extension.')

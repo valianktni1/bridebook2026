@@ -56,3 +56,41 @@ def configure(cfg, custom):
     if custom['base']!=cfg['price'] or custom['live']!=cfg['live']:
         raise HTTPException(409,'Please ask Mark to review your plan.')
     return dict(cfg,amount=custom['amount'],price=custom['price'],product=custom['product'])
+
+
+# Older checkouts already stored their exact Stripe price ID and plan. Their
+# original launch amounts are independent of any future new-signup defaults.
+LEGACY = {'standard': 2000, 'advanced': 4000}
+
+
+def reserve(c, row, plan, amount, cfg):
+    """Bind the agreed price to this checkout only. Never persist Stripe credentials."""
+    deal = dict(ref=row['ref'], plan=plan, price=row['price'], amount=amount,
+                live=bool(row['live']), tax=cfg['tax'])
+    if cfg.get('product'):
+        deal['product']=cfg['product']
+    store.put(c,'agreed-rate:'+row['shop'],deal)
+
+
+def agreement(c, row):
+    plan = 'advanced' if row['advanced'] else 'standard'
+    saved = store.settings(c,'agreed-rate:'+row['shop'],{})
+    if saved and saved['ref']==row['ref']:
+        if saved['price']!=row['price'] or saved['plan']!=plan:
+            raise HTTPException(409,'Review this subscription before continuing.')
+        return saved
+    # Pre-lock reservations may have a boutique-specific offer. Linked offers
+    # cannot be edited. Do not substitute today's list price for a legacy one.
+    offer=offers(c,row['shop']).get(plan)
+    if offer:
+        if offer['price']!=row['price']:
+            raise HTTPException(409,'Review this boutique’s agreed price.')
+        return dict(plan=plan,price=row['price'],amount=offer['amount'],product=offer['product'],live=offer['live'])
+    return dict(plan=plan,price=row['price'],amount=LEGACY[plan])
+
+
+def for_subscription(cfg, deal):
+    """Use today's authentication with the original terms, never a new list price."""
+    if 'live' in deal and deal['live']!=cfg['live']:
+        raise HTTPException(409,'Check the billing environment for this agreement.')
+    return dict(cfg, **{k:deal[k] for k in ('price','amount','product','tax','plan') if k in deal})
